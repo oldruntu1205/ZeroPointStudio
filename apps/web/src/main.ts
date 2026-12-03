@@ -6,6 +6,7 @@ import "element-plus/es/components/message-box/style/css";
 import "element-plus/es/components/button/style/css";
 import "element-plus/es/components/result/style/css";
 import "element-plus/theme-chalk/dark/css-vars.css";
+import "@/assets/brand.scss";
 
 import { initializeMultiTenant } from "@/bootstrap/multiTenant";
 import { createCreationApp } from "@/bootstrap/creation";
@@ -15,7 +16,8 @@ import { publicWeb } from "@/stores/multiTenant";
 import { detectLocale, locale, setLocale, translate } from "@toonflow/i18n/vue";
 
 setLocale(detectLocale(navigator.languages));
-document.documentElement.classList.toggle("dark", window.matchMedia("(prefers-color-scheme: dark)").matches);
+// ACT: 二开品牌默认深墨主题。仅当用户显式选择亮色（localStorage.xyTheme === "light"）才回退。
+document.documentElement.classList.toggle("dark", localStorage.getItem("xyTheme") !== "light");
 document.documentElement.lang = locale.value;
 document.documentElement.dir = isRtlLocale(locale.value) ? "rtl" : "ltr";
 let app: App<Element> | undefined;

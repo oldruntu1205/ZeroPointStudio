@@ -1,6 +1,7 @@
 import { IntlMessageFormat } from "intl-messageformat";
 import { escapeMessageText } from "./messageText.ts";
 export { escapeMessageText } from "./messageText.ts";
+import { applyBrand } from "./branding.ts";
 import zhTw from "./locales/zhTw.json" with { type: "json" };
 import en from "./locales/en.json" with { type: "json" };
 import ja from "./locales/ja.json" with { type: "json" };
@@ -89,7 +90,7 @@ export function msg(strings: TemplateStringsArray, ...values: unknown[]): Messag
   };
 }
 
-export function translate(message: string | MessageDescriptor, values?: Record<string, unknown>, language: Locale = activeLocale, dictionaries: Catalogs = catalogs): string {
+function translateRaw(message: string | MessageDescriptor, values?: Record<string, unknown>, language: Locale = activeLocale, dictionaries: Catalogs = catalogs): string {
   const id = typeof message === "string" ? message : message.id;
   const parameters = values ?? (typeof message === "string" ? undefined : message.values);
   const catalog = Object.hasOwn(dictionaries, language) ? dictionaries[language] : undefined;
@@ -115,6 +116,12 @@ export function translate(message: string | MessageDescriptor, values?: Record<s
     try { return format(id); }
     catch { return id.replace(/\{(\d+)\}/g, (token, key) => Object.hasOwn(parameters, key) ? String(parameters[key]) : token); }
   }
+}
+
+// ACT: 二开品牌层。仅在输出边界替换产品显示名，字典键（中文原文）保持不变，
+// 因此 22 种语言的译文仍能命中，不会因为改名而回退成中文。
+export function translate(message: string | MessageDescriptor, values?: Record<string, unknown>, language: Locale = activeLocale, dictionaries: Catalogs = catalogs): string {
+  return applyBrand(translateRaw(message, values, language, dictionaries));
 }
 
 export function t(strings: TemplateStringsArray, ...values: unknown[]): string {

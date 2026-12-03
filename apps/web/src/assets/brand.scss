@@ -1,0 +1,66 @@
+// ACT: 二开品牌视觉（own/main）—— 深墨底 + 荧光青绿。
+// 只覆盖主题令牌与按钮对比度，不改任何布局、组件结构或业务样式。
+html {
+  --brand-neon: #2bf5c8;
+  --brand-neon-deep: #14c9a1;
+  --brand-ink: #070b0e;
+  --brand-surface: #0e1418;
+  --brand-surface-2: #141c22;
+  --brand-line: #1f2c33;
+  --brand-on-neon: #04231c;
+}
+
+html.dark {
+  // 主色：荧光青绿
+  --el-color-primary: var(--brand-neon);
+  --el-color-primary-rgb: 43, 245, 200;
+  --el-color-primary-light-3: #5ff8d7;
+  --el-color-primary-light-5: #8bfae3;
+  --el-color-primary-light-7: #b7fcef;
+  --el-color-primary-light-8: #cdfef5;
+  --el-color-primary-light-9: #e9fffb;
+  --el-color-primary-dark-2: var(--brand-neon-deep);
+
+  // 深墨底色阶
+  --el-bg-color: var(--brand-surface);
+  --el-bg-color-page: var(--brand-ink);
+  --el-bg-color-overlay: var(--brand-surface-2);
+  --el-fill-color-blank: var(--brand-surface);
+  --el-fill-color: #162027;
+  --el-fill-color-light: #1a252c;
+  --el-fill-color-lighter: #161f25;
+  --el-fill-color-extra-light: #12191f;
+  --el-fill-color-dark: #1e2a32;
+  --el-fill-color-darker: #22303a;
+
+  // 冷调描边与文字
+  --el-border-color: var(--brand-line);
+  --el-border-color-light: #1a252c;
+  --el-border-color-lighter: #162027;
+  --el-border-color-extra-light: #12191f;
+  --el-border-color-dark: #2a3a44;
+  --el-border-color-darker: #35474f;
+  --el-text-color-primary: #e6f4f0;
+  --el-text-color-regular: #a9bdbb;
+  --el-text-color-secondary: #7c9199;
+  --el-text-color-placeholder: #5a6e76;
+  --el-text-color-disabled: #46585f;
+  --el-mask-color: rgb(7 11 14 / 72%);
+
+  // 荧光青绿作主按钮底色时用深墨字，保证对比度
+  .el-button--primary {
+    --el-button-text-color: var(--brand-on-neon);
+    --el-button-hover-text-color: var(--brand-on-neon);
+    --el-button-active-text-color: var(--brand-on-neon);
+    --el-button-disabled-text-color: #123029;
+    font-weight: 600;
+  }
+
+  .el-switch.is-checked .el-switch__core { background-color: var(--brand-neon-deep); }
+
+  // 选区内文字保持可读
+  ::selection {
+    background: rgb(43 245 200 / 28%);
+    color: var(--el-text-color-primary);
+  }
+}

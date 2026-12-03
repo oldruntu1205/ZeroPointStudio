@@ -1,7 +1,7 @@
 <template>
   <div class="about">
     <div class="brand">
-      <div class="brandMark"><img class="brandLogo" :src="logoUrl" alt="Toonflow Logo" /></div>
+      <div class="brandMark"><img class="brandLogo" :src="logoUrl" alt="XY AIGC Studio" /></div>
       <div class="brandInfo">
         <h3>Toonflow</h3>
         <div class="brandMeta">
