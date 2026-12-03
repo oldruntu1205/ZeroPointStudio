@@ -25,8 +25,11 @@
           <el-select :modelValue="selectedModelChoice ? selectedModel : ''" filterable :disabled="disabled" :teleported="false" placeholder="选择模型" aria-label="选择模型" noDataText="请先在设置中添加模型" @update:modelValue="selectedModel = $event" @change="reasoningEffort = ''">
             <template #prefix><modelIcon v-if="selectedModelChoice" :model="selectedModelChoice.modelId" :size="18" /></template>
             <template #label="{ label }"><modelLabel :label="label" :providerId="selectedModelChoice?.providerId" /></template>
-            <template v-if="!modelChoices.length && !multiTenantEnabled && !toonflowAccountToken && openSettingsPanel" #empty>
-              <modelLoginGuide @login="visible = false" />
+            <template v-if="!modelChoices.length && openSettingsPanel" #empty>
+              <div class="modelEmptyGuide">
+                <span>还没有配置模型，先去设置里添加供应商和 API Key。</span>
+                <el-button type="primary" size="small" @click.stop="openModelSettings">去添加模型</el-button>
+              </div>
             </template>
             <el-option-group v-for="provider in modelGroups" :key="provider.id" :label="provider.label">
               <el-option v-for="model in provider.models" :key="model.value" :label="model.label" :value="model.value">
@@ -61,14 +64,19 @@ import { modelIcon } from "@toonflow/model-icons";
 import { useNodeModelSelection } from "@toonflow/nodes-scaffold/nodeAi";
 import modelLabel from "@toonflow/node-shared/modelLabel";
 import type { ThinkingLevel } from "@toonflow/server/modelReasoning";
-import { modelChoices, multiTenantEnabled, refreshModelChoices, toonflowAccountToken } from "@/stores/settings";
-import modelLoginGuide from "./modelLoginGuide.vue";
+import { modelChoices, refreshModelChoices } from "@/stores/settings";
 
 const selectedModel = defineModel<string>({ default: "" });
 const reasoningEffort = defineModel<string>("reasoningEffort", { default: "" });
 const props = withDefaults(defineProps<{ active?: boolean; disabled?: boolean }>(), { active: true, disabled: false });
 const visible = ref(false);
 const openSettingsPanel = inject<(id: string) => void>("openSettingsPanel");
+
+// 二开：本部署不提供账号体系，空态直接引导到「语言模型」设置添加自有供应商。
+function openModelSettings() {
+  visible.value = false;
+  openSettingsPanel?.("languageModel");
+}
 const reasoningId = useId();
 const reasoningLabels: Record<ThinkingLevel, string> = { off: "关闭", minimal: "最小", low: "低", medium: "中", high: "高", xhigh: "极高", max: "最高" };
 const selectedModelChoice = useNodeModelSelection(modelChoices, selectedModel);
@@ -222,6 +230,19 @@ watch(visible, value => { if (value) void refreshModelChoices().catch(() => {});
         }
       }
     }
+  }
+
+  // 二开：模型空态引导（替代登录提示）
+  .modelEmptyGuide {
+    display: grid;
+    justify-items: center;
+    gap: 12px;
+    padding: 16px;
+    color: var(--el-text-color-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: center;
+    white-space: normal;
   }
 }
 </style>
