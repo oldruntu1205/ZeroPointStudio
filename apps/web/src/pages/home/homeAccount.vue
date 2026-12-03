@@ -1,6 +1,6 @@
 <template>
   <div class="homeAccount" :class="{ collapsed }">
-    <el-dropdown class="accountDropdown" trigger="click" placement="top-start" popperClass="homeAccountMenu" @command="handleCommand" @visibleChange="(opened: boolean) => { if (opened) refreshBalance(); }">
+    <el-dropdown v-if="loggedIn" class="accountDropdown" trigger="click" placement="top-start" popperClass="homeAccountMenu" @command="handleCommand" @visibleChange="(opened: boolean) => { if (opened) refreshBalance(); }">
       <button class="accountTrigger" type="button" :aria-label="loggedIn ? '账号与余额' : '更多'" :title="loggedIn ? accountName : '更多'" aria-haspopup="menu">
         <span v-if="loggedIn" class="accountInfo">
           <span class="accountName">{{ accountName }}</span>
@@ -12,10 +12,6 @@
       </button>
       <template #dropdown>
         <el-dropdown-menu>
-          <el-dropdown-item class="accountMenuItem" :icon="IconSettings" command="settings">设置</el-dropdown-item>
-          <el-dropdown-item v-if="!publicWeb" class="accountMenuItem" :class="{ connected: deviceHubEnabled || mobileConnection.online === true }" command="deviceLink" :icon="deviceHubEnabled || mobileConnection.mode === 'remote' ? IconDeviceDesktop : IconQrcode">
-            <span>{{ mobileConnectionLabel }}</span>
-          </el-dropdown-item>
           <el-dropdown-item v-if="loggedIn" class="accountMenuItem" :icon="IconLogout" command="logout" :disabled="loggingOut">退出登录</el-dropdown-item>
         </el-dropdown-menu>
       </template>
@@ -79,9 +75,7 @@ async function refreshBalance() {
 }
 
 async function handleCommand(command: string) {
-  if (command === "settings") emit("openSettings");
   if (command === "account") emit("openAccount");
-  if (command === "deviceLink") emit("openDeviceLink");
   if (command !== "logout" || loggingOut.value) return;
   loggingOut.value = true;
   try {

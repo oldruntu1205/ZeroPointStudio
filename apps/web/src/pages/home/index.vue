@@ -30,6 +30,14 @@
           <icon-cube :size="18" aria-hidden="true" />
           <span class="sidebarText">白模预演</span>
         </button>
+        <button class="sidebarItem" type="button" aria-label="设置" title="设置" @click="settingsVisible = true">
+          <icon-settings :size="18" aria-hidden="true" />
+          <span class="sidebarText">设置</span>
+        </button>
+        <button class="sidebarItem" :class="{ active: activeSection === 'manual' }" type="button" :aria-current="activeSection === 'manual' ? 'page' : undefined" aria-label="用户手册" title="用户手册" @click="showSection('manual')">
+          <icon-book :size="18" aria-hidden="true" />
+          <span class="sidebarText">用户手册</span>
+        </button>
       </nav>
       <div class="sidebarFooter">
         <homeAccount :collapsed="sidebarCollapsed" @openSettings="settingsVisible = true" @openDeviceLink="mobileConnectVisible = true" />
@@ -63,7 +71,7 @@ import axios from "axios";
 import { defineAsyncComponent, onUnmounted, provide, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox, type ScrollbarInstance } from "element-plus";
-import { IconHome, IconFolder, IconBook } from "@tabler/icons-vue";
+import { IconHome, IconFolder } from "@tabler/icons-vue";
 import logoUrl from "@toonflow/assets/logo.svg";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import { currentUser, publicWeb } from "@/stores/multiTenant";
@@ -90,7 +98,6 @@ const activeSection = ref("home");
 const homeSections = [
   { id: "home", label: "首页", icon: IconHome },
   { id: "projects", label: "项目", icon: IconFolder },
-  { id: "manual", label: "用户手册", icon: IconBook },
 ];
 const mobileConnect = defineAsyncComponent(() => import("@/components/mobileConnect.vue"));
 const pluginMarket = defineAsyncComponent(() => import("@/components/settings/panels/pluginMarket/index.vue"));
