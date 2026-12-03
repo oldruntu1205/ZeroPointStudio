@@ -39,6 +39,7 @@
       <div class="pageBody">
         <el-main class="pageContent">
           <homePage v-show="activeSection === 'home'" :disabled="creating || opening" :loading="creating" @create="createProject" @open="openProject" @showSection="showSection" />
+          <manualPage v-show="activeSection === 'manual'" />
           <projectsPage v-show="activeSection === 'projects'" :disabled="creating || opening" :loading="creating || !!relocationPicker?.selecting" @create="createProject()" @open="openProject" />
           <section v-if="!publicWeb && activeSection === 'pluginMarket'" class="marketPage" aria-labelledby="marketTitle">
             <h2 id="marketTitle">插件市场</h2>
@@ -62,7 +63,7 @@ import axios from "axios";
 import { defineAsyncComponent, onUnmounted, provide, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox, type ScrollbarInstance } from "element-plus";
-import { IconHome, IconFolder } from "@tabler/icons-vue";
+import { IconHome, IconFolder, IconBook } from "@tabler/icons-vue";
 import logoUrl from "@toonflow/assets/logo.svg";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import { currentUser, publicWeb } from "@/stores/multiTenant";
@@ -74,6 +75,7 @@ import workspacePicker from "./workspacePicker.vue";
 import homeAccount from "./homeAccount.vue";
 import homePage from "./pages/home/index.vue";
 import projectsPage from "./pages/projects/index.vue";
+import manualPage from "./pages/manual/index.vue";
 import assetsPage from "./pages/assets/index.vue";
 import trumanMapPage from "./pages/trumanMap/index.vue";
 
@@ -88,6 +90,7 @@ const activeSection = ref("home");
 const homeSections = [
   { id: "home", label: "首页", icon: IconHome },
   { id: "projects", label: "项目", icon: IconFolder },
+  { id: "manual", label: "用户手册", icon: IconBook },
 ];
 const mobileConnect = defineAsyncComponent(() => import("@/components/mobileConnect.vue"));
 const pluginMarket = defineAsyncComponent(() => import("@/components/settings/panels/pluginMarket/index.vue"));
