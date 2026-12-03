@@ -2,7 +2,7 @@
   <div class="providerList">
     <div class="itemList">
       <toonflowProviderCard v-if="toonflowAccountToken" scope="media" :provider="providers.find(item => item.id === 'toonflow')">
-        <template #actions><providerCostSettings providerId="toonflow" providerLabel="Toonflow" /></template>
+        <template #actions><providerCostSettings providerId="toonflow" providerLabel="ZeroPoint AI Studio" /></template>
       </toonflowProviderCard>
       <el-card v-for="item in visibleProviders" :key="item.fileName" class="providerItem" shadow="never">
         <div class="providerHeader">

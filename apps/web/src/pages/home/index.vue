@@ -4,8 +4,8 @@
     <aside id="homeSidebar" class="homeSidebar" aria-label="首页侧栏">
       <div class="sidebarHeader">
         <div class="sidebarBrand">
-          <el-image class="sidebarLogo" :src="logoUrl" fit="contain" alt="XY AIGC Studio" />
-          <span class="brandName">XY AIGC Studio</span>
+          <el-image class="sidebarLogo" :src="logoUrl" fit="contain" alt="ZeroPoint AI Studio" />
+          <span class="brandName"><b>ZeroPoint</b><small>AI Studio</small></span>
         </div>
         <button class="sidebarToggle" type="button" :aria-label="sidebarCollapsed ? '展开侧栏' : '收起侧栏'" :title="sidebarCollapsed ? '展开侧栏' : '收起侧栏'" :aria-expanded="!sidebarCollapsed" aria-controls="homeSidebar" @click="sidebarCollapsed = !sidebarCollapsed">
           <icon-layout-sidebar-left-expand v-if="sidebarCollapsed" :size="18" aria-hidden="true" />
@@ -285,14 +285,29 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
           .dark & { filter: invert(1); }
         }
 
+        // 二开：品牌换成两行字标，避免长名称被 150px 截断。
         .brandName {
+          display: grid;
+          gap: 1px;
           max-width: 150px;
           overflow: hidden;
-          font-size: 20px;
-          font-weight: 600;
-          letter-spacing: -0.5px;
           white-space: nowrap;
+          line-height: 1.05;
           transition: max-width var(--sidebarMotion) ease, opacity var(--sidebarFade) ease;
+
+          > b {
+            font-size: 16px;
+            font-weight: 600;
+            letter-spacing: -0.3px;
+          }
+
+          > small {
+            color: var(--el-text-color-secondary);
+            font-size: 9.5px;
+            font-weight: 500;
+            letter-spacing: 1.6px;
+            text-transform: uppercase;
+          }
         }
       }
 

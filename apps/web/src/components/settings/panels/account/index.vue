@@ -2,9 +2,9 @@
   <div class="accountPanel">
     <div v-if="account" class="overview" :aria-busy="overviewLoading">
       <section class="profileCard" aria-label="当前账户">
-        <div class="profileIcon"><img :src="logoUrl" alt="XY AIGC Studio" /></div>
+        <div class="profileIcon"><img :src="logoUrl" alt="ZeroPoint AI Studio" /></div>
         <div class="profileInfo">
-          <h3>{{ account.nickname || "Toonflow 账号" }}</h3>
+          <h3>{{ account.nickname || "ZeroPoint AI Studio 账号" }}</h3>
           <p v-if="account.contact">{{ account.contact }}</p>
         </div>
         <div class="profileActions">
@@ -95,10 +95,10 @@
     <section v-else class="authSection" aria-label="登录与注册">
       <div class="authContent">
         <header class="authHeader">
-          <div class="authLogo"><img :src="logoUrl" alt="XY AIGC Studio" /></div>
+          <div class="authLogo"><img :src="logoUrl" alt="ZeroPoint AI Studio" /></div>
           <div class="authInfo">
-            <h3>Toonflow</h3>
-            <p>登录后直接使用 Toonflow</p>
+            <h3>ZeroPoint AI Studio</h3>
+            <p>登录后直接使用 ZeroPoint AI Studio</p>
           </div>
           <el-segmented v-model="authTab" class="authTabs" :options="authOptions" :disabled="submitting" block aria-label="登录或注册" />
         </header>
