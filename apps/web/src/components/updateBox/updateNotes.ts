@@ -124,7 +124,7 @@ export const updateSteps = markMessages<ReleaseStep[]>([
         title: "客户端",
         notes: [
           { label: "桌面首页", text: "发现新版时显示更新入口，可查看下载进度。" },
-          { label: "macOS", text: "稳定渠道下载并校验 PKG 更新包后打开系统安装器，退出 Toonflow 后安装。" },
+          { label: "macOS", text: "稳定渠道下载并校验 PKG 更新包后打开系统安装器，退出 ZeroPoint AI Studio 后安装。" },
           { label: "FFmpeg", text: "安装进度实时更新，插件市场和安装窗口同步显示。" },
           { label: "充值", text: "套餐分开显示支付、到账和赠送金额，展开赠送细则可查看有效期和当前档位。" },
           { label: "Windows ARM64", text: "安装包无需额外安装 .NET Framework 4.8.1。" },

@@ -108,7 +108,7 @@ const textAdapter: ModelAdapter<TextUpstream, TextCapabilities, Cloud> = {
       async available(type, { cloud }) {
         if (type !== "text") return [];
         return cloud?.language.models.map(model => ({ target: "toonflowCloud" as const,
-          providerId: "toonflow", providerLabel: "Toonflow", modelId: model.id, label: model.label, type })) ?? [];
+          providerId: "toonflow", providerLabel: "ZeroPoint AI Studio", modelId: model.id, label: model.label, type })) ?? [];
       },
       async resolve(route, resources) {
         if (route.providerId.toLowerCase() !== "toonflow") fail("平台模型上游配置无效", 503);
@@ -276,7 +276,7 @@ const mediaAdapter: ModelAdapter<MediaUpstream, MediaCapabilities, Cloud> = {
       async available(type, { cloud }) {
         if (type === "text") return [];
         return cloud?.mediaModels.filter(model => model.type === type).map(model => ({ target: "toonflowCloud" as const,
-          providerId: "toonflow", providerLabel: "Toonflow", modelId: model.id, label: model.label, type })) ?? [];
+          providerId: "toonflow", providerLabel: "ZeroPoint AI Studio", modelId: model.id, label: model.label, type })) ?? [];
       },
       async resolve(route, resources) {
         if (route.providerId.toLowerCase() !== "toonflow") fail("平台模型上游配置无效", 503);

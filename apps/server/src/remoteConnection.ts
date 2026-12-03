@@ -141,10 +141,10 @@ export async function createRemoteConnection(directory: string, options: {
     try {
       if (request.body?.qrCode !== undefined) {
         const text = request.body.qrCode;
-        if (typeof text !== "string" || text.length > 4096) throw new Error("请扫描 Toonflow 的互联二维码");
+        if (typeof text !== "string" || text.length > 4096) throw new Error("请扫描 ZeroPoint AI Studio 的互联二维码");
         const value = JSON.parse(text);
         if (value.type !== "toonflowMobile" || value.version !== 1 || typeof value.code !== "string" || !/^[\w-]{32,256}$/.test(value.code)) {
-          throw new Error("请扫描 Toonflow 的互联二维码");
+          throw new Error("请扫描 ZeroPoint AI Studio 的互联二维码");
         }
         pair = { url: serverUrl(value.url), code: value.code };
       } else {
@@ -162,7 +162,7 @@ export async function createRemoteConnection(directory: string, options: {
     try {
       const result = await fetch(`${pair.url}/api/mobileLink/pair`, {
         method: "POST", redirect: "error", signal: AbortSignal.timeout(15000),
-        headers: { "Content-Type": "application/json", "Accept-Language": request.get("accept-language") ?? "" }, body: JSON.stringify({ code: pair.code, name: options.deviceName?.trim().slice(0, 100) || "Toonflow" }),
+        headers: { "Content-Type": "application/json", "Accept-Language": request.get("accept-language") ?? "" }, body: JSON.stringify({ code: pair.code, name: options.deviceName?.trim().slice(0, 100) || "ZeroPoint AI Studio" }),
       });
       const body = await result.json() as { code?: number; message?: string; data?: RemoteConnection };
       if (!result.ok || body.code !== 200) throw Object.assign(new Error(body.message || "连接失败，请刷新二维码重试"), { status: result.ok ? 502 : result.status });

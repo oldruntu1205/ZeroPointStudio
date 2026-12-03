@@ -5,7 +5,7 @@ import { compactAnimationData } from "./animationDataCompaction.ts";
 const config = createNodeConfig({
   name: "trumanMap",
   displayName: "白模预演TrumanMap",
-  author: "Toonflow",
+  author: "ZeroPoint AI Studio",
   github: "https://github.com/HBAI-Ltd/Toonflow-app",
 }, import.meta.url);
 

@@ -224,7 +224,7 @@ export class Toonflow implements Channel {
     if (params.signal?.aborted) fail("请求已取消", 499);
     if (!response.ok || body?.code !== 200) {
       const status = !response.ok ? response.status : body?.code;
-      let message = typeof body?.message === "string" && body.message.trim() ? body.message : "Toonflow 请求失败";
+      let message = typeof body?.message === "string" && body.message.trim() ? body.message : "ZeroPoint AI Studio 请求失败";
       const input = params.data as Record<string, unknown> | null | undefined;
       const verify = input?.verify as Record<string, unknown> | null | undefined;
       for (const secret of [...(params.sensitiveValues ?? []), params.token, input?.key, input?.code, input?.password, input?.newPassword, input?.confirmPassword, input?.captcha,

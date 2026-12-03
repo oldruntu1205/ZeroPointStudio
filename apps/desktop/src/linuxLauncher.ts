@@ -128,7 +128,7 @@ catch (error) {
   const message = error instanceof Error ? error.message : String(error);
   console.error(message);
   try {
-    const dialog = Bun.spawn(["zenity", "--error", "--title=Toonflow", "--no-markup", "--text", message], {
+    const dialog = Bun.spawn(["zenity", "--error", "--title=ZeroPoint AI Studio", "--no-markup", "--text", message], {
       stdin: "ignore", stdout: "ignore", stderr: "ignore",
     });
     await dialog.exited;
