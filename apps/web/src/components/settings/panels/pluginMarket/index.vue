@@ -28,7 +28,7 @@
             plain
             :icon="IconCloudUpload"
             :disabled="!accountToken"
-            :title="accountToken ? '上传插件到市场' : '请先在账号与余额中登录'"
+            :title="accountToken ? '上传插件到市场' : '需要官方账号（本部署未启用）'"
             @click="openUpload()">上传插件</el-button>
           <template v-if="activeTab === 'installed'">
             <el-button size="small" type="primary" :icon="IconUpload" :loading="installing" aria-label="安装本地插件" @click="pluginFileInput?.click()">
@@ -82,7 +82,7 @@
         </el-alert>
         <p v-if="checkingPluginExistence" class="listStatus" role="status">正在检查插件是否已在市场中…</p>
       </template>
-      <el-alert v-else-if="!accountToken" class="loadError" title="请先在账号与余额中登录 ZeroPoint AI Studio 账号，再浏览和收藏插件。" type="info" :closable="false" showIcon />
+      <el-alert v-else-if="!accountToken" class="loadError" title="在线插件市场需要官方账号，本部署未启用；请到「已安装」页签管理本地插件。" type="info" :closable="false" showIcon />
       <el-alert v-else-if="marketError" class="loadError" :title="marketError" type="error" :closable="false" showIcon>
         <el-button size="small" @click="marketRefreshKey++">重试</el-button>
       </el-alert>
