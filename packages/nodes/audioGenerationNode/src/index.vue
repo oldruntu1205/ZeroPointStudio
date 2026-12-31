@@ -48,7 +48,7 @@
               </el-option>
             </el-option-group>
           </modelSelect>
-          <generationSettings v-model:language="data.language" v-model:sampleRate="data.sampleRate" v-model:format="data.format" v-model:other="data.other" :model="selectedModel" :disabled="busy || !selectedModel" />
+          <generationSettings v-model:language="data.language" v-model:sampleRate="data.sampleRate" v-model:format="data.format" v-model:speed="data.speed" v-model:volume="data.volume" v-model:pitch="data.pitch" v-model:other="data.other" :model="selectedModel" :disabled="busy || !selectedModel" />
           <div class="generationActions">
             <mediaPrice v-if="generationInput" :quote="mediaQuote" />
             <el-button
@@ -102,13 +102,16 @@ defineOptions({
 });
 const { id, node, nodeProps, nodeEvent, outputs, files, ai, updateNodeInternals } = useNode({ label: "音频生成", onModelsChanged: () => void refreshProviderModels() });
 type PromptModel = NonNullable<InstanceType<typeof promptInput>["$props"]["modelValue"]>;
-const data = computed(() => node.data as { prompt: string; promptModel: PromptModel; model: string; language: string; sampleRate: number; format: string; other: Record<string, unknown> });
+const data = computed(() => node.data as { prompt: string; promptModel: PromptModel; model: string; language: string; sampleRate: number; format: string; speed: number; volume: number; pitch: number; other: Record<string, unknown> });
 data.value.prompt ??= "";
 data.value.promptModel ??= [];
 data.value.model ??= "";
 data.value.language ??= "zh-CN";
 data.value.sampleRate ??= 24000;
 data.value.format ??= "wav";
+data.value.speed ??= 1;
+data.value.volume ??= 1;
+data.value.pitch ??= 0;
 data.value.other ??= {};
 const { refList, referenceMentions, materialMentions, selectMaterialReference, selectAssetReference, setReferencePreview, removeReference } = useNodeReferences();
 const models = shallowRef<NodeMediaModel[]>([]);
@@ -142,6 +145,9 @@ const generationInput = computed<Omit<NodeAudioRequest, "directory"> | undefined
     language: data.value.language,
     sampleRate: data.value.sampleRate,
     format: data.value.format,
+    ...(data.value.speed && data.value.speed !== 1 ? { speed: data.value.speed } : {}),
+    ...(data.value.volume && data.value.volume !== 1 ? { volume: data.value.volume } : {}),
+    ...(data.value.pitch ? { pitch: data.value.pitch } : {}),
     other: Object.keys(data.value.other).length ? { ...data.value.other } : undefined,
     outputDirectory: `assets/${id}`,
     images: refList.value.flatMap(item => item.dataType === "IMAGE" && item.value ? [{ path: item.value.url, mimeType: item.value.mimeType }] : []),

@@ -6,11 +6,12 @@ import { prepareJob, type VideoRunner } from "./videoToolJob";
 import { modelVideoTools, runVideoModel } from "./videoInterpolation";
 import { productionVideoTools, runProductionTool } from "./videoProductionTools";
 import { qcTools, runQc } from "./videoQc";
+import { sequenceTools, runSequence } from "./videoSequence";
 
 const videoSoundTools = soundTools.filter(tool => !tool.sourceMimeTypes || tool.sourceMimeTypes.includes("video/*"));
-const sections: [MediaTool[], VideoRunner][] = [[timelineTools, runTimeline], [pictureTools, runPicture], [videoSoundTools, runSound], [productionVideoTools, runProductionTool], [qcTools, runQc]];
+const sections: [MediaTool[], VideoRunner][] = [[timelineTools, runTimeline], [sequenceTools, runSequence], [pictureTools, runPicture], [videoSoundTools, runSound], [productionVideoTools, runProductionTool], [qcTools, runQc]];
 const menuOrder = new Map([
-  "split-video", "merge-video", "clipSequence", "add-intro-image-to-video", "remove-silence", "fade-video",
+  "split-video", "merge-video", "clipSequence", "timelineCompose", "add-intro-image-to-video", "remove-silence", "fade-video",
   "speed-video", "reverse-video", "freeze-video", "stop-motion", "loop-video", "boomerang-video", "blendLoop",
   "crop-video", "reframe", "resize-video", "rotate-video",
   "adjust-video", "upscale", "rifeInterpolation", "video-stabilizer", "deflicker",

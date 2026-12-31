@@ -25,6 +25,21 @@
           <span class="fieldLabel">输出格式</span>
           <el-segmented v-model="format" :options="formats" :disabled="disabled" block aria-label="音频输出格式" />
         </div>
+        <div class="settingField">
+          <span class="fieldLabel">语速</span>
+          <el-input-number v-model="speed" :min="0.25" :max="4" :step="0.05" :disabled="disabled" controlsPosition="right" aria-label="语速倍数" />
+          <span class="fieldHint">1 = 原速</span>
+        </div>
+        <div class="settingField">
+          <span class="fieldLabel">音量</span>
+          <el-input-number v-model="volume" :min="0" :max="2" :step="0.05" :disabled="disabled" controlsPosition="right" aria-label="音量倍数" />
+          <span class="fieldHint">1 = 原始</span>
+        </div>
+        <div class="settingField">
+          <span class="fieldLabel">音调</span>
+          <el-input-number v-model="pitch" :min="-12" :max="12" :step="0.5" :disabled="disabled" controlsPosition="right" aria-label="音调半音" />
+          <span class="fieldHint">半音</span>
+        </div>
       </div>
       <div class="settingsSummary">{{ languageLabel }} · {{ sampleRate / 1000 }} kHz · {{ formatLabels[format] ?? format }}</div>
       <modelForm v-model="other" :rules="model?.rules" :disabled="disabled" />
@@ -34,7 +49,7 @@
 
 <script setup lang="ts">
 import { computed, ref } from "vue";
-import { ElButton, ElPopover, ElSegmented } from "element-plus";
+import { ElButton, ElInputNumber, ElPopover, ElSegmented } from "element-plus";
 import { IconAdjustmentsHorizontal, IconChevronDown, IconChevronUp } from "@tabler/icons-vue";
 import type { NodeMediaModel } from "@toonflow/nodes-scaffold/runtime";
 import modelForm from "@toonflow/node-shared/modelForm";
@@ -45,6 +60,9 @@ const settingsVisible = ref(false);
 const language = defineModel<string>("language", { required: true });
 const sampleRate = defineModel<number>("sampleRate", { required: true });
 const format = defineModel<string>("format", { required: true });
+const speed = defineModel<number>("speed", { required: true });
+const volume = defineModel<number>("volume", { required: true });
+const pitch = defineModel<number>("pitch", { required: true });
 const other = defineModel<Record<string, unknown>>("other", { required: true });
 const formatLabels: Record<string, string> = { wav: "WAV", mp3: "MP3", pcm: "PCM", ogg_opus: "Ogg Opus" };
 const sampleRates = sampleRateOptions.map(value => ({ label: `${value / 1000}k`, value }));
@@ -87,6 +105,17 @@ const languageLabel = computed(() => languageOptions.find(item => item.value ===
         flex: 0 0 60px;
         color: var(--el-text-color-secondary);
         font-size: 12px;
+      }
+
+      .fieldHint {
+        color: var(--el-text-color-placeholder);
+        font-size: 11px;
+        white-space: nowrap;
+      }
+
+      .el-input-number {
+        flex: 1;
+        min-width: 0;
       }
 
       .el-segmented {
