@@ -64,12 +64,15 @@ J/L cut 与声音桥必须在剪辑表里写绝对秒数：声音入点、声音
   "audio": [
     { "source": "assets/音乐.mp3", "start": 0, "end": 30, "offset": 0, "volume": 0.3 },
     { "source": "assets/旁白.wav", "offset": 1.2, "volume": 1 }
+  ],
+  "overlays": [
+    { "source": "assets/画中画.mp4", "offset": 1.0, "scale": 0.3, "position": "topRight", "audio": false }
   ]
 }
 ```
 
-  路径都是工作区相对路径；`start/end` 省略即整段；视频片段自带声音保留，并与额外音轨按 `offset`、`volume` 混合。片段可选 `fadeIn/fadeOut`（秒，画面与自带声音同步淡入淡出，淡到黑/从黑起）作为片段级转场；它不支持叠化/划像与重叠转场，也不替代多轨视频层叠与烧录字幕：字幕先用视频节点“添加字幕”，层叠用画中画/同屏工具或外部后期。
-- **工程导出**：视频节点暴露给 Agent 的 `exportTimelineProject` 函数接收同一份时间线 JSON，把基础 EDL / FCPXML / OTIO 工程文件写进工作区并返回路径。导出能力边界：FCPXML 只含顺序硬切的视频轨（带素材引用与入出点）；EDL 音轨写成注释；OTIO 保留音轨与音量 metadata（Gap 定位）；不含转场、字幕、特效、音量自动化与多视频层叠，导入 Premiere / Resolve / Final Cut Pro 后必须人工复核。系统没有多轨 NLE 界面；逐镜工具产出都是新节点，不是可回拖的时间线；使用前核对源与采用版本。
+  路径都是工作区相对路径；`start/end` 省略即整段；视频片段自带声音保留，并与额外音轨按 `offset`、`volume` 混合。片段可选 `fadeIn/fadeOut`（秒，画面与自带声音同步淡入淡出，淡到黑/从黑起）作为片段级转场。`overlays` 为画中画叠加：`offset` 是进入成片的时间、`scale` 为相对底片宽度比例（0.05–1）、`position` 取 `topLeft/topRight/bottomLeft/bottomRight/center`、`audio:true` 时把该叠加素材的声音按同一时间点混入（默认不带声）。它不支持叠化/划像与重叠转场，也不含烧录字幕：字幕先用视频节点“添加字幕”，更复杂的合成与调色用外部后期或现有画中画工具。
+- **工程导出**：视频节点暴露给 Agent 的 `exportTimelineProject` 函数接收同一份时间线 JSON，把基础 EDL / FCPXML / OTIO 工程文件写进工作区并返回路径。导出能力边界：FCPXML 只含顺序硬切的视频轨（带素材引用与入出点）；EDL 音轨写成注释；OTIO 保留音轨与音量 metadata（Gap 定位）；**导出不含淡入淡出、画中画 overlays、字幕、特效与音量自动化**（以合成工具实际出片为准），导入 Premiere / Resolve / Final Cut Pro 后必须人工复核。系统没有图形化多轨 NLE 界面；逐镜工具产出都是新节点，不是可回拖的时间线；使用前核对源与采用版本。
 - 输出清单：成片（含字幕版与无字幕版按需）、分轨、字幕稿、混音母版、剪辑表、QC 单、版本记录。
 - 版本记录：每次成片改动写版本号、改了什么、时长变化、问题单与回滚点；四阶段状态（已生成/已采用/已合成/已归集）分开记（`canvasAndDelivery.md` §五）。
 
