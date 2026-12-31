@@ -119,13 +119,15 @@ export function countVideoFrames({ range, segments }: ProgramPlan, previs: boole
  * ACT: 白模视频（每镜一段）和预演小样（整片）一起渲染：每帧只渲染一次。干净画面交给这一镜的片段（不带字幕，直接做视频参考）；
  * 叠上镜号·景别·焦段、时间码、台词字幕、开头场记板、首尾淡入淡出交给整片预演小样。帧时间按帧号给，渲染慢不会变成慢动作。
  */
-export async function renderProgramVideos(viewport: Viewport, plan: ProgramPlan, options: { longEdge: number; previs: boolean; clips: boolean; fps?: number; slate: { title: string; detail: string }; signal: AbortSignal; step: (frame: HTMLCanvasElement, shotIndex: number) => Promise<void> }) {
+export async function renderProgramVideos(viewport: Viewport, plan: ProgramPlan, options: { longEdge: number; previs: boolean; clips: boolean; fps?: number; motionBlur?: boolean; slate: { title: string; detail: string }; signal: AbortSignal; step: (frame: HTMLCanvasElement, shotIndex: number) => Promise<void> }) {
   const { cameras, range, segments } = plan;
   const duration = range.end - range.start;
   const fps = options.fps ?? previsFps;
   const { width, height } = getFilmSize(options.longEdge);
   const total = Math.max(1, Math.ceil(duration * fps));
-  const frame = document.createElement("canvas");
+  const frame = Object.assign(document.createElement("canvas"), { width, height });
+  const motionFrame = Object.assign(document.createElement("canvas"), { width, height });
+  let frameContext: CanvasRenderingContext2D | undefined;
   const output = Object.assign(document.createElement("canvas"), { width, height });
   const context = output.getContext("2d", { alpha: false })!;
   const timecode = (seconds: number) => { const frames = Math.round(seconds * fps); const pad = (value: number) => String(value).padStart(2, "0"); return `${pad(Math.floor(frames / fps / 3600))}:${pad(Math.floor(frames / fps / 60) % 60)}:${pad(Math.floor(frames / fps) % 60)}:${pad(frames % fps)}`; };
@@ -153,7 +155,29 @@ export async function renderProgramVideos(viewport: Viewport, plan: ProgramPlan,
       if (camera) {
         const shot = getCameraShotAt(camera, time);
         const pose = viewport.getCameraPose(camera.id) ?? shot?.frame ?? camera.frame;
-        await viewport.captureCanvas(pose, options.longEdge, frame, animationBase + time);
+        const shutterAngle = options.motionBlur ? Math.max(0, Math.min(360, shot?.frame.shutter ?? 180)) : 0;
+        // ACT: 导出运动模糊用子帧累积（含人物/物体与机位运动），按快门角度决定曝光窗；1080p 最多4帧、720p最多6帧，不做实时预览。
+        const samples = shutterAngle > 0 ? Math.max(2, Math.min(options.longEdge >= 1920 ? 4 : 6, Math.ceil(shutterAngle / 90) + 1)) : 1;
+        if (samples > 1) {
+          const exposure = shutterAngle / 360 / fps;
+          frameContext ??= frame.getContext("2d", { alpha: false }) ?? undefined;
+          if (!frameContext) throw new Error("无法创建运动模糊累积画布");
+          frameContext.clearRect(0, 0, width, height);
+          for (let sample = 0; sample < samples; sample++) {
+            const offset = ((sample / (samples - 1)) - 0.5) * exposure;
+            // 一个镜头内曝光，不跨越硬切。
+            const sampleTime = Math.min(segment.end - 0.0001, Math.max(segment.start, time + offset));
+            viewport.seekPerformance(range.start + sampleTime, "end");
+            const samplePose = viewport.getCameraPose(camera.id) ?? pose;
+            await viewport.captureCanvas(samplePose, options.longEdge, motionFrame, animationBase + sampleTime);
+            frameContext.globalAlpha = sample === 0 ? 1 : 1 / (sample + 1);
+            frameContext.drawImage(motionFrame, 0, 0, width, height);
+          }
+          frameContext.globalAlpha = 1;
+          viewport.seekPerformance(range.start + time, "end");
+        } else {
+          await viewport.captureCanvas(pose, options.longEdge, frame, animationBase + time);
+        }
         if (options.clips) {
           if (clip?.index !== shotIndex) { await finishClip(); clip = { index: shotIndex, recorder: await createPrevisRecorder(width, height, fps), frames: 0 }; }
           await clip.recorder.add(frame, clip.frames++);

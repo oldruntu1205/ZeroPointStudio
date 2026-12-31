@@ -166,6 +166,7 @@ const documentSchema = z.strictObject({
   display: z.strictObject({ axesVisible: z.boolean().optional(), shadowsEnabled: z.boolean().optional() }).optional(),
   film: z.strictObject({
     format: z.enum(["16:9", "2.39:1", "1.85:1", "4:3", "9:16"]).optional(),
+    motionBlur: z.boolean().optional(),
     audio: z.array(z.strictObject({
       path: z.string().min(1).max(1024).refine(path => !/^[\\/]|[:\u0000-\u001f]/.test(path) && path.split(/[\\/]/).every(part => part && part !== "." && part !== ".."), "音轨必须是工作区内的相对路径"),
       volume: z.number().finite().min(0).max(5).optional(),

@@ -66,6 +66,7 @@
               <label class="feelRow" title="开启后按光圈把焦点前后的画面虚化；关闭保持全清晰"><span>景深</span><el-switch :modelValue="aperture !== undefined" size="small" aria-label="景深开关" @change="toggleAperture" /><output>{{ aperture === undefined ? "关闭" : "开启" }}</output></label>
               <label class="feelRow" title="光圈 f 值：越小景深越浅，背景越虚（1–22）"><span>光圈</span><el-input-number :modelValue="aperture ?? 2.8" :min="1" :max="22" :step="0.1" :precision="1" :disabled="aperture === undefined" size="small" controlsPosition="right" aria-label="光圈f值" @change="setAperture" /><output>{{ aperture === undefined ? "—" : "f/" + aperture.toFixed(1) }}</output></label>
               <label class="feelRow" title="镜头径向畸变：正值桶形、负值枕形、0 关闭；桶形超出源画面的边缘显示黑色"><span>畸变</span><el-input-number :modelValue="distortion ?? 0" :min="-0.2" :max="0.2" :step="0.02" :precision="2" size="small" controlsPosition="right" aria-label="镜头畸变" @change="setDistortion" /><output>{{ distortion === undefined ? "关闭" : distortion.toFixed(2) }}</output></label>
+              <label class="feelRow" title="快门角度（1–360°）：越大运动模糊拖影越长（缺省180°）；导出面板开启运动模糊后生效"><span>快门</span><el-input-number :modelValue="shutter ?? 180" :min="1" :max="360" :step="1" size="small" controlsPosition="right" aria-label="快门角度" @change="setShutter" /><output>{{ Math.round(shutter ?? 180) }}°</output></label>
               <div class="cameraMoves" role="group" aria-label="对焦">
                 <span>对焦</span>
                 <div class="focusFields">
@@ -135,6 +136,7 @@ const props = withDefaults(defineProps<{
   sensor?: CameraSensor;
   aperture?: number;
   distortion?: number;
+  shutter?: number;
   focusDistance?: number;
   focusObjectId?: string;
   focusTargets?: { id: string; name: string }[];
@@ -179,7 +181,7 @@ const shotSizes = markMessages([
   { kind: "close", name: "近景", title: "近景：胸部以上" }, { kind: "closeUp", name: "特写", title: "特写：脸部" },
 ] as const);
 const emit = defineEmits<{ format: [key: string]; cameraAngle: [kind: string]; shotSize: [kind: string]; cameraMove: [kind: string]; canvas: [canvas: HTMLCanvasElement | null]; gestureStart: []; gesture: [delta: ViewfinderDelta]; gestureEnd: []; gestureCancel: []; expand: [];
-  track: []; trackMode: [mode: "aim" | "follow"]; trackSettings: [patch: { smooth?: number; deadzone?: number; limit?: number; stabilize?: number }, live: boolean]; shotFeel: [patch: { shake?: number; shakeRate?: number; easing?: "smooth" | "linear" }, live: boolean]; drawPath: []; addKey: []; clearPath: []; saveTake: []; switchTake: [id: string]; deleteTake: [id: string]; compareTake: []; nameTake: [name: string]; sensor: [sensor: string]; aperture: [value: number | null]; distortion: [value: number | null]; focusDistance: [value: number | null]; focusObject: [id: string] }>();
+  track: []; trackMode: [mode: "aim" | "follow"]; trackSettings: [patch: { smooth?: number; deadzone?: number; limit?: number; stabilize?: number }, live: boolean]; shotFeel: [patch: { shake?: number; shakeRate?: number; easing?: "smooth" | "linear" }, live: boolean]; drawPath: []; addKey: []; clearPath: []; saveTake: []; switchTake: [id: string]; deleteTake: [id: string]; compareTake: []; nameTake: [name: string]; sensor: [sensor: string]; aperture: [value: number | null]; distortion: [value: number | null]; shutter: [value: number | null]; focusDistance: [value: number | null]; focusObject: [id: string] }>();
 function onTakeNameChange(event: Event) {
   emit("nameTake", (event.target as HTMLInputElement).value);
 }
@@ -195,6 +197,11 @@ function setDistortion(value: number | null | undefined) {
   const parsed = Number(value);
   if (value === null || value === undefined || !Number.isFinite(parsed)) { emit("distortion", null); return; }
   emit("distortion", Math.abs(parsed) < 0.005 ? null : Math.min(0.2, Math.max(-0.2, parsed)));
+}
+function setShutter(value: number | null | undefined) {
+  const parsed = Number(value);
+  if (value === null || value === undefined || !Number.isFinite(parsed)) { emit("shutter", null); return; }
+  emit("shutter", Math.min(360, Math.max(1, parsed)));
 }
 function onFocusObjectChange(event: Event) {
   emit("focusObject", (event.target as HTMLSelectElement).value);

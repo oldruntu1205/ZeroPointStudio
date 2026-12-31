@@ -142,6 +142,8 @@ export type SceneDocument = {
     format?: "16:9" | "2.39:1" | "1.85:1" | "4:3" | "9:16";
     /** 预演小样导出时混入的临时音轨（工作区相对路径）；不参与编辑器内实时播放。 */
     audio?: { path: string; volume?: number; offset?: number }[];
+    /** 导出预演小样/白模视频时按镜头快门角度做子帧运动模糊；默认关闭。 */
+    motionBlur?: boolean;
   };
   atmosphere?: SceneAtmosphere;
   terrain?: SceneTerrain;

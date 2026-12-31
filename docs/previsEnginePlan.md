@@ -1,6 +1,6 @@
 # 白模预演引擎级升级方案（预演音轨、take、光学、口型）
 
-> 状态更新：第一部分“预演音轨”的导出混流已落地（导出面板添加音轨 → 预演小样经宿主 FFmpeg 混流；编辑器内实时预览不播音轨，逐镜白模视频不混音）。第二部分“镜头 take”已落地：取景窗可给当前/备选 take 命名、存当前 take、切换备选（存回当前 take）、删除最后备选、并排对比当前与全部备选画面；Agent 的 worldCameras.takes 支持按镜号 save（可带 name）/switch/delete。第三部分已落地传感器画幅裁切（全画幅 / Super 35 / M4/3 改变视角）、预览级景深/光圈/对焦对象/手动对焦距离和径向镜头畸变。尚未实现快门与运动模糊、性能基准与界面级降级提示。口型/表情仍未实现。
+> 状态更新：第一部分“预演音轨”的导出混流已落地（导出面板添加音轨 → 预演小样经宿主 FFmpeg 混流；编辑器内实时预览不播音轨，逐镜白模视频不混音）。第二部分“镜头 take”已落地：取景窗可给当前/备选 take 命名、存当前 take、切换备选（存回当前 take）、删除最后备选、并排对比当前与全部备选画面；Agent 的 worldCameras.takes 支持按镜号 save（可带 name）/switch/delete。第三部分已落地传感器画幅裁切（全画幅 / Super 35 / M4/3 改变视角）、预览级景深/光圈/对焦对象/手动对焦距离、径向镜头畸变和导出时按快门角度的子帧运动模糊。尚未实现性能基准与界面级降级提示；实时预览不做运动模糊。口型/表情仍未实现。
 
 本方案用于承接已完成升级后遗留的引擎级项目。现状证据：`packages/nodes/trumanMap/src/previsVideo.ts` 只编码并封装视频轨；`cameraDocument.ts` 的 `shots` 为单版本镜头段；`sceneStudio.vue` 直接调用 Three.js 渲染，无后处理管线；`performanceDocument.ts` / `characterAnimations.ts` 无表情与 viseme 通道。以下每一项都需单独立项、实现、构建与真实浏览器验证，不能只改文档或伪造状态。
 
@@ -44,9 +44,9 @@ WebCodecs 音频编码器支持差异大：先做能力检测（AudioEncoder.isC
 白模相机支持景深（DOF）、光圈/对焦对象、传感器尺寸、镜头畸变与快门/运动模糊的预览级模拟；机位表与导出预演继承这些参数。
 
 ### 数据与接口
-- `cameraDocument.ts`：`cameraFramingSchema` 增加可选 `sensor?: "fullFrame"|"super35"|"m43"`、`aperture?: number`、`focusDistance?: number`、`focusObjectId?: string`、`distortion?: number`、`shutter?: number`（未实现）；`film` 增加 `motionBlur?: boolean`（未实现）。旧数据缺省 = 关闭景深/自动对焦/无畸变。
-- `sceneViewport.ts`：渲染后处理管线接入 Three.js `EffectComposer` + `BokehPass`（或等效深度 DOF），焦点由对焦对象/距离计算；运动模糊可选（快门角度 + 子帧采样），性能超阈值时自动降级并提示。
-- `exportRender.ts` / `captureFourViews` / 预览截图统一走同一渲染器，保证预览与导出景深一致；`holodeckAgent` 的镜头参数支持上述字段。
+- `cameraDocument.ts`：`cameraFramingSchema` 增加可选 `sensor?: "fullFrame"|"super35"|"m43"`、`aperture?: number`、`focusDistance?: number`、`focusObjectId?: string`、`distortion?: number`、`shutter?: number`（快门角度，1–360）；`film` 增加 `motionBlur?: boolean`。旧数据缺省 = 关闭景深/自动对焦/无畸变/无运动模糊。
+- `sceneViewport.ts` 对实时取景、全屏预演与离屏截图统一接入 `BokehPass` + 畸变 Shader + `OutputPass`；运动模糊在 `exportRender.ts` 导出预演小样/白模视频时按镜头快门角度做多子帧累积，当前不做实时预览；性能阈值自动降级与界面提示仍待实现。
+- `exportRender.ts` 的成片逐帧渲染与预览截图共用同一 `captureCanvas`/视口渲染，保证景深与畸变一致；四视图和场景微缩图保持全程清晰；`holodeckAgent` 的镜头参数支持上述字段。
 - UI 取景窗/机位面板增加光圈、对焦对象、传感器、快门控件；机位表导出增加对应列。
 
 ### 验收
@@ -60,7 +60,8 @@ WebCodecs 音频编码器支持差异大：先做能力检测（AudioEncoder.isC
 - `sceneViewport.ts` 对实时取景、全屏预演与离屏截图统一接入 `cameraOptics`（`BokehPass` + 可选畸变 + `OutputPass`）：手动距离优先，否则按 `focusObjectId` 逐帧取该对象位置，再否则对到注视点；没有景深也没有畸变时仍走原直接渲染。后处理异常时本视口永久降级为直接渲染，并在控制台警告一次。
 - 取景窗“这段镜头”弹层新增景深开关、光圈输入、对焦人物下拉与手动距离输入；镜头表 JSON 输出 `aperture/focusDistance/focusObjectId/focusObject`，CSV/HTML 与提示词带光圈和对焦信息。
 - 镜头畸变（`distortion`，-0.2–0.2，正值桶形、负值枕形）与景深共用 `cameraOptics.ts` 后处理链：可单独或叠加渲染，OutputPass 统一负责色调映射与 sRGB；桶形超出源画面的边缘为黑色。镜头表 JSON 输出 `distortion`，CSV/HTML 与提示词标注畸变方向和强度。
-- 尚未实现：快门/运动模糊、性能基准与界面级降级提示；景深是薄透镜弥散圆的预览近似，不参与物理成像计算。
+- 快门角度 `shutter`（1–360°）随 take 保存、切换、拆分、重采样与镜头操作保留；取景窗“这段镜头”可录入；导出面板“运动模糊”开关写入 `film.motionBlur`。开启后 `renderProgramVideos` 对白模视频与预演小样按镜头做子帧累积（2–5 帧，1080p 最多 4 帧、720p 最多 5 帧），曝光窗居中于帧时间，钳制在当前镜头段内并避开硬切，结束后恢复到精确帧时间；包含人物/物件/机位运动。镜头表 JSON 写顶层 `motionBlur` 与每镜 `shutter`。
+- 尚未实现：性能基准与界面级降级提示；实时预览不做运动模糊；景深是薄透镜弥散圆的预览近似，不参与物理成像计算。
 
 ## 四、口型、表情与眼神（表演层）
 

@@ -29,6 +29,7 @@
             <footer>
               <button type="button" class="videoQuality" :title="videoEdge === 1920 ? '1080p（长边1920）：画质高、文件大、导出慢一些' : '720p（长边1280）：够看、导出快'" @click="setVideoEdge(videoEdge === 1920 ? 1280 : 1920)">{{ videoEdge === 1920 ? '1080p' : '720p' }}</button>
               <button type="button" class="videoQuality" title="预演小样/白模视频的导出帧率（24/25/30fps），帧率同时写入镜头表 JSON 与 EDL" @click="cycleVideoFps">{{ videoFps }}fps</button>
+              <button type="button" class="videoQuality" :title="filmMotionBlur ? '运动模糊已开启：导出预演小样/白模视频按各镜快门角度做子帧累积（更慢）；编辑器实时预览不计算' : '运动模糊关闭：点击开启，导出预演小样/白模视频时按各镜快门角度做子帧累积（更慢）'" @click="toggleMotionBlur">运动模糊{{ filmMotionBlur ? ' 开' : ' 关' }}</button>
               <button type="button" class="videoQuality" :title="audioTracks.length ? '已选音轨：' + audioTracks.map(track => track.path.split('/').pop()).join('、') + '（导出预演小样时混入，编辑器内不实时播放）' : '为预演小样导出选择音轨（导出时混入，编辑器内不实时播放）'" @click="addAudioTrack">{{ audioTracks.length ? `音轨 ${audioTracks.length}` : '添加音轨' }}</button>
               <button v-if="audioTracks.length" type="button" class="videoQuality" title="清空预演音轨（不改磁盘音频文件）" @click="clearAudioTracks">清空音轨</button>
               <el-button v-if="exportTarget !== 'files'" size="small" text :disabled="!exportPickCount" :title="exportTarget === 'canvas' ? '不建节点，打成一个ZIP下载' : '不存素材库，打成一个ZIP下载'" @click="startExport('files')">下载</el-button>
@@ -72,8 +73,8 @@
         @track="toggleCameraTracking" @trackMode="setTrackingMode" @drawPath="toggleCameraPathDrawing" @addKey="addShotKeyAtPlayhead" @clearPath="clearCameraPath"
         :takes="editTake?.takes ?? []" :takeName="editTake?.takeName ?? ''" @saveTake="saveCurrentShotTake" @switchTake="switchCurrentShotTake" @deleteTake="deleteCurrentShotTake" @compareTake="compareCurrentShotTakes" @nameTake="setCurrentShotTakeName"
         :sensor="monitorFraming?.sensor ?? editTake?.frame.sensor ?? 'fullFrame'" @sensor="setCameraSensor"
-        :aperture="editTake?.frame.aperture" :distortion="editTake?.frame.distortion" :focusDistance="editTake?.frame.focusDistance" :focusObjectId="editTake?.frame.focusObjectId ?? ''" :focusTargets="focusTargets"
-        @aperture="setShotAperture" @distortion="setShotDistortion" @focusDistance="setShotFocusDistance" @focusObject="setShotFocusObject" />
+        :aperture="editTake?.frame.aperture" :distortion="editTake?.frame.distortion" :shutter="editTake?.frame.shutter" :focusDistance="editTake?.frame.focusDistance" :focusObjectId="editTake?.frame.focusObjectId ?? ''" :focusTargets="focusTargets"
+        @aperture="setShotAperture" @distortion="setShotDistortion" @shutter="setShotShutter" @focusDistance="setShotFocusDistance" @focusObject="setShotFocusObject" />
     </transition>
     <transition v-bind="panelTransition">
       <cameraViewfinder v-if="viewfinderVisible" monitor storageKey="trumanMap.monitor" :defaultRight="16" :defaultTop="236" :name="programLabel" :aspect="filmAspectValue" :format="filmFormat" :formats="filmFormatItems" @format="setFilmFormatChoice" :color="programCamera ? cameraColor(programCamera.id) : '#8d9399'" :focalLength="programFraming?.focalLength ?? 35" :sensor="programFraming?.sensor ?? 'fullFrame'" :rangeLabel="filmClockLabel" :recording="timelineRunning" :caption="programCaption" @canvas="setMonitorCanvas" @expand="setFilmPreview(true)" />
@@ -593,6 +594,13 @@ function setVideoEdge(value: number) { videoEdge.value = value; try { localStora
 const videoFps = ref((() => { try { const saved = Number(localStorage.getItem("trumanMap.videoFps")); return [24, 25, 30].includes(saved) ? saved : 24; } catch { return 24; } })());
 function cycleVideoFps() { const options = [24, 25, 30]; videoFps.value = options[(options.indexOf(videoFps.value) + 1) % options.length]!; try { localStorage.setItem("trumanMap.videoFps", String(videoFps.value)); } catch { /* 存不下就只在本次生效 */ } }
 const audioTracks = computed(() => props.modelValue.film?.audio ?? []);
+const filmMotionBlur = computed(() => props.modelValue.film?.motionBlur === true);
+function toggleMotionBlur() {
+  if (locked.value) return;
+  const next = !filmMotionBlur.value;
+  commit({ ...props.modelValue, film: { ...props.modelValue.film, motionBlur: next || undefined } });
+  notice.value = translate(next ? "已开启导出运动模糊" : "已关闭导出运动模糊");
+}
 async function addAudioTrack() {
   if (locked.value || !props.pickAudio) return;
   const path = await props.pickAudio();
@@ -2005,7 +2013,7 @@ async function captureProgramShot(index: number, segment: { start: number; end: 
   const subjectAt = tracked ? viewport!.getSubjectPosition({ objectId: tracked, mode: "aim" }) ?? pose.target : pose.target;
   const cameraHeight = Math.round((pose.position.y - getTerrainHeight(props.modelValue.terrain, pose.position.x, pose.position.z)) * 10) / 10;
   const subjectDistance = Math.round(Math.hypot(subjectAt.x - pose.position.x, subjectAt.z - pose.position.z) * 10) / 10;
-  const row: ShotListRow = { index: index + 1, camera, shot, start: segment.start, end: segment.end, focalLength: pose.focalLength, sensor: pose.sensor ?? "fullFrame", ...(pose.aperture !== undefined ? { aperture: pose.aperture, focusDistance: pose.focusDistance, focusObjectId: pose.focusObjectId, focusObject: pose.focusObjectId ? props.modelValue.objects.find(object => object.id === pose.focusObjectId)?.name : undefined } : {}), ...(pose.distortion !== undefined ? { distortion: pose.distortion } : {}), angle: describeCameraAngle(pose), cameraHeight, subjectDistance, subject: props.modelValue.objects.find(object => object.id === tracked)?.name, cast: castInFrame(pose, people, leads) };
+  const row: ShotListRow = { index: index + 1, camera, shot, start: segment.start, end: segment.end, focalLength: pose.focalLength, sensor: pose.sensor ?? "fullFrame", ...(pose.aperture !== undefined ? { aperture: pose.aperture, focusDistance: pose.focusDistance, focusObjectId: pose.focusObjectId, focusObject: pose.focusObjectId ? props.modelValue.objects.find(object => object.id === pose.focusObjectId)?.name : undefined } : {}), ...(pose.distortion !== undefined ? { distortion: pose.distortion } : {}), ...(pose.shutter !== undefined ? { shutter: pose.shutter } : {}), angle: describeCameraAngle(pose), cameraHeight, subjectDistance, subject: props.modelValue.objects.find(object => object.id === tracked)?.name, cast: castInFrame(pose, people, leads) };
   return { row, blob, pose, subjectAt };
 }
 // ACT: 勾选式导出（右上角导出面板、外部总Agent的editorExport共用）：每镜的分镜图、场景四视图、白模视频，整场的场景微缩图、分镜脚本、预演小样、镜头表、剪辑表，一次导出。
@@ -2162,7 +2170,7 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
     if (videos) {
       const kind = pick.has("clips") ? "白模视频" : "预演小样";
       const rendered = await renderProgramVideos(view, plan, {
-        longEdge: width, previs: pick.has("previs"), clips: pick.has("clips"), fps: videoFps.value, signal,
+        longEdge: width, previs: pick.has("previs"), clips: pick.has("clips"), fps: videoFps.value, motionBlur: filmMotionBlur.value, signal,
         slate: { title: info.label, detail: `画幅 ${filmFormat.value} · ${segments.length} 个镜头 · ${Math.round(duration)} 秒` },
         step: async (frame, shotIndex) => {
           showExportPreview(frame);
@@ -2195,7 +2203,7 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
       new File([createSubtitles(rows, "srt")], `字幕${fileSceneName()}-${stamp}.srt`, { type: "text/plain" }),
       new File([createSubtitles(rows, "vtt")], `字幕${fileSceneName()}-${stamp}.vtt`, { type: "text/vtt" }),
     ] : [];
-    const manifest = pick.has("manifest") ? new File([createShotManifest(info.label, rows, { fps: videoFps.value, duration, aspect: filmFormat.value, scene: info.label, daypart: info.daypart, interior: info.interior, weather: info.weatherName, inventory: sceneInventory() })], `镜头表${fileSceneName()}-${stamp}.json`, { type: "application/json" }) : undefined;
+    const manifest = pick.has("manifest") ? new File([createShotManifest(info.label, rows, { fps: videoFps.value, duration, aspect: filmFormat.value, scene: info.label, daypart: info.daypart, interior: info.interior, weather: info.weatherName, inventory: sceneInventory(), motionBlur: filmMotionBlur.value })], `镜头表${fileSceneName()}-${stamp}.json`, { type: "application/json" }) : undefined;
     const issues = programIssues();
     if (target) {
       advanceExport("在画布上建节点", 0);
@@ -2712,6 +2720,12 @@ function setShotDistortion(value: number | null) {
   updateShotFrame(frame => {
     if (value === null || Math.abs(value) < 0.005) delete frame.distortion;
     else frame.distortion = Math.min(0.2, Math.max(-0.2, value));
+  });
+}
+function setShotShutter(value: number | null) {
+  updateShotFrame(frame => {
+    if (value === null) delete frame.shutter;
+    else frame.shutter = Math.min(360, Math.max(1, value));
   });
 }
 function setShotFocusDistance(value: number | null) {

@@ -63,6 +63,7 @@ export const cameraFramingSchema = z.strictObject({
   focusDistance: z.number().finite().min(0.2).max(500).optional().describe("手动对焦距离（米），填写时覆盖对象对焦；不填按 focusObjectId 或注视点自动对焦"),
   focusObjectId: identifier.optional().describe("对焦对象 id（可跟随人物/物体）；同时有 focusDistance 时以手动距离为准"),
   distortion: z.number().finite().min(-0.2).max(0.2).optional().describe("镜头径向畸变：正值桶形、负值枕形，0或不填关闭"),
+  shutter: z.number().finite().min(1).max(360).optional().describe("快门角度（度，1–360）；导出开启运动模糊时生效，缺省按180度"),
 }).refine(framing => separation(framing.position, framing.target) > 0.000001, { path: ["target"], message: "摄像机位置与注视点不能重合" });
 
 // ACT: 点跟踪：point是点中的那一点——有objectId时记在物体自己的坐标里（物体走动、转身都跟着），没有时是场景里固定的一点。
@@ -201,6 +202,7 @@ function lensSettings(framing: CameraFraming) {
     ...(framing.focusDistance !== undefined ? { focusDistance: framing.focusDistance } : {}),
     ...(framing.focusObjectId ? { focusObjectId: framing.focusObjectId } : {}),
     ...(framing.distortion !== undefined ? { distortion: framing.distortion } : {}),
+    ...(framing.shutter !== undefined ? { shutter: framing.shutter } : {}),
   };
 }
 function copyFraming(framing: CameraFraming): CameraFraming { return { position: { ...framing.position }, target: { ...framing.target }, focalLength: framing.focalLength, ...(framing.roll ? { roll: framing.roll } : {}), ...lensSettings(framing) }; }
