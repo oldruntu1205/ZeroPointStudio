@@ -4,7 +4,7 @@ import videoCadenceEditor from "./components/videoCadenceEditor.vue";
 import videoBoomerangEditor from "./components/videoBoomerangEditor.vue";
 import { IconArrowsJoin, IconBrightnessHalf, IconGauge, IconMovie, IconPhoto, IconPlayerPause, IconPlayerTrackPrev, IconRepeat, IconScissors } from "@tabler/icons-vue";
 import type { MediaToolResult } from "@toonflow/node-shared/mediaTools";
-import { choice, durationField, fitSize, imageAttachment, numeric, tempo, timeField, tool, videoAttachment, videoFrameRate, type VideoJob } from "./videoToolJob";
+import { choice, durationField, field, fitSize, imageAttachment, numeric, tempo, timeField, tool, videoAttachment, videoFrameRate, type VideoJob } from "./videoToolJob";
 
 const repeat = numeric("count", "播放次数", 2, 2, 100);
 const length = numeric("seconds", "片段时长（秒）", 5, 0.1, 86400, 0.1);
@@ -13,6 +13,7 @@ const direction = choice("mode", "方向", markMessages({ both: "淡入与淡出
 
 export const timelineTools = markMessages([
   tool("剪辑", "merge-video", "拼接视频", [], { icon: IconArrowsJoin, ...videoAttachment, multiple: true, attachmentLabel: "按播放顺序添加视频" }),
+  tool("剪辑", "clipSequence", "按入出点拼接", [field("ranges", "每行一个片段区间（入点-出点，单位秒；留空=整段；顺序为原视频、然后是按播放顺序添加的片段）", "", "textarea")], { icon: IconArrowsJoin, ...videoAttachment, multiple: true, attachmentLabel: "按播放顺序添加视频片段" }),
   tool("变速与循环", "reverse-video", "倒放视频", [choice("sound", "声音", { reverse: "同步倒放", mute: "静音" })], { icon: IconPlayerTrackPrev, menuField: "sound" }),
   tool("变速与循环", "boomerang-video", "正放后倒放", [numeric("start", "开始时间（秒）", 0, 0, 86400, 0.01),
     numeric("end", "结束时间（秒）", 2, 0.01, 86400, 0.01), numeric("speed", "播放倍速", 1, 0.5, 2, 0.25),
@@ -62,6 +63,43 @@ async function concatenate(job: VideoJob, intro: boolean) {
   return job.mp4(cmd, graph, sound ? "[a]" : "");
 }
 
+/** ACT: 成片粗剪：按每段入出点截取并硬切拼接（原视频 + 按顺序添加的片段）。转场、字幕与终混仍由后续剪辑工具/时间线完成。 */
+async function clipSequence(job: VideoJob) {
+  const { command, attachments, duration, width, height, video, audio } = job;
+  const cmd = command();
+  const rate = videoFrameRate(video)?.expression ?? "30";
+  const tokens = job.s("ranges").split(/[\n;,]+/).map(token => token.trim());
+  const inputs: { id: number; duration: number; start: number; end: number; audio: boolean }[] = [];
+  for (const [index, path] of [undefined, ...attachments].entries()) {
+    if (path) cmd.input(path);
+    const data = path ? await job.probe(path) : undefined;
+    const total = data ? Number(data.format.duration) : duration;
+    const hasVideo = data ? data.streams.some(stream => stream.codec_type === "video" && !stream.disposition?.attached_pic) : !!video;
+    if (!hasVideo) throw new Error("拼接列表中存在没有画面的视频");
+    if (!Number.isFinite(total) || total <= 0) throw new Error("无法读取待拼接视频的时长");
+    const token = tokens[index] ?? "";
+    let start = 0, end = total;
+    if (token) {
+      const match = token.match(/^([0-9.]+)\s*-\s*([0-9.]+)$/);
+      if (!match) throw new Error(`第 ${index + 1} 个片段区间格式无效：请写“入点-出点”，例如 0-2.5`);
+      start = Number(match[1]); end = Number(match[2]);
+      if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > total + 0.001 || end <= start) throw new Error(`第 ${index + 1} 个片段区间必须在 0–${total.toFixed(2)} 秒内且出点大于入点`);
+    }
+    inputs.push({ id: index, duration: end - start, start, end, audio: data ? data.streams.some(stream => stream.codec_type === "audio") : !!audio });
+  }
+  const graph: string[] = [];
+  const sound = inputs.some(input => input.audio);
+  for (const input of inputs) {
+    const range = `start=${input.start}:end=${input.end}`;
+    graph.push(`[${input.id}:v:0]trim=${range},setpts=PTS-STARTPTS,${fitSize(Math.max(2, width - width % 2), Math.max(2, height - height % 2))},fps=${rate},format=yuv420p[v${input.id}]`);
+    if (sound) graph.push(input.audio
+      ? `[${input.id}:a:0]atrim=${range},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a${input.id}]`
+      : `anullsrc=r=48000:cl=stereo,atrim=duration=${input.duration},asetpts=PTS-STARTPTS[a${input.id}]`);
+  }
+  graph.push(`${inputs.map(input => `[v${input.id}]${sound ? `[a${input.id}]` : ""}`).join("")}concat=n=${inputs.length}:v=1:a=${Number(sound)}[v]${sound ? "[a]" : ""}`);
+  return job.mp4(cmd, graph, sound ? "[a]" : "");
+}
+
 async function splitClips(job: VideoJob) {
   const results: MediaToolResult[] = [];
   const equalParts = job.s("splitMode") === "count";
@@ -95,6 +133,7 @@ export async function runTimeline(id: string, job: VideoJob) {
     case "merge-video":
     case "add-intro-image-to-video":
       return concatenate(job, id === "add-intro-image-to-video");
+    case "clipSequence": return clipSequence(job);
     case "reverse-video":
       return mp4(command(), ["[0:v:0]reverse[v]", ...(audio && s("sound") === "reverse" ? ["[0:a:0]areverse[a]"] : [])], audio && s("sound") === "reverse" ? "[a]" : "");
     case "boomerang-video": {

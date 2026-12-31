@@ -10,7 +10,7 @@ import { qcTools, runQc } from "./videoQc";
 const videoSoundTools = soundTools.filter(tool => !tool.sourceMimeTypes || tool.sourceMimeTypes.includes("video/*"));
 const sections: [MediaTool[], VideoRunner][] = [[timelineTools, runTimeline], [pictureTools, runPicture], [videoSoundTools, runSound], [productionVideoTools, runProductionTool], [qcTools, runQc]];
 const menuOrder = new Map([
-  "split-video", "merge-video", "add-intro-image-to-video", "remove-silence", "fade-video",
+  "split-video", "merge-video", "clipSequence", "add-intro-image-to-video", "remove-silence", "fade-video",
   "speed-video", "reverse-video", "freeze-video", "stop-motion", "loop-video", "boomerang-video", "blendLoop",
   "crop-video", "reframe", "resize-video", "rotate-video",
   "adjust-video", "upscale", "rifeInterpolation", "video-stabilizer", "deflicker",
