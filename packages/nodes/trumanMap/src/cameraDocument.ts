@@ -38,6 +38,13 @@ export function getFilmSize(longEdge: number, aspect = filmAspect) {
   return aspect >= 1 ? { width: even(longEdge), height: even(longEdge / aspect) } : { width: even(longEdge * aspect), height: even(longEdge) };
 }
 export const focalLimits = { min: 12, max: 200 } as const;
+export type CameraSensor = "fullFrame" | "super35" | "m43";
+/** 传感器画幅与裁切倍率：同焦段下更小传感器视角更窄（按 35mm 全画幅等效）。 */
+export const cameraSensors = {
+  fullFrame: { name: "全画幅", crop: 1 },
+  super35: { name: "Super 35", crop: 1.5 },
+  m43: { name: "M4/3", crop: 2 },
+} as const;
 export const minShotSeconds = 0.2;
 /** 只有机位、没有任何演绎动线时，成片的最短长度（秒）。 */
 export const minFilmSeconds = 10;
@@ -51,6 +58,7 @@ export const cameraFramingSchema = z.strictObject({
   target: vector,
   focalLength: z.number().finite().min(focalLimits.min).max(focalLimits.max),
   roll: z.number().finite().min(-180).max(180).optional(),
+  sensor: z.enum(["fullFrame", "super35", "m43"]).optional(),
 }).refine(framing => separation(framing.position, framing.target) > 0.000001, { path: ["target"], message: "摄像机位置与注视点不能重合" });
 
 // ACT: 点跟踪：point是点中的那一点——有objectId时记在物体自己的坐标里（物体走动、转身都跟着），没有时是场景里固定的一点。
@@ -166,7 +174,7 @@ export function deleteShotTake(shot: CameraShot, takeId: string): CameraShot {
 /** 取样出来的画面：有关键点时带up（画面上方向），整圈翻滚、翻跟头都能表示；存回文档前用toFraming去掉。 */
 export type CameraPose = CameraFraming & { up?: Vector };
 export function toFraming(pose: CameraPose): CameraFraming {
-  return { position: { ...pose.position }, target: { ...pose.target }, focalLength: pose.focalLength, ...(pose.roll ? { roll: pose.roll } : {}) };
+  return { position: { ...pose.position }, target: { ...pose.target }, focalLength: pose.focalLength, ...(pose.roll ? { roll: pose.roll } : {}), ...(pose.sensor ? { sensor: pose.sensor } : {}) };
 }
 /** 跟踪用：给出跟踪点此刻的世界坐标；物体不存在时返回undefined，镜头退回到写下的画面。 */
 export type CameraSubjectResolver = (track: CameraTracking) => Vector | undefined;
@@ -182,7 +190,7 @@ function difference(a: Vector, b: Vector): Vector { return { x: a.x - b.x, y: a.
 function mixed(a: Vector, b: Vector, amount: number): Vector { return { x: a.x + (b.x - a.x) * amount, y: a.y + (b.y - a.y) * amount, z: a.z + (b.z - a.z) * amount }; }
 function normalized(value: Vector): Vector { const size = length(value); return size > 0.000001 ? scaled(value, 1 / size) : { x: 0, y: 0, z: -1 }; }
 function cross(a: Vector, b: Vector): Vector { return { x: a.y * b.z - a.z * b.y, y: a.z * b.x - a.x * b.z, z: a.x * b.y - a.y * b.x }; }
-function copyFraming(framing: CameraFraming): CameraFraming { return { position: { ...framing.position }, target: { ...framing.target }, focalLength: framing.focalLength, ...(framing.roll ? { roll: framing.roll } : {}) }; }
+function copyFraming(framing: CameraFraming): CameraFraming { return { position: { ...framing.position }, target: { ...framing.target }, focalLength: framing.focalLength, ...(framing.roll ? { roll: framing.roll } : {}), ...(framing.sensor ? { sensor: framing.sensor } : {}) }; }
 function withFraming(framing: CameraFraming, position: Vector, target: Vector, focalLength = framing.focalLength): CameraFraming {
   return { ...copyFraming(framing), position, target, focalLength };
 }
@@ -283,10 +291,11 @@ export function sampleCameraTake(take: CameraTake, progress: number): CameraPose
   if (separation(position, target) <= 0.000001) target = added(position, getCameraBasis(frame).forward);
   const focalLength = frame.focalLength;
   const roll = frame.roll ?? 0;
-  if (!take.keys?.length) return { position, target, focalLength, ...(Math.abs(roll) > 0.0001 ? { roll } : {}) };
+  const sensor = frame.sensor ? { sensor: frame.sensor } : {};
+  if (!take.keys?.length) return { position, target, focalLength, ...(Math.abs(roll) > 0.0001 ? { roll } : {}), ...sensor };
   // 镜头关键点按时间（不是缓动后的位置）过渡焦段与朝向。
   const lens = getShotKeyValues(take, t);
-  return { ...orientCamera(position, target, roll, lens.pan, lens.tilt, lens.roll), focalLength: clampFocal(lens.focal) };
+  return { ...orientCamera(position, target, roll, lens.pan, lens.tilt, lens.roll), focalLength: clampFocal(lens.focal), ...sensor };
 }
 
 function wrapDegrees(value: number) { const wrapped = ((value + 180) % 360 + 360) % 360 - 180; return Math.abs(wrapped) < 0.0001 ? 0 : Math.round(wrapped * 100) / 100; }
@@ -501,7 +510,7 @@ export function splitCameraShot(camera: SceneCamera, shotId: string, time: numbe
   const { id: _id, start: _start, end: _end, path: _path, aimEnd: _aimEnd, keys: _keys, ...shared } = shot;
   const before: CameraShot = { ...shared, id: shot.id, start: shot.start, end: time, ...keep(head), ...(headKeys ? { keys: headKeys } : {}),
     ...(shot.aimEnd ? { aimEnd: baseTarget } : {}) };
-  const tailFrame: CameraFraming = { position: tail ? { x: tail[0]!.x, y: tail[0]!.y, z: tail[0]!.z } : { ...frame.position }, target: baseTarget, focalLength: clampFocal(baseFocal), ...(Math.abs(baseRoll) > 0.0001 ? { roll: baseRoll } : {}) };
+  const tailFrame: CameraFraming = { position: tail ? { x: tail[0]!.x, y: tail[0]!.y, z: tail[0]!.z } : { ...frame.position }, target: baseTarget, focalLength: clampFocal(baseFocal), ...(Math.abs(baseRoll) > 0.0001 ? { roll: baseRoll } : {}), ...(frame.sensor ? { sensor: frame.sensor } : {}) };
   const after: CameraShot = { ...shared, id: newId, start: time, end: shot.end, frame: separation(tailFrame.position, tailFrame.target) > 0.000001 ? tailFrame : toFraming(actual), ...keep(tail), ...(tailKeys ? { keys: tailKeys } : {}),
     ...(shot.aimEnd ? { aimEnd: shot.aimEnd } : {}) };
   return { ...camera, shots: (camera.shots ?? []).flatMap(item => item.id === shot.id ? [before, after] : [item]) };
@@ -539,7 +548,7 @@ export function reframeCameraTake(take: CameraTake, from: CameraFraming, to: Cam
   const move = difference(to.position, from.position), aim = difference(to.target, from.target);
   const zoom = to.focalLength / from.focalLength, turn = (to.roll ?? 0) - (from.roll ?? 0);
   const shift = <T extends Vector>(point: T): T => ({ ...point, ...clampVector(added(point, move)) });
-  const frame: CameraFraming = { position: clampVector(added(take.frame.position, move)), target: clampVector(added(take.frame.target, aim)), focalLength: clampFocal(take.frame.focalLength * zoom), ...(Math.abs((take.frame.roll ?? 0) + turn) > 0.05 ? { roll: Math.max(-180, Math.min(180, (take.frame.roll ?? 0) + turn)) } : {}) };
+  const frame: CameraFraming = { position: clampVector(added(take.frame.position, move)), target: clampVector(added(take.frame.target, aim)), focalLength: clampFocal(take.frame.focalLength * zoom), ...(Math.abs((take.frame.roll ?? 0) + turn) > 0.05 ? { roll: Math.max(-180, Math.min(180, (take.frame.roll ?? 0) + turn)) } : {}), ...(take.frame.sensor ? { sensor: take.frame.sensor } : {}) };
   if (separation(frame.position, frame.target) <= 0.000001) return take;
   return {
     ...take, frame,
@@ -677,9 +686,13 @@ export function zoomCamera(framing: CameraFraming, factor: number): CameraFramin
   return withFraming(framing, { ...framing.position }, { ...framing.target }, clampFocal(framing.focalLength * (Number.isFinite(factor) && factor > 0 ? factor : 1)));
 }
 
-/** 竖直视场角（度）：按全画幅长边36毫米换算（横画面36毫米是宽，竖画面36毫米是高），aspect是画面宽高比。 */
-export function getCameraFov(focalLength: number, aspect = filmAspect): number {
-  const focal = Number.isFinite(focalLength) ? clampFocal(focalLength) : 35;
+/** 传感器裁切倍率：全画幅为 1，Super 35 为 1.5，M4/3 为 2。 */
+export function getCameraCrop(sensor: CameraSensor = "fullFrame"): number {
+  return cameraSensors[sensor]?.crop ?? 1;
+}
+/** 竖直视场角（度）：按全画幅长边36毫米换算（横画面36毫米是宽，竖画面36毫米是高），再按传感器裁切倍率收窄视角。 */
+export function getCameraFov(focalLength: number, aspect = filmAspect, sensor: CameraSensor = "fullFrame"): number {
+  const focal = (Number.isFinite(focalLength) ? clampFocal(focalLength) : 35) * getCameraCrop(sensor);
   const ratio = Number.isFinite(aspect) && aspect > 0 ? aspect : 1;
   return 2 * Math.atan(getFilmFrameHeight(ratio) / (2 * focal)) * 180 / Math.PI;
 }
@@ -742,16 +755,17 @@ export function applyTakeMove(take: CameraTake, kind: (typeof cameraMoveKinds)[n
   }
 }
 
-/** 景别：按被拍的人身高（米）算画面要容下的高度换算焦段（按当前画幅高）；超出12–200mm就沿视线前后挪机位，轨迹一起平移，关键点焦段按比例缩放。 */
+/** 景别：按被拍的人身高（米）和传感器裁切倍率算画面要容下的高度，换算焦段（按当前画幅高）；超出12–200mm就沿视线前后挪机位，轨迹一起平移，关键点焦段按比例缩放。 */
 export function applyTakeSize(take: CameraTake, kind: (typeof shotSizeKinds)[number], subjectHeight = 1.75): CameraTake {
   const { position, target } = take.frame;
   const distance = Math.hypot(target.x - position.x, target.y - position.y, target.z - position.z) || 1;
   const visible = subjectHeight * shotSizeHeights[kind];
   const half = getFilmFrameHeight() / 2;
-  let focal = half / Math.tan(Math.atan(visible / 2 / distance)), next = position;
+  const crop = getCameraCrop(take.frame.sensor);
+  let focal = half / Math.tan(Math.atan(visible / 2 / distance)) / crop, next = position;
   if (focal < focalLimits.min || focal > focalLimits.max) {
     focal = Math.max(focalLimits.min, Math.min(focalLimits.max, focal));
-    const scale = visible / 2 / Math.tan(Math.atan(half / focal)) / distance;
+    const scale = visible / 2 / Math.tan(Math.atan(half / (focal * crop))) / distance;
     next = { x: target.x + (position.x - target.x) * scale, y: target.y + (position.y - target.y) * scale, z: target.z + (position.z - target.z) * scale };
   }
   const frame = { ...take.frame, position: next, focalLength: Math.round(focal * 10) / 10 };

@@ -979,7 +979,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     if (!up && pose.roll) view.rotateZ(-MathUtils.degToRad(pose.roll));
     view.up.set(0, 1, 0);
     view.aspect = aspect;
-    view.fov = getCameraFov(pose.focalLength, lensAspect);
+    view.fov = getCameraFov(pose.focalLength, lensAspect, pose.sensor);
     view.updateProjectionMatrix(); view.updateMatrixWorld(true);
   }
   // 画布像素按画幅取整到偶数，宽高比会差一点点：差不到2%就认作最接近的那种成片画幅，视场角不随取整抖动。

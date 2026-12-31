@@ -1,6 +1,6 @@
 # 白模预演引擎级升级方案（预演音轨、take、光学、口型）
 
-> 状态更新：第一部分“预演音轨”的导出混流已落地（导出面板添加音轨 → 预演小样经宿主 FFmpeg 混流；编辑器内实时预览不播音轨，逐镜白模视频不混音）。第二部分“镜头 take”已落地：取景窗可给当前/备选 take 命名、存当前 take、切换备选（存回当前 take）、删除最后备选、并排对比当前与全部备选画面；Agent 的 worldCameras.takes 支持按镜号 save（可带 name）/switch/delete。光学、口型/表情仍未实现。
+> 状态更新：第一部分“预演音轨”的导出混流已落地（导出面板添加音轨 → 预演小样经宿主 FFmpeg 混流；编辑器内实时预览不播音轨，逐镜白模视频不混音）。第二部分“镜头 take”已落地：取景窗可给当前/备选 take 命名、存当前 take、切换备选（存回当前 take）、删除最后备选、并排对比当前与全部备选画面；Agent 的 worldCameras.takes 支持按镜号 save（可带 name）/switch/delete。第三部分仅落地传感器画幅裁切：全画幅 / Super 35 / M4/3 改变视角并写入相机取景与镜头表，不包含景深/光圈/对焦对象/快门与运动模糊/镜头畸变。口型/表情仍未实现。
 
 本方案用于承接已完成升级后遗留的引擎级项目。现状证据：`packages/nodes/trumanMap/src/previsVideo.ts` 只编码并封装视频轨；`cameraDocument.ts` 的 `shots` 为单版本镜头段；`sceneStudio.vue` 直接调用 Three.js 渲染，无后处理管线；`performanceDocument.ts` / `characterAnimations.ts` 无表情与 viseme 通道。以下每一项都需单独立项、实现、构建与真实浏览器验证，不能只改文档或伪造状态。
 
@@ -52,6 +52,11 @@ WebCodecs 音频编码器支持差异大：先做能力检测（AudioEncoder.isC
 ### 验收
 - 同一机位不同光圈下背景虚化程度可见差异；对焦对象随人物走位稳定跟踪或按固定距离生效；预览与预演导出截图焦点一致；不支持 WebGL2/后处理的浏览器给出降级提示而非黑屏。
 - 性能基准：1080p 预演在目标机器上帧率不低于当前 60%（以实测为准，记录基准）。
+
+### 已落地部分
+- 相机取景的 `cameraFramingSchema` 新增可选 `sensor`，支持 `fullFrame`、`super35`、`m43`，缺省等价全画幅；裁切倍率通过 `getCameraCrop` 统一进入 `getCameraFov`。
+- 实时取景、机位视锥、拖拽手势换算、景别计算、入画判断、镜头表 JSON/CSV/HTML、白模视频与预演小样均使用同一画幅口径；镜头表 JSON 输出 `sensor` 与 `equivalentFocalLength`。
+- 尚未实现：真正景深/光圈/对焦对象/快门与运动模糊/镜头畸变及对应的后处理或降级提示。
 
 ## 四、口型、表情与眼神（表演层）
 

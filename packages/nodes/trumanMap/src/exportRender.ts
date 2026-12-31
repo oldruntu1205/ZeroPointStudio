@@ -159,7 +159,7 @@ export async function renderProgramVideos(viewport: Viewport, plan: ProgramPlan,
           await clip.recorder.add(frame, clip.frames++);
         }
         const angle = describeCameraAngle(pose);
-        label = `第${shotIndex + 1}镜  ${describeShotSize(camera, pose.focalLength)}${angle === "平视" ? "" : "·" + angle}  ${Math.round(pose.focalLength)}mm`;
+        label = `第${shotIndex + 1}镜  ${describeShotSize(camera, pose.focalLength, pose.sensor)}${angle === "平视" ? "" : "·" + angle}  ${Math.round(pose.focalLength)}mm`;
         note = shot?.note ?? "";
       }
       if (previs) {

@@ -42,6 +42,7 @@
             <div class="feelRows" role="group" aria-label="焦段" @keydown.stop>
               <label class="feelRow focalRow"><span>焦段</span><el-input-number :modelValue="Math.round(focalLength)" :min="12" :max="200" :step="1" size="small" controlsPosition="right" aria-label="焦段毫米" @change="value => setFocal(Number(value))" /><output>mm</output></label>
               <div class="cameraMoves" role="group" aria-label="常用定焦"><span>定焦</span><div><button v-for="lens in primeLenses" :key="lens" type="button" :class="{ active: Math.round(focalLength) === lens }" :title="lens + 'mm'" @click="setFocal(lens)">{{ lens }}</button></div></div>
+              <div class="cameraMoves" role="group" aria-label="传感器"><span>传感器</span><div><button v-for="item in sensorFormats" :key="item.kind" type="button" :class="{ active: sensor === item.kind }" :title="item.title" @click="emit('sensor', item.kind)">{{ item.name }}</button></div></div>
             </div>
           </el-popover>
           <span v-else class="focalReadout" :class="{ live: zooming }">{{ Math.round(focalLength) }}mm</span>
@@ -102,7 +103,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch,
 import { IconMaximize, IconX, IconRoute, IconTarget, IconAdjustmentsHorizontal, IconMovie, IconKeyframe } from "@tabler/icons-vue";
 import { ElInputNumber, ElPopover, ElSlider, ElSwitch } from "element-plus";
 import { markMessages, translate } from "@toonflow/i18n/vue";
-import { getCameraFov } from "./cameraDocument";
+import { getCameraFov, type CameraSensor } from "./cameraDocument";
 
 const props = withDefaults(defineProps<{
   name: string; color: string; focalLength: number; rangeLabel: string; recording?: boolean;
@@ -118,6 +119,7 @@ const props = withDefaults(defineProps<{
   shake?: number; shakeRate?: number; hasShot?: boolean;
   takes?: { id: string; name?: string }[];
   takeName?: string;
+  sensor?: CameraSensor;
   // 这段镜头是否缓入缓出。
   easeInOut?: boolean;
   // 总监看：只看成片，不能在这里改画面。
@@ -125,7 +127,7 @@ const props = withDefaults(defineProps<{
   // 成片画幅（宽高比）：竖屏时窗口按长边（高）缩放。
   // 朗读台词开关：只在总监看上给（"on"/"off"），不给就不显示。
   aspect?: number; format?: string; formats?: { key: string; name: string; aspect: number }[];
-}>(), { format: "16:9", formats: () => [], aspect: 16 / 9, hasPath: false, recording: false, disabled: false, speed: 6, roll: 0, keyActive: false, tracking: "", trackName: "", trackPicking: false, drawingPath: false, trackSmooth: 0.4, trackDeadzone: 0, trackLimit: 180, trackStabilize: 0.5, shake: 0, shakeRate: 1, hasShot: false, takes: () => [], takeName: "", easeInOut: true, monitor: false, storageKey: "trumanMap.viewfinder", defaultRight: 16, defaultTop: 68 });
+}>(), { format: "16:9", formats: () => [], aspect: 16 / 9, hasPath: false, recording: false, disabled: false, speed: 6, roll: 0, keyActive: false, tracking: "", trackName: "", trackPicking: false, drawingPath: false, trackSmooth: 0.4, trackDeadzone: 0, trackLimit: 180, trackStabilize: 0.5, shake: 0, shakeRate: 1, hasShot: false, takes: () => [], takeName: "", sensor: "fullFrame", easeInOut: true, monitor: false, storageKey: "trumanMap.viewfinder", defaultRight: 16, defaultTop: 68 });
 // ACT: 一键运镜：给这段镜头写入轨迹或关键点（不是开关），写完可在时间轴、取景窗里继续改。
 const cameraMoves = markMessages([
   { kind: "push", name: "推近", title: "推：机位沿视线向前移，画面逐渐变紧" }, { kind: "pull", name: "拉远", title: "拉：机位沿视线后退，逐渐交代环境" },
@@ -141,6 +143,11 @@ const cameraAngles = markMessages([
 ] as const);
 // ACT: 精确焦段：输入数值或点常用定焦，走和滚轮变焦同一条手势通道（选中关键点时改关键点，否则改这段镜头）。
 const primeLenses = [18, 24, 35, 50, 85, 135] as const;
+const sensorFormats = [
+  { kind: "fullFrame", name: "全画幅", title: "全画幅（基准）：焦段按 36mm 画幅计算视角" },
+  { kind: "super35", name: "Super 35", title: "Super 35（1.5×裁切）：同一焦段视角更窄" },
+  { kind: "m43", name: "M4/3", title: "M4/3（2×裁切）：同一焦段视角更窄" },
+] as const;
 function setFocal(value: number) {
   if (props.disabled || !Number.isFinite(value) || value <= 0 || !(props.focalLength > 0)) return;
   const target = Math.min(200, Math.max(12, value));
@@ -154,7 +161,7 @@ const shotSizes = markMessages([
   { kind: "close", name: "近景", title: "近景：胸部以上" }, { kind: "closeUp", name: "特写", title: "特写：脸部" },
 ] as const);
 const emit = defineEmits<{ format: [key: string]; cameraAngle: [kind: string]; shotSize: [kind: string]; cameraMove: [kind: string]; canvas: [canvas: HTMLCanvasElement | null]; gestureStart: []; gesture: [delta: ViewfinderDelta]; gestureEnd: []; gestureCancel: []; expand: [];
-  track: []; trackMode: [mode: "aim" | "follow"]; trackSettings: [patch: { smooth?: number; deadzone?: number; limit?: number; stabilize?: number }, live: boolean]; shotFeel: [patch: { shake?: number; shakeRate?: number; easing?: "smooth" | "linear" }, live: boolean]; drawPath: []; addKey: []; clearPath: []; saveTake: []; switchTake: [id: string]; deleteTake: [id: string]; compareTake: []; nameTake: [name: string] }>();
+  track: []; trackMode: [mode: "aim" | "follow"]; trackSettings: [patch: { smooth?: number; deadzone?: number; limit?: number; stabilize?: number }, live: boolean]; shotFeel: [patch: { shake?: number; shakeRate?: number; easing?: "smooth" | "linear" }, live: boolean]; drawPath: []; addKey: []; clearPath: []; saveTake: []; switchTake: [id: string]; deleteTake: [id: string]; compareTake: []; nameTake: [name: string]; sensor: [sensor: string] }>();
 function onTakeNameChange(event: Event) {
   emit("nameTake", (event.target as HTMLInputElement).value);
 }
@@ -356,7 +363,7 @@ function moveGesture(event: PointerEvent) {
   const height = pictureHeight || picture.value?.clientHeight || 1;
   if (current.kind === "look") {
     // 拖过整个画面高度正好转过一个竖直视场角：长焦转得慢，广角转得快，画面跟手。
-    const fov = getCameraFov(props.focalLength, aspect.value) * Math.PI / 180;
+    const fov = getCameraFov(props.focalLength, aspect.value, props.sensor) * Math.PI / 180;
     pendingYaw += dx / height * fov; pendingPitch += -dy / height * fov;
   } else push({ kind: "truck", right: -dx / height, up: dy / height });
 }

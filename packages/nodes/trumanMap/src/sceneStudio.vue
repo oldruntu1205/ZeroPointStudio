@@ -70,10 +70,11 @@
         @cameraMove="applyCameraMove" @shotSize="applyShotSize" @cameraAngle="applyCameraAngle" :hasPath="!!editTake?.path" :roll="monitorFraming?.roll ?? 0" :tracking="activeTrack?.mode ?? ''" :trackName="trackName" :trackPicking="trackPicking" :drawingPath="cameraPathDrawing" :trackSmooth="activeTrack?.smooth ?? trackingDefaults.smooth" :trackDeadzone="activeTrack?.deadzone ?? trackingDefaults.deadzone" :trackLimit="activeTrack?.limit ?? trackingDefaults.limit" :trackStabilize="activeTrack?.stabilize ?? trackingDefaults.stabilize" @trackSettings="setTrackingSettings" :shake="editTake?.shake ?? 0" :shakeRate="editTake?.shakeRate ?? 1" :hasShot="!!editTake" :keyActive="!!selectedShotKey && selectedShotKey.cameraId === monitorCamera.id" :easeInOut="editTake?.easing !== 'linear'" @shotFeel="setShotFeel"
         @canvas="setViewfinderCanvas" @gestureStart="beginCameraGesture" @gesture="moveCameraGesture" @gestureEnd="finishCameraGesture" @gestureCancel="cancelCameraGesture" @expand="setFilmPreview(true)"
         @track="toggleCameraTracking" @trackMode="setTrackingMode" @drawPath="toggleCameraPathDrawing" @addKey="addShotKeyAtPlayhead" @clearPath="clearCameraPath"
-        :takes="editTake?.takes ?? []" :takeName="editTake?.takeName ?? ''" @saveTake="saveCurrentShotTake" @switchTake="switchCurrentShotTake" @deleteTake="deleteCurrentShotTake" @compareTake="compareCurrentShotTakes" @nameTake="setCurrentShotTakeName" />
+        :takes="editTake?.takes ?? []" :takeName="editTake?.takeName ?? ''" @saveTake="saveCurrentShotTake" @switchTake="switchCurrentShotTake" @deleteTake="deleteCurrentShotTake" @compareTake="compareCurrentShotTakes" @nameTake="setCurrentShotTakeName"
+        :sensor="monitorFraming?.sensor ?? editTake?.frame.sensor ?? 'fullFrame'" @sensor="setCameraSensor" />
     </transition>
     <transition v-bind="panelTransition">
-      <cameraViewfinder v-if="viewfinderVisible" monitor storageKey="trumanMap.monitor" :defaultRight="16" :defaultTop="236" :name="programLabel" :aspect="filmAspectValue" :format="filmFormat" :formats="filmFormatItems" @format="setFilmFormatChoice" :color="programCamera ? cameraColor(programCamera.id) : '#8d9399'" :focalLength="programFraming?.focalLength ?? 35" :rangeLabel="filmClockLabel" :recording="timelineRunning" :caption="programCaption" @canvas="setMonitorCanvas" @expand="setFilmPreview(true)" />
+      <cameraViewfinder v-if="viewfinderVisible" monitor storageKey="trumanMap.monitor" :defaultRight="16" :defaultTop="236" :name="programLabel" :aspect="filmAspectValue" :format="filmFormat" :formats="filmFormatItems" @format="setFilmFormatChoice" :color="programCamera ? cameraColor(programCamera.id) : '#8d9399'" :focalLength="programFraming?.focalLength ?? 35" :sensor="programFraming?.sensor ?? 'fullFrame'" :rangeLabel="filmClockLabel" :recording="timelineRunning" :caption="programCaption" @canvas="setMonitorCanvas" @expand="setFilmPreview(true)" />
     </transition>
     <transition v-bind="panelTransition">
       <cameraAnchorEditor v-if="anchorEditor" :key="anchorEditor.key" :style="anchorEditorStyle" :name="anchorEditor.name" :color="anchorEditor.color" :index="anchorEditor.index" :total="anchorEditor.total" :height="anchorEditor.height" :disabled="cameraLocked"
@@ -383,7 +384,7 @@ import performancePointEditor from "./performancePointEditor.vue";
 import cameraViewfinder, { type ViewfinderDelta } from "./cameraViewfinder.vue";
 import cameraAnchorEditor from "./cameraAnchorEditor.vue";
 import cameraKeyEditor from "./cameraKeyEditor.vue";
-import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, sampleCameraTake, setCameraTakePath, updateCameraTake, zoomCamera, saveShotTake, switchShotTake, deleteShotTake, setShotTakeName, type CameraFraming, type SceneCamera } from "./cameraDocument";
+import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, sampleCameraTake, setCameraTakePath, updateCameraTake, zoomCamera, saveShotTake, switchShotTake, deleteShotTake, setShotTakeName, cameraSensors, type CameraFraming, type CameraSensor, type SceneCamera } from "./cameraDocument";
 import type { TimelineFolder } from "./sceneDocument";
 import { agentTouchedObjectIds, mergeSceneEdits } from "./sceneMerge";
 import performanceTimeline, { type TimelineItem } from "./performanceTimeline.vue";
@@ -1994,7 +1995,7 @@ async function captureProgramShot(index: number, segment: { start: number; end: 
   const subjectAt = tracked ? viewport!.getSubjectPosition({ objectId: tracked, mode: "aim" }) ?? pose.target : pose.target;
   const cameraHeight = Math.round((pose.position.y - getTerrainHeight(props.modelValue.terrain, pose.position.x, pose.position.z)) * 10) / 10;
   const subjectDistance = Math.round(Math.hypot(subjectAt.x - pose.position.x, subjectAt.z - pose.position.z) * 10) / 10;
-  const row: ShotListRow = { index: index + 1, camera, shot, start: segment.start, end: segment.end, focalLength: pose.focalLength, angle: describeCameraAngle(pose), cameraHeight, subjectDistance, subject: props.modelValue.objects.find(object => object.id === tracked)?.name, cast: castInFrame(pose, people, leads) };
+  const row: ShotListRow = { index: index + 1, camera, shot, start: segment.start, end: segment.end, focalLength: pose.focalLength, sensor: pose.sensor ?? "fullFrame", angle: describeCameraAngle(pose), cameraHeight, subjectDistance, subject: props.modelValue.objects.find(object => object.id === tracked)?.name, cast: castInFrame(pose, people, leads) };
   return { row, blob, pose, subjectAt };
 }
 // ACT: 勾选式导出（右上角导出面板、外部总Agent的editorExport共用）：每镜的分镜图、场景四视图、白模视频，整场的场景微缩图、分镜脚本、预演小样、镜头表、剪辑表，一次导出。
@@ -2042,13 +2043,13 @@ function showExportPreview(source: HTMLCanvasElement | Blob) {
 function exportStamp(date = new Date()) { return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}-${String(date.getHours()).padStart(2, "0")}${String(date.getMinutes()).padStart(2, "0")}`; }
 function blobToDataUrl(blob: Blob) { return new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = () => reject(reader.error); reader.readAsDataURL(blob); }); }
 /** 镜头标签：“第N镜 · 景别·角度 · 台词”，图片节点名、分镜总览格子下的字用。 */
-function shotLabel(row: ShotListRow) { return [`第${row.index}镜`, describeShotSize(row.camera, row.focalLength) + (row.angle && row.angle !== "平视" ? "·" + row.angle : ""), row.shot?.note].filter(Boolean).join(" · ").slice(0, 80); }
+function shotLabel(row: ShotListRow) { return [`第${row.index}镜`, describeShotSize(row.camera, row.focalLength, row.sensor) + (row.angle && row.angle !== "平视" ? "·" + row.angle : ""), row.shot?.note].filter(Boolean).join(" · ").slice(0, 80); }
 /** 分镜脚本：逐镜的景别、角度、焦段、时间、画面描述（提示词）和台词，建成文本节点可连到出图、出视频节点。 */
 function storyboardScript(rows: ShotListRow[]) {
   const { label: sceneLabel } = sceneInfo();
   const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${(seconds % 60).toFixed(1).padStart(4, "0")}`;
   return [`# 分镜脚本（${sceneLabel} · 画幅${filmFormat.value} · ${rows.length} 个镜头）`, ...rows.map(row => [
-    `## 第${row.index}镜 · ${describeShotSize(row.camera, row.focalLength)} · ${row.angle ?? "平视"} · ${Math.round(row.focalLength)}mm · ${clock(row.start)}–${clock(row.end)}${row.cameraHeight !== undefined ? ` · 机位高${row.cameraHeight.toFixed(1)}米` : ""}${row.subjectDistance !== undefined ? ` · 距主体${row.subjectDistance.toFixed(1)}米` : ""}`,
+    `## 第${row.index}镜 · ${describeShotSize(row.camera, row.focalLength, row.sensor)} · ${row.angle ?? "平视"} · ${Math.round(row.focalLength)}mm${row.sensor && row.sensor !== "fullFrame" ? ` · ${cameraSensors[row.sensor].name}` : ""} · ${clock(row.start)}–${clock(row.end)}${row.cameraHeight !== undefined ? ` · 机位高${row.cameraHeight.toFixed(1)}米` : ""}${row.subjectDistance !== undefined ? ` · 距主体${row.subjectDistance.toFixed(1)}米` : ""}`,
     `画面：${describeShotPrompt({ ...row, shot: row.shot && { ...row.shot, note: undefined } }, sceneLabel)}`,
     ...(row.shot?.note ? [`台词/动作：${row.shot.note}`] : []),
   ].join("\n"))].join("\n\n");
@@ -2275,7 +2276,8 @@ function createEdlFile({ cameras, segments }: ProgramPlan, stamp: string) {
     const camera = cameras.find(item => item.id === segment.cameraId)!;
     const shot = getCameraShotAt(camera, (segment.start + segment.end) / 2);
     const focal = shot?.frame?.focalLength ?? camera.frame.focalLength;
-    return { start: segment.start, end: segment.end, label: `第${index + 1}镜 ${describeShotSize(camera, focal)} ${Math.round(focal)}mm ${camera.name.replace(/^分镜·/, "")}`, note: shot?.note };
+    const sensor = shot?.frame.sensor ?? camera.frame.sensor;
+    return { start: segment.start, end: segment.end, label: `第${index + 1}镜 ${describeShotSize(camera, focal, sensor)} ${Math.round(focal)}mm${sensor && sensor !== "fullFrame" ? " " + cameraSensors[sensor].name : ""} ${camera.name.replace(/^分镜·/, "")}`, note: shot?.note };
   });
   const clip = lastPrevisFile || `预演小样${fileSceneName()}.mp4`;
   return new File([createEdl(sceneInfo().label, clip, events, videoFps.value)], `剪辑表${fileSceneName()}-${stamp}.edl`, { type: "text/plain" });
@@ -2541,7 +2543,7 @@ function moveCameraGesture(delta: ViewfinderDelta) {
   else if (delta.kind === "roll") framing = rollCamera(framing, delta.degrees);
   else if (delta.kind === "truck") {
     // 平移量以画面高度为单位：在注视点那么远的地方，一个画面高度对应多少米。
-    const height = 2 * getCameraBasis(framing).distance * Math.tan(getCameraFov(framing.focalLength) * Math.PI / 360);
+    const height = 2 * getCameraBasis(framing).distance * Math.tan(getCameraFov(framing.focalLength, filmAspect, framing.sensor) * Math.PI / 360);
     framing = moveCamera(framing, delta.right * height, delta.up * height);
   } else return;
   cameraGesture.value = { ...gesture, framing };
@@ -2673,6 +2675,13 @@ function applyCameraAngle(kind: string) {
   const shotId = editShotId.value;
   if (!camera || !shotId || cameraLocked.value || !(cameraAngleKinds as readonly string[]).includes(kind)) return;
   changeCameraLive(updateCameraTake(camera, shotId, take => applyTakeAngle(take, kind as (typeof cameraAngleKinds)[number])), false);
+}
+/** 传感器画幅只改变同焦段下的视角（裁切倍率）；不改变机位位置和景深。 */
+function setCameraSensor(kind: string) {
+  const camera = monitorCamera.value && getStoredCamera(monitorCamera.value.id);
+  if (!camera || cameraLocked.value || !(kind in cameraSensors)) return;
+  const sensor = kind as CameraSensor;
+  changeCameraLive(updateCameraTake(camera, editShotId.value, take => ({ ...take, frame: { ...take.frame, sensor } })), false);
 }
 function applyCameraMove(kind: string) {
   const camera = monitorCamera.value && getStoredCamera(monitorCamera.value.id);
@@ -5434,7 +5443,7 @@ async function hostCapture(args: StudioEventInput<"editorCapture">): Promise<Hos
     const original = view.getWorldSeconds();
     try {
       const { row, blob } = await captureProgramShot(args.shot - 1, segment, plan.cameras, plan.range.start, width);
-      const label = [`第${row.index}镜`, describeShotSize(row.camera, row.focalLength), row.angle, row.shot?.note].filter(Boolean).join(" · ").slice(0, 120);
+      const label = [`第${row.index}镜`, describeShotSize(row.camera, row.focalLength, row.sensor), row.angle, row.shot?.note].filter(Boolean).join(" · ").slice(0, 120);
       return { label, camera: row.camera.name, start: hostRound(row.start), end: hostRound(row.end), focalLength: Math.round(row.focalLength), ...(row.cast ? { cast: row.cast } : {}), files: [{ label, file: new File([blob], `第${row.index}镜.jpg`, { type: "image/jpeg" }) }] };
     } finally { view.seekPerformance(original, "start"); view.seekPerformance(original, "end"); }
   }

@@ -217,7 +217,7 @@ export function createSceneCameras() {
       const up = (pose as CameraPose).up;
       entry.pivot.quaternion.setFromRotationMatrix(matrix.lookAt(eye, focus, up ? upVector.set(up.x, up.y, up.z) : worldUp));
       if (!up && pose.roll) entry.pivot.rotateZ(-MathUtils.degToRad(pose.roll));
-      shapeFrustum(entry, getCameraFov(pose.focalLength, filmAspect), MathUtils.clamp(eye.distanceTo(focus), 0.6, 12));
+      shapeFrustum(entry, getCameraFov(pose.focalLength, filmAspect, pose.sensor), MathUtils.clamp(eye.distanceTo(focus), 0.6, 12));
       const editing = id === editingId, disabled = entry.value.enabled === false && !editing;
       color.copy(entry.base);
       if (editing) color.lerp(white, 0.18);
