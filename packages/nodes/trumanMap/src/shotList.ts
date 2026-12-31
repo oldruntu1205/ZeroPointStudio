@@ -29,6 +29,8 @@ export type ShotListRow = {
   focusObjectId?: string;
   /** 对焦对象的名字，用于镜头表展示。 */
   focusObject?: string;
+  /** 镜头径向畸变：正值桶形、负值枕形。 */
+  distortion?: number;
   image?: string;
   subject?: string;
   /** 入画人物：主演（骨骼人物、跟拍主体）的名字，以及其余群演人数；排通告用。 */
@@ -69,6 +71,7 @@ const cross = (a: Point, b: Point) => ({ x: a.y * b.z - a.z * b.y, y: a.z * b.x 
 const normalize = (a: Point) => { const length = Math.hypot(a.x, a.y, a.z) || 1; return { x: a.x / length, y: a.y / length, z: a.z / length }; };
 const castText = (cast?: ShotListRow["cast"]) => !cast ? "" : [cast.names.join("、"), cast.extras ? `群演${cast.extras}人` : ""].filter(Boolean).join("；");
 const focusText = (row: ShotListRow) => row.focusDistance !== undefined ? `${row.focusDistance.toFixed(1)}m` : row.focusObject || "自动";
+const distortionText = (row: ShotListRow) => row.distortion === undefined || Math.abs(row.distortion) < 0.0001 ? "" : `${row.distortion > 0 ? "桶形" : "枕形"} ${Math.abs(row.distortion).toFixed(2)}`;
 
 export function describeShotSize(camera: SceneCamera, focalLength: number, sensor: CameraSensor = "fullFrame") {
   const named = camera.name.match(/大全景|全景|中景|中近景|近景|特写|过肩/)?.[0];
@@ -101,8 +104,8 @@ export type InventoryRow = { name: string; kind: string; count: number };
 export function describeShotPrompt(row: ShotListRow, scene = "") {
   const cast = castText(row.cast);
   const sensor = row.sensor && row.sensor !== "fullFrame" ? `·${cameraSensors[row.sensor].name}` : "";
-  const optics = row.aperture !== undefined ? `，f/${row.aperture.toFixed(1)}，对焦 ${focusText(row)}` : "";
-  return [scene, `${describeShotSize(row.camera, row.focalLength, row.sensor)}（${Math.round(row.focalLength)}mm${sensor}${optics}）`, row.angle ?? "", describeMovement(row.camera, row.shot), cast ? `画面里：${cast}` : "", row.shot?.note ?? ""].filter(Boolean).join("，");
+  const optics = [row.aperture !== undefined ? `f/${row.aperture.toFixed(1)}` : "", row.aperture !== undefined ? `对焦 ${focusText(row)}` : "", distortionText(row)].filter(Boolean);
+  return [scene, `${describeShotSize(row.camera, row.focalLength, row.sensor)}（${Math.round(row.focalLength)}mm${sensor}${optics.length ? "，" + optics.join("，") : ""}）`, row.angle ?? "", describeMovement(row.camera, row.shot), cast ? `画面里：${cast}` : "", row.shot?.note ?? ""].filter(Boolean).join("，");
 }
 
 const subtitlePad = (value: number, length = 2) => String(value).padStart(length, "0");
@@ -160,6 +163,7 @@ export function createShotManifest(
       focusDistance: row.focusDistance ?? null,
       focusObjectId: row.focusObjectId ?? null,
       focusObject: row.focusObject ?? null,
+      distortion: row.distortion ?? 0,
       movement: describeMovement(row.camera, row.shot),
       cameraHeight: row.cameraHeight ?? null,
       subjectDistance: row.subjectDistance ?? null,
@@ -212,8 +216,8 @@ export function createEdl(title: string, clip: string, events: readonly EdlEvent
 
 export function createShotListCsv(rows: ShotListRow[], scene = "") {
   const cell = (value: string | number) => { const text = String(value); return /[",\r\n]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text; };
-  const header = ["镜号", "机位", "景别", "角度", "焦段mm", "传感器", "光圈f", "对焦", "机位高m", "距主体m", "运动", "主体", "入画人物", "开始秒", "结束秒", "时长秒", "备注", "越轴", "画面描述", "提示"];
-  const body = rows.map(row => [row.index, row.camera.name, describeShotSize(row.camera, row.focalLength, row.sensor), row.angle ?? "", Math.round(row.focalLength), cameraSensors[row.sensor ?? "fullFrame"].name, row.aperture !== undefined ? `f/${row.aperture.toFixed(1)}` : "", row.aperture !== undefined ? focusText(row) : "", row.cameraHeight?.toFixed(1) ?? "", row.subjectDistance?.toFixed(1) ?? "", describeMovement(row.camera, row.shot), row.subject ?? "", castText(row.cast), row.start.toFixed(2), row.end.toFixed(2), (row.end - row.start).toFixed(2), row.shot?.note ?? "", row.crossesAxis ? "越轴" : "", describeShotPrompt(row, scene), (overrun => overrun ? `台词约需${overrun.toFixed(1)}秒，可能说不完` : "")(lineOverrun(row))].map(cell).join(","));
+  const header = ["镜号", "机位", "景别", "角度", "焦段mm", "传感器", "光圈f", "对焦", "畸变", "机位高m", "距主体m", "运动", "主体", "入画人物", "开始秒", "结束秒", "时长秒", "备注", "越轴", "画面描述", "提示"];
+  const body = rows.map(row => [row.index, row.camera.name, describeShotSize(row.camera, row.focalLength, row.sensor), row.angle ?? "", Math.round(row.focalLength), cameraSensors[row.sensor ?? "fullFrame"].name, row.aperture !== undefined ? `f/${row.aperture.toFixed(1)}` : "", row.aperture !== undefined ? focusText(row) : "", distortionText(row), row.cameraHeight?.toFixed(1) ?? "", row.subjectDistance?.toFixed(1) ?? "", describeMovement(row.camera, row.shot), row.subject ?? "", castText(row.cast), row.start.toFixed(2), row.end.toFixed(2), (row.end - row.start).toFixed(2), row.shot?.note ?? "", row.crossesAxis ? "越轴" : "", describeShotPrompt(row, scene), (overrun => overrun ? `台词约需${overrun.toFixed(1)}秒，可能说不完` : "")(lineOverrun(row))].map(cell).join(","));
   return "﻿" + [header.join(","), ...body].join("\r\n");
 }
 
@@ -225,7 +229,7 @@ export function createShotListHtml(title: string, rows: ShotListRow[], note: str
   const body = rows.map(row => `<tr data-cast="${castOf(row)}">
 <td class="no">${row.index}</td>
 <td class="frame">${row.image ? `<img src="${row.image}" alt="镜头${row.index}画面">` : "<div class=\"empty\">无画面</div>"}</td>
-<td><strong>${escape(row.camera.name)}</strong><span>${escape(describeShotSize(row.camera, row.focalLength, row.sensor))}${row.angle ? " · " + escape(row.angle) : ""} · ${Math.round(row.focalLength)}mm${row.sensor && row.sensor !== "fullFrame" ? " · " + escape(cameraSensors[row.sensor].name) : ""}${row.aperture !== undefined ? ` · f/${row.aperture.toFixed(1)} · 对焦 ${escape(focusText(row))}` : ""}</span>${row.cameraHeight !== undefined ? `<span>机位高 ${row.cameraHeight.toFixed(1)} 米${row.subjectDistance !== undefined ? ` · 距主体 ${row.subjectDistance.toFixed(1)} 米` : ""}</span>` : ""}<span>${escape(describeMovement(row.camera, row.shot))}</span>${row.subject ? `<span>主体：${escape(row.subject)}</span>` : ""}${row.cast && (row.cast.names.length || row.cast.extras) ? `<span>入画：${escape(castText(row.cast))}</span>` : ""}</td>
+<td><strong>${escape(row.camera.name)}</strong><span>${escape(describeShotSize(row.camera, row.focalLength, row.sensor))}${row.angle ? " · " + escape(row.angle) : ""} · ${Math.round(row.focalLength)}mm${row.sensor && row.sensor !== "fullFrame" ? " · " + escape(cameraSensors[row.sensor].name) : ""}${row.aperture !== undefined ? ` · f/${row.aperture.toFixed(1)} · 对焦 ${escape(focusText(row))}` : ""}${distortionText(row) ? ` · ${escape(distortionText(row))}` : ""}</span>${row.cameraHeight !== undefined ? `<span>机位高 ${row.cameraHeight.toFixed(1)} 米${row.subjectDistance !== undefined ? ` · 距主体 ${row.subjectDistance.toFixed(1)} 米` : ""}</span>` : ""}<span>${escape(describeMovement(row.camera, row.shot))}</span>${row.subject ? `<span>主体：${escape(row.subject)}</span>` : ""}${row.cast && (row.cast.names.length || row.cast.extras) ? `<span>入画：${escape(castText(row.cast))}</span>` : ""}</td>
 <td class="time">${clock(row.start)} – ${clock(row.end)}<span>${(row.end - row.start).toFixed(1)} 秒</span></td>
 <td class="notes">${row.crossesAxis ? `<span style="color:#c0392b;font-weight:600">⚠ 越轴：和上一镜的机位在对话双方连线两侧</span>` : ""}${(overrun => overrun ? `<span style="color:#b7791f;font-weight:600">⚠ 台词约需 ${overrun.toFixed(1)} 秒，镜头只有 ${(row.end - row.start).toFixed(1)} 秒，可能说不完</span>` : "")(lineOverrun(row))}${row.shot?.note ? escape(row.shot.note) : ""}</td>
 </tr>`).join("\n");
@@ -260,7 +264,7 @@ ${body}
 </tbody></table>
 <h2 class="boardTitle" id="board">分镜板</h2>
 <div class="board">
-${rows.map(row => `<div class="panel${row.crossesAxis ? " axis" : ""}" data-cast="${castOf(row)}">${row.image ? `<img src="${row.image}" alt="镜头${row.index}画面">` : '<div class="empty">无画面</div>'}<div class="cap"><b>${row.index}</b> · ${escape(describeShotSize(row.camera, row.focalLength, row.sensor))}${row.angle && row.angle !== "平视" ? " · " + escape(row.angle) : ""} · ${Math.round(row.focalLength)}mm${row.sensor && row.sensor !== "fullFrame" ? " · " + escape(cameraSensors[row.sensor].name) : ""}${row.aperture !== undefined ? ` · f/${row.aperture.toFixed(1)}` : ""}<span>${clock(row.start)} – ${clock(row.end)} · ${escape(describeMovement(row.camera, row.shot))}${row.crossesAxis ? " · ⚠越轴" : ""}${lineOverrun(row) ? " · ⚠台词说不完" : ""}</span>${row.shot?.note ? `<p>${escape(row.shot.note)}</p>` : ""}</div></div>`).join("\n")}
+${rows.map(row => `<div class="panel${row.crossesAxis ? " axis" : ""}" data-cast="${castOf(row)}">${row.image ? `<img src="${row.image}" alt="镜头${row.index}画面">` : '<div class="empty">无画面</div>'}<div class="cap"><b>${row.index}</b> · ${escape(describeShotSize(row.camera, row.focalLength, row.sensor))}${row.angle && row.angle !== "平视" ? " · " + escape(row.angle) : ""} · ${Math.round(row.focalLength)}mm${row.sensor && row.sensor !== "fullFrame" ? " · " + escape(cameraSensors[row.sensor].name) : ""}${row.aperture !== undefined ? ` · f/${row.aperture.toFixed(1)}` : ""}${distortionText(row) ? ` · ${escape(distortionText(row))}` : ""}<span>${clock(row.start)} – ${clock(row.end)} · ${escape(describeMovement(row.camera, row.shot))}${row.crossesAxis ? " · ⚠越轴" : ""}${lineOverrun(row) ? " · ⚠台词说不完" : ""}</span>${row.shot?.note ? `<p>${escape(row.shot.note)}</p>` : ""}</div></div>`).join("\n")}
 </div>
 ${floorPlan ? `<h2 id="plan">机位平面图</h2>${floorPlan}` : ""}
 ${(() => {

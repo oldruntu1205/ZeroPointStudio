@@ -27,7 +27,7 @@ import { createWorldLife } from "./worldLife";
 import { createSceneCameras, type EditedCameraPath } from "./sceneCameras";
 import { applyHandheld, curveSteps, getCameraTrackingAt, filmAspect, filmFormats, getFilmSize, setFilmFormat, getCameraCrop, getCameraFocusDistance, getCameraFov, getCameraShotAt, getCamerasDuration, getFilmFrameHeight, getPathCurve, getProgramCamera, minFilmSeconds, sampleSceneCamera, smoothStroke, toPathAnchors, trackingDefaults } from "./cameraDocument";
 import type { CameraFraming, CameraPose, CameraTracking, PathPoint, SceneCamera } from "./cameraDocument";
-import { createDepthOfField, type DepthOfFieldSettings } from "./depthOfField";
+import { createCameraOptics, type CameraOpticsSettings } from "./cameraOptics";
 import { encodeCanvas } from "./exportBundle";
 import { createPerformanceOverlay, matchWalkSegments, type PerformanceLabel, type RouteWalk } from "./performanceOverlay";
 import { getClipRoute } from "./performanceClips";
@@ -982,13 +982,14 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     view.aspect = aspect;
     view.fov = getCameraFov(pose.focalLength, lensAspect, pose.sensor);
     view.updateProjectionMatrix(); view.updateMatrixWorld(true);
-    if (pose.aperture === undefined) {
-      delete view.userData.depthOfField;
-    } else {
+    const optics: CameraOpticsSettings = {};
+    if (pose.aperture !== undefined) {
       const focusPoint = pose.focusDistance === undefined && pose.focusObjectId ? resolveSubject({ objectId: pose.focusObjectId, mode: "aim" }) : undefined;
-      const settings: DepthOfFieldSettings = { focus: getCameraFocusDistance(pose, focusPoint), fStop: pose.aperture, focalLength: pose.focalLength * getCameraCrop(pose.sensor), sensorHeight: getFilmFrameHeight(lensAspect) / 1000, maxblur: 0.012 };
-      view.userData.depthOfField = settings;
+      optics.depthOfField = { focus: getCameraFocusDistance(pose, focusPoint), fStop: pose.aperture, focalLength: pose.focalLength * getCameraCrop(pose.sensor), sensorHeight: getFilmFrameHeight(lensAspect) / 1000, maxblur: 0.012 };
     }
+    if (pose.distortion !== undefined && Math.abs(pose.distortion) > 0.0001) optics.distortion = pose.distortion;
+    if (optics.depthOfField || optics.distortion !== undefined) view.userData.optics = optics;
+    else delete view.userData.optics;
   }
   // 画布像素按画幅取整到偶数，宽高比会差一点点：差不到2%就认作最接近的那种成片画幅，视场角不随取整抖动。
   function pictureLensAspect(aspect: number) {
@@ -1278,21 +1279,21 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     publishObjectAnchor({ x: Math.round(x * 2) / 2, y: Math.round(y * 2) / 2, handleX: Math.round(handleX * 2) / 2, handleY: Math.round(handleY * 2) / 2, metersPerPixel: Math.round(metersPerPixel * 100000) / 100000 });
   }
 
-  let depthOfField: ReturnType<typeof createDepthOfField> | undefined;
-  let depthOfFieldUnavailable = false;
-  let depthOfFieldWarned = false;
+  let cameraOptics: ReturnType<typeof createCameraOptics> | undefined;
+  let opticsUnavailable = false;
+  let opticsWarned = false;
   function renderViewScene(view: PerspectiveCamera) {
-    const settings = view.userData.depthOfField as DepthOfFieldSettings | undefined;
-    if (!settings || depthOfFieldUnavailable) { renderer.render(scene, view); return; }
+    const settings = view.userData.optics as CameraOpticsSettings | undefined;
+    if (!settings || opticsUnavailable) { renderer.render(scene, view); return; }
     try {
-      depthOfField ??= createDepthOfField(renderer, scene);
-      depthOfField.render(view, settings);
+      cameraOptics ??= createCameraOptics(renderer, scene);
+      cameraOptics.render(view, settings);
     } catch (error) {
-      // ACT: 后处理不可用（驱动/上下文异常等）时，本视口后续直接渲染，画面保留但不带景深。
-      depthOfFieldUnavailable = true;
-      depthOfField?.dispose();
-      depthOfField = undefined;
-      if (!depthOfFieldWarned) { depthOfFieldWarned = true; console.warn("白模景深后处理不可用，已降级为普通渲染", error); }
+      // ACT: 后处理不可用（驱动/上下文异常等）时，本视口后续直接渲染，画面保留但不带景深/畸变。
+      opticsUnavailable = true;
+      cameraOptics?.dispose();
+      cameraOptics = undefined;
+      if (!opticsWarned) { opticsWarned = true; console.warn("白模镜头后处理不可用，已降级为普通渲染", error); }
       renderer.setRenderTarget(null);
       renderer.render(scene, view);
     }
@@ -1913,7 +1914,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     if (pose) aimCamera(shotTargetCamera, pose, shotTargetCamera.aspect);
     else {
       shotTargetCamera.position.copy(camera.position); shotTargetCamera.quaternion.copy(camera.quaternion); shotTargetCamera.fov = camera.fov;
-      delete shotTargetCamera.userData.depthOfField;
+      delete shotTargetCamera.userData.optics;
     }
     const transition = shotTransition;
     const progress = transition && !reducedMotion?.matches ? MathUtils.clamp((time - transition.start) / 520, 0, 1) : 1;
@@ -1928,7 +1929,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     const rect = getShotRect(size.x, size.y);
     shotCamera.aspect = rect.width / rect.height; shotCamera.near = camera.near; shotCamera.far = camera.far;
     shotCamera.updateProjectionMatrix(); shotCamera.updateMatrixWorld(true);
-    shotCamera.userData.depthOfField = shotTargetCamera.userData.depthOfField;
+    shotCamera.userData.optics = shotTargetCamera.userData.optics;
     if (transition && progress === 1) {
       shotTransition = undefined;
       // ACT: 归还编辑相机时同步controls派生的朝向、投影和世界矩阵，不能只恢复绘制引用。
@@ -4966,8 +4967,8 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     navigationAbort.abort(new Error("场景编辑器已关闭"));
     worldLife.dispose();
     sceneCameras.dispose();
-    depthOfField?.dispose();
-    depthOfField = undefined;
+    cameraOptics?.dispose();
+    cameraOptics = undefined;
     monitor = undefined; cameraShotSelected = undefined; subjectHeights.clear();
     performanceOverlay.dispose();
     sceneBrush?.dispose();
