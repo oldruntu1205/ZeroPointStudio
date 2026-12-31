@@ -13,6 +13,9 @@ export type AnalysisScene = {
     cameraAngle: string;
     movement: string;
     description: string;
+    composition: string;
+    lighting: string;
+    transition: string;
   };
 };
 

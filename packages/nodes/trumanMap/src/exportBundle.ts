@@ -1,8 +1,8 @@
 import { markMessages, t, translate } from "@toonflow/i18n/vue";
 // ACT: 勾选式导出：右上角导出面板、外部总Agent的 editorExport 共用一套导出项；画布里按镜分行建节点，独立打开时打成一个 ZIP 下载。
 
-/** 导出项：每镜三样（分镜图、场景四视图、白模视频），整场五样（场景微缩图、分镜脚本、预演小样、镜头表、剪辑表）。 */
-export const exportItemKeys = ["overview", "frames", "views", "clips", "script", "previs", "shotList", "edl"] as const;
+/** 导出项：每镜三样（分镜图、场景四视图、白模视频）；整场：场景微缩图、分镜脚本、预演小样、镜头表、剪辑表、字幕（SRT/VTT）、镜头表 JSON（manifest）。 */
+export const exportItemKeys = ["overview", "frames", "views", "clips", "script", "previs", "shotList", "edl", "subtitles", "manifest"] as const;
 export type ExportItem = (typeof exportItemKeys)[number];
 export type ExportPicks = Record<ExportItem, boolean>;
 export const exportItemInfo: Record<ExportItem, { name: string; perShot: boolean; title: string }> = markMessages({
@@ -14,8 +14,10 @@ export const exportItemInfo: Record<ExportItem, { name: string; perShot: boolean
   previs: { name: "预演小样", perShot: false, title: "整片按成片切换，带镜号、时间码和台词字幕" },
   shotList: { name: "镜头表", perShot: false, title: "逐镜截图、景别、入画人物、台词，带机位平面图；可打印、存PDF、下CSV" },
   edl: { name: "剪辑表 EDL", perShot: false, title: "剪辑软件导入后把预演小样按镜头切开" },
+  subtitles: { name: "字幕 SRT/VTT", perShot: false, title: "按成片镜头时间与台词备注生成 SRT 与 VTT 字幕文件，空台词的镜头不出字幕" },
+  manifest: { name: "镜头表 JSON", perShot: false, title: "结构化镜头清单（schemaVersion、fps、时长、景别/机位/焦段/运镜/入画人物/台词），供下游剪辑与程序交换" },
 });
-export const defaultExportPicks: ExportPicks = { overview: true, frames: true, views: true, clips: true, script: false, previs: false, shotList: false, edl: false };
+export const defaultExportPicks: ExportPicks = { overview: true, frames: true, views: true, clips: true, script: false, previs: false, shotList: false, edl: false, subtitles: false, manifest: false };
 
 /** 画布上的导出包：左边一列整场的（微缩图、分镜总览、分镜脚本、预演小样），右边每镜一行（分镜图、四视图、白模视频）。 */
 /** 导出进度：phase 是正在做的那一步（“第3/12镜 · 四视图”），done/total 是按耗时估的工作量，startedAt 用来估剩余时间。 */

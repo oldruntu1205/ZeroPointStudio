@@ -94,7 +94,7 @@ import { computed, inject, nextTick, onScopeDispose, reactive, ref, shallowRef, 
 import { IconMovie, IconPhoto, IconUpload, IconFolder, IconWaveSine, IconScissors, IconAdjustmentsHorizontal, IconSparkles, IconTransfer, IconMaximize, IconFileText, IconArrowUp, IconPlayerStop } from "@tabler/icons-vue";
 import { ElMessage, ElSelect, ElOption, ElOptionGroup, ElButton, ElCard, ElCheckbox, ElPopover, ElInputNumber, ElSwitch, ElProgress } from "element-plus";
 import {
-  findNodeModel, getNodeModelKey, isNodeOutput, nodeSkeleton, useNode, useNodeInputs, useNodeModelSelection, uploadNodeFile,
+  findNodeModel, getNodeModelKey, isNodeOutput, nodeSkeleton, nodeTools, useNode, useNodeInputs, useNodeModelSelection, uploadNodeFile, z,
   type NodeHandle, type NodeMediaValue, type WorkspaceFiles, type NodeAiModel, type BrowserFfmpegFactory,
 } from "@toonflow/nodes-scaffold/runtime";
 import { analyzeVideo, type AnalysisResult } from "./videoAnalysis";
@@ -484,6 +484,169 @@ async function processVideo() {
     updateNodeInternals();
   }
 }
+
+const sourceMimeTypes: Record<string, string> = { mp4: "video/mp4", m4v: "video/mp4", mov: "video/quicktime", mkv: "video/x-matroska", webm: "video/webm", avi: "video/x-msvideo", ts: "video/mp2t" };
+
+function analysisStatus() {
+  return {
+    processing: processing.value,
+    cancelling: cancelling.value,
+    progress: progress.value,
+    progressLabel: progressLabel.value,
+    errorMessage: errorMessage.value || null,
+    hasResult: lastResultMatches.value,
+    sceneCount: lastResultMatches.value ? lastResult.value?.scenes.length ?? 0 : 0,
+  };
+}
+
+async function setSourceFromTool(path: string) {
+  if (connected.value) throw new Error("当前视频来自上游连接，断开连接后才能设置独立视频");
+  if (busy.value) throw new Error("节点正在处理，请等待完成或取消后再设置视频");
+  if (!path || path.length > 1024 || /^[\\/]|[:\u0000-\u001f]/.test(path) || path.split(/[\\/]/).some(part => !part || part === "." || part === "..")) throw new Error("视频必须是工作区内的相对路径");
+  const normalized = path.replaceAll("\\", "/");
+  const extension = normalized.split(".").pop()?.toLowerCase() ?? "";
+  const mimeType = sourceMimeTypes[extension];
+  if (!mimeType) throw new Error("仅支持常见视频格式：mp4、m4v、mov、mkv、webm、avi、ts");
+  const separator = normalized.lastIndexOf("/");
+  const directory = separator > 0 ? normalized.slice(0, separator) : "";
+  const name = separator > 0 ? normalized.slice(separator + 1) : normalized;
+  const { entries } = await files.getWorkspaceFiles().list(directory);
+  if (!entries.some(entry => entry.type === "file" && entry.name === name)) throw new Error("工作区中找不到该视频文件");
+  uploadedSource.value = { url: normalized, mimeType };
+  errorMessage.value = "";
+}
+
+nodeTools.register({
+  name: "getConfig",
+  description: "读取逐帧拉片节点的当前设置、源视频、可选语言模型（含 key）与运行状态；不启动分析。",
+  parameters: z.strictObject({}),
+  execute: async () => {
+    await loadModels();
+    return {
+      source: source.value?.url ?? null,
+      connected: connected.value,
+      settings: { ...settings },
+      models: models.value.map(model => ({ key: getNodeModelKey(model), providerId: model.providerId, modelId: model.modelId })),
+      status: analysisStatus(),
+    };
+  },
+});
+
+nodeTools.register({
+  name: "setConfig",
+  description: "修改逐帧拉片节点的设置（识别方式、阈值、最短镜头、提取项、AI 辅助、分析重点、语言模型 key）；只改传入字段，不启动分析。模型 key 用 getConfig 返回的 models[].key。",
+  parameters: z.strictObject({
+    method: z.enum(["adaptive", "content"]).optional(),
+    threshold: z.number().min(0.1).max(255).optional(),
+    minSceneSeconds: z.number().min(0).max(60).optional(),
+    frames: z.boolean().optional(),
+    clips: z.boolean().optional(),
+    audio: z.boolean().optional(),
+    aiEnabled: z.boolean().optional(),
+    aiModel: z.string().min(1).max(300).optional(),
+    focus: z.string().max(2000).optional(),
+  }),
+  execute: async args => {
+    if (busy.value) throw new Error("节点正在处理，请等待完成或取消后再修改设置");
+    if (args.aiModel !== undefined) await loadModels();
+    if (args.method !== undefined) settings.method = args.method;
+    if (args.threshold !== undefined) settings.threshold = args.threshold;
+    if (args.minSceneSeconds !== undefined) settings.minSceneSeconds = args.minSceneSeconds;
+    if (args.frames !== undefined) settings.frames = args.frames;
+    if (args.clips !== undefined) settings.clips = args.clips;
+    if (args.audio !== undefined) settings.audio = args.audio;
+    if (args.aiEnabled !== undefined) settings.aiEnabled = args.aiEnabled;
+    if (args.aiModel !== undefined) {
+      if (!models.value.some(model => getNodeModelKey(model) === args.aiModel)) throw new Error("未知的语言模型 key，请先调用 getConfig 查看 models");
+      settings.aiModel = args.aiModel;
+    }
+    if (args.focus !== undefined) {
+      settings.focus = args.focus;
+      focusModel.value = [[{ type: "Write", text: args.focus }]];
+    }
+    persist();
+    return { settings: { ...settings } };
+  },
+});
+
+nodeTools.register({
+  name: "setSource",
+  description: "设置本节点独立使用的视频（工作区相对路径，常见视频格式）。上游已连接时不能设置；不启动分析。",
+  parameters: z.strictObject({ path: z.string().min(1).max(1024) }),
+  execute: async ({ path }) => {
+    await setSourceFromTool(path);
+    return { source: uploadedSource.value ?? null };
+  },
+});
+
+nodeTools.register({
+  name: "runAnalysis",
+  description: "按当前设置启动本地分镜检测与素材提取（AI 辅助开启时继续 AI 分析）；立即返回已开始，用 getConfig 查看状态、getReport 读取结果，不重复启动。",
+  parameters: z.strictObject({}),
+  execute: async () => {
+    if (busy.value || disposed) throw new Error("节点正在处理，不能重复启动");
+    if (!source.value) throw new Error("请先连接上游视频或调用 setSource 设置视频");
+    if (!hasDimensions.value) throw new Error("至少勾选关键帧、视频片段、原音轨之一");
+    if (settings.aiEnabled && (!selectedModel.value || settings.focus.trim().length > 2000)) throw new Error(!selectedModel.value ? "请先选择支持图片理解的模型" : "分析重点最多填写 2000 字");
+    if (settings.aiEnabled && !settings.frames && !settings.clips) throw new Error("使用 AI 分析时，请勾选关键帧或视频片段");
+    if (!Number.isFinite(settings.threshold) || settings.threshold <= 0 || settings.threshold > 255
+      || !Number.isFinite(settings.minSceneSeconds) || settings.minSceneSeconds < 0 || settings.minSceneSeconds > 60) throw new Error("请填写有效的画面变化幅度和最短镜头时长");
+    job = processVideo();
+    return { started: true, status: analysisStatus() };
+  },
+});
+
+nodeTools.register({
+  name: "runAiAnalysis",
+  description: "对已有本地结果运行 AI 辅助分析（需开启 AI 辅助、选好模型且已有匹配的结果）；立即返回已开始，用 getReport 读取。",
+  parameters: z.strictObject({}),
+  execute: async () => {
+    if (busy.value || disposed) throw new Error("节点正在处理，不能重复启动");
+    if (!source.value) throw new Error("请先连接上游视频或调用 setSource 设置视频");
+    if (!settings.aiEnabled) throw new Error("请先用 setConfig 开启 AI 辅助");
+    if (!selectedModel.value) throw new Error("请先用 setConfig 选择语言模型");
+    if (!lastResultMatches.value) throw new Error("还没有与当前视频匹配的本地分析结果，请先运行 runAnalysis");
+    job = processAi();
+    return { started: true, status: analysisStatus() };
+  },
+});
+
+nodeTools.register({
+  name: "getReport",
+  description: "读取本地分析结果与 AI 拉片报告：分页镜头（景别/角度/运镜/描述、素材路径）与全片概述/叙事/节奏/剪辑/重点回应。只读，不启动分析。",
+  parameters: z.strictObject({
+    offset: z.number().int().min(0).max(199).optional(),
+    limit: z.number().int().min(1).max(50).optional(),
+  }),
+  execute: ({ offset = 0, limit = 20 }) => {
+    if (!lastResultMatches.value || !lastResult.value) throw new Error("当前还没有与视频匹配的分析结果");
+    const result = lastResult.value;
+    const scenes = result.scenes.slice(offset, offset + limit).map(scene => ({
+      index: scene.index,
+      start: scene.start,
+      end: scene.end,
+      image: scene.image ?? null,
+      video: scene.video ?? null,
+      annotation: scene.annotation ?? null,
+    }));
+    return {
+      source: resultSource.value,
+      duration: result.duration,
+      width: result.width,
+      height: result.height,
+      manifest: result.manifest,
+      audio: result.audio ?? null,
+      sceneCount: result.scenes.length,
+      offset,
+      limit,
+      nextOffset: offset + scenes.length < result.scenes.length ? offset + scenes.length : null,
+      scenes,
+      overview: result.overview ?? null,
+      ai: result.ai ?? null,
+      warning: result.warning ?? null,
+    };
+  },
+});
 </script>
 
 <style scoped lang="scss">

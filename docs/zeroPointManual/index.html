@@ -496,7 +496,7 @@
                   <button class="tabBtn" type="button" role="tab" id="tab-route-other" aria-controls="pane-route-other" aria-selected="false" tabindex="-1" data-tab="route-other">专项 · DJZS / H3 等</button>
                 </div>
                 <div class="tabPane" role="tabpanel" id="pane-route-workflow" aria-labelledby="tab-route-workflow" data-pane="route-workflow">
-                  <p><strong>显示名「视频制作工作流」· 当前实例版本 4.2.0 · 本手册主路线。</strong>它面向不懂制作流程的人：先把制作偏好（模型、画幅、资产与画布组织）分项确认，再锁定一段画风文字（通常先出 1 张确认图），之后按所选类目的 SOP 进入 S0–S7 阶段。</p>
+                  <p><strong>显示名「视频制作工作流」· 当前实例版本 5.0.0 · 本手册主路线。</strong>它面向不懂制作流程的人：先把制作偏好（模型、画幅、资产与画布组织）分项确认，再锁定一段画风文字（通常先出 1 张确认图），之后按所选类目的 SOP 进入 S0–S7 阶段。</p>
                   <ul>
                     <li><strong>阶段口径：</strong>S0 立项与规格 → S1 内容 / 剧本 → S2 资产盘点 → S3 资产图 → S4 分镜与逐镜提示词 → S5 生成与拼接 → S6 声音与字幕 → S7 验收与交付。</li>
                     <li><strong>落盘：</strong>定稿当轮同时写工作稿与画布文本节点（画布写不进去才只写工作稿并说明）；画风、模型等写进项目 <code>AGENTS.md</code> 的四节。默认全部一个画布，按「资产」「第N集」区域组织。</li>
@@ -2262,7 +2262,7 @@ metadata:
                 <table>
                   <thead><tr><th scope="col">内部名 / 标记</th><th scope="col">定位</th><th scope="col">职责与选用时机</th></tr></thead>
                   <tbody>
-                    <tr><td><code>workflow</code><br><span class="tag mint">主流程</span></td><td>视频制作工作流（显示名；v4.2.0）</td><td>系统默认优先的制作主流程，覆盖想法、小说、剧本到视频，S0–S7 全流程；先偏好、再画风、分阶段沉淀工作稿与画布节点。第一次做短剧，优先用它。</td></tr>
+                    <tr><td><code>workflow</code><br><span class="tag mint">主流程</span></td><td>视频制作工作流（显示名；v5.0.0）</td><td>系统默认优先的制作主流程，覆盖想法、小说、剧本到视频，S0–S7 全流程；先偏好、再画风、分阶段沉淀工作稿与画布节点。第一次做短剧，优先用它。</td></tr>
                     <tr><td><code>v118workflow</code><br><span class="tag blue">备选主线</span></td><td>v1.1.8 分集制作流程</td><td>原生画布式分集路线：剧本画布 / 资产画布 / 每集画布，每个阶段写入、回读、等待确认。适合有定稿剧本或小说、希望分集连载的创作者。</td></tr>
                     <tr><td><code>h3-duanju-director</code><br><span class="tag amber">专项</span></td><td>H3 专项短剧导演台</td><td>面向 MiniMax H3 的全链路：G0 立项锁、角色卡、资产设定板、子镜表、英文六段式、机检、画布工程、逐段出片、按序合并。只在明确走 H3 时使用。</td></tr>
                     <tr><td><code>djzs</code><br><span class="tag amber">专项</span></td><td>短剧助手</td><td>从创意/剧本到子镜表 S/T、资产、图片与视频提示词、打斗、验收的重型方法；默认值偏 ComfyUI/MOSS/Pika H3、16:9、480P、≤15 秒、4.1 字/秒。要用就显式点名并覆盖与项目不符的默认值。</td></tr>
@@ -2315,7 +2315,7 @@ metadata:
                     <tr><td>FFmpeg 与文件工具</td><td><code>packages/tools/ffmpeg/src/index.ts</code>；<code>packages/tools/ffmpeg/build.ts</code>；<code>packages/tools/canvas/src/index.ts</code>；<code>apps/web/src/components/settings/panels/pluginMarket/ffmpeg.vue</code>。</td></tr>
                     <tr><td>全局素材库 / 文档 / 文件</td><td><code>apps/server/src/utils/assets/index.ts</code>；<code>apps/server/src/routes/assets/list.ts</code>；<code>apps/web/src/pages/workspace/panels/canvas/components/assetLibrary.vue</code>、<code>assetBrowser.vue</code>、<code>assetMenuItems.vue</code>；<code>apps/web/src/pages/workspace/panels/document/**</code>。</td></tr>
                     <tr><td>TrumanMap 白模</td><td><code>packages/nodes/trumanMap/readme.md</code>；<code>src/index.vue</code>；<code>src/sceneStudio.vue</code>；<code>src/sceneViewport.ts</code>；<code>src/performanceTimeline.vue</code>；<code>src/exportBundle.ts</code>；<code>src/exportRender.ts</code>；<code>src/holodeckAgent.ts</code>；<code>apps/web/src/pages/home/pages/trumanMap/**</code>；<code>packages/tools/trumanMap/readme.md</code>。</td></tr>
-                    <tr><td>已装技能实际版本</td><td><code>data/skills/workflow/SKILL.md</code>（v4.2.0）；<code>data/skills/v118workflow/SKILL.md</code>；<code>data/skills/djzs/SKILL.md</code>；<code>data/skills/h3-duanju-director/SKILL.md</code>；其余技能各自 <code>SKILL.md</code> 与 <code>metadata</code>。</td></tr>
+                    <tr><td>已装技能实际版本</td><td><code>data/skills/workflow/SKILL.md</code>（v5.0.0）；<code>data/skills/v118workflow/SKILL.md</code>；<code>data/skills/djzs/SKILL.md</code>；<code>data/skills/h3-duanju-director/SKILL.md</code>；其余技能各自 <code>SKILL.md</code> 与 <code>metadata</code>。</td></tr>
                   </tbody>
                 </table>
               </div>

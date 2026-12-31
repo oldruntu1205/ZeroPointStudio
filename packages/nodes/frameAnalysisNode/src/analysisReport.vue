@@ -56,7 +56,12 @@
                     <span>{{ selectedScene.annotation.cameraAngle }}</span>
                   </div>
                   <p class="sceneDescription">{{ selectedScene.annotation.description }}</p>
-                  <div class="movementDetail"><span class="detailLabel">镜头运动</span><p>{{ selectedScene.annotation.movement }}</p></div>
+                  <div class="annotationDetails">
+                    <div v-for="detail in sceneDetails" :key="detail.label" class="detailRow">
+                      <span class="detailLabel">{{ detail.label }}</span>
+                      <p :class="{ detailEmpty: detail.empty }">{{ detail.text }}</p>
+                    </div>
+                  </div>
                 </div>
               </div>
             </el-scrollbar>
@@ -102,6 +107,20 @@ const previewKind = ref("image");
 const previewVideo = ref<HTMLVideoElement>();
 const detailScroll = ref<InstanceType<typeof ElScrollbar>>();
 const selectedScene = computed(() => props.result.scenes.find(scene => scene.index === selectedIndex.value) ?? props.result.scenes[0]);
+// ACT: 旧版本保存的 annotation 没有构图/光线/转场字段，缺失时显示“未分析”，不视为读取失败。
+const sceneDetails = computed(() => {
+  const annotation = selectedScene.value?.annotation;
+  if (!annotation) return [];
+  return [
+    { label: "镜头运动", text: annotation.movement },
+    { label: "构图与层次", text: annotation.composition },
+    { label: "光线与色调", text: annotation.lighting },
+    { label: "转场与衔接", text: annotation.transition },
+  ].map(({ label, text }) => {
+    const value = (text ?? "").trim();
+    return { label, text: value || "未分析", empty: !value };
+  });
+});
 const previewFile = computed<NodeMediaValue | undefined>(() => {
   const scene = selectedScene.value;
   if (!visible.value || activeTab.value !== "scenes" || !scene) return;
@@ -252,10 +271,14 @@ watch(() => props.result.overview, overview => {
           span { padding: 4px 8px; border-radius: var(--el-border-radius-small); background: var(--el-fill-color-light); color: var(--el-text-color-secondary); font-size: 12px; }
         }
         p { margin: 0; font-size: 14px; line-height: 1.8; white-space: pre-wrap; }
-        .movementDetail {
-          display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: baseline; gap: 12px;
-          margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--el-border-color-lighter);
-          .detailLabel { font-size: 12px; color: var(--el-text-color-secondary); }
+        .annotationDetails {
+          margin-top: 16px;
+          .detailRow {
+            display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: baseline; gap: 12px;
+            margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--el-border-color-lighter);
+            .detailLabel { font-size: 12px; color: var(--el-text-color-secondary); }
+            .detailEmpty { color: var(--el-text-color-placeholder); }
+          }
         }
       }
     }

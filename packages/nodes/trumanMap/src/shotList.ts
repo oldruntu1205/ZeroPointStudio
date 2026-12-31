@@ -92,6 +92,74 @@ export function describeShotPrompt(row: ShotListRow, scene = "") {
   return [scene, `${describeShotSize(row.camera, row.focalLength)}（${Math.round(row.focalLength)}mm）`, row.angle ?? "", describeMovement(row.camera, row.shot), cast ? `画面里：${cast}` : "", row.shot?.note ?? ""].filter(Boolean).join("，");
 }
 
+const subtitlePad = (value: number, length = 2) => String(value).padStart(length, "0");
+function subtitleTime(seconds: number, separator: "," | ".") {
+  const total = Math.max(0, Math.round(seconds * 1000));
+  const milliseconds = total % 1000, whole = Math.floor(total / 1000);
+  return `${subtitlePad(Math.floor(whole / 3600))}:${subtitlePad(Math.floor(whole / 60) % 60)}:${subtitlePad(whole % 60)}${separator}${subtitlePad(milliseconds, 3)}`;
+}
+
+/** 字幕文件（SRT / VTT）：逐镜台词或备注按镜头起止时间切条；没有台词的镜头不出字幕，长句按 28 字切成同镜内均分的字幕条。 */
+export function createSubtitles(rows: readonly ShotListRow[], format: "srt" | "vtt") {
+  const cues: { start: number; end: number; text: string }[] = [];
+  for (const row of rows) {
+    const text = (row.shot?.note ?? "").replace(/\s+/g, " ").trim();
+    if (!text || row.end <= row.start) continue;
+    const pieces = text.length <= 28 ? [text] : text.match(/.{1,28}/g) ?? [text];
+    pieces.forEach((piece, index) => {
+      const start = row.start + (row.end - row.start) * index / pieces.length;
+      const end = row.start + (row.end - row.start) * (index + 1) / pieces.length;
+      cues.push({ start, end, text: piece });
+    });
+  }
+  const separator = format === "vtt" ? "." : ",";
+  const lines = format === "vtt" ? ["WEBVTT", ""] : [];
+  for (const [index, cue] of cues.entries()) {
+    if (format === "vtt") lines.push(String(index + 1));
+    lines.push(`${subtitleTime(cue.start, separator)} --> ${subtitleTime(cue.end, separator)}`, cue.text, "");
+  }
+  return lines.join("\n");
+}
+
+/** 镜头表 JSON（结构化 manifest）：镜头、机位、景别、焦段、运镜、入画人物与台词；带 schemaVersion，供下游剪辑/预演/程序交换。 */
+export function createShotManifest(
+  title: string,
+  rows: readonly ShotListRow[],
+  meta: { fps?: number; duration?: number; aspect?: string; scene?: string; daypart?: string; interior?: string; weather?: string } = {},
+) {
+  const duration = meta.duration ?? Math.max(0, ...rows.map(row => row.end));
+  const shots = rows.map(row => ({
+    number: row.index,
+    start: Math.round(row.start * 1000) / 1000,
+    end: Math.round(row.end * 1000) / 1000,
+    duration: Math.round((row.end - row.start) * 1000) / 1000,
+    camera: { id: row.camera.id, name: row.camera.name },
+    shotSize: describeShotSize(row.camera, row.focalLength),
+    angle: row.angle ?? "",
+    focalLength: Math.round(row.focalLength),
+    movement: describeMovement(row.camera, row.shot),
+    cameraHeight: row.cameraHeight ?? null,
+    subjectDistance: row.subjectDistance ?? null,
+    subject: row.subject ?? null,
+    cast: row.cast ?? null,
+    note: row.shot?.note ?? "",
+    prompt: describeShotPrompt(row, meta.scene ?? ""),
+    crossesAxis: !!row.crossesAxis,
+  }));
+  return JSON.stringify({
+    schemaVersion: 1,
+    title,
+    generatedAt: new Date().toISOString(),
+    fps: meta.fps ?? 24,
+    duration,
+    aspect: meta.aspect ?? "",
+    scene: meta.scene ?? "",
+    lighting: { daypart: meta.daypart ?? "", interior: meta.interior ?? "", weather: meta.weather ?? "" },
+    shotCount: shots.length,
+    shots,
+  }, null, 2);
+}
+
 export interface EdlEvent { start: number; end: number; label: string; note?: string }
 /**
  * ACT: 剪辑表（CMX3600 EDL）：每个成片镜头一条剪辑事件，源素材就是导出的预演小样（clip 名对上文件名，剪辑软件按名字关联），

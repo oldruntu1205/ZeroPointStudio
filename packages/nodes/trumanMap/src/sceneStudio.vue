@@ -345,7 +345,7 @@ import { stagePoseAt } from "./stageShots";
 import { IconPhoto, IconLayoutGrid, IconMap, IconFileText, IconVideo } from "@tabler/icons-vue";
 import { createYielder, createZip, defaultExportPicks, encodeCanvas, exportEta, exportItemInfo, exportItemKeys, yieldToBrowser, type CanvasExportBundle, type ExportItem, type ExportPicks, type ExportProgress } from "./exportBundle";
 import { captureFourViews, captureOverview, countVideoFrames, previsFps, renderProgramVideos, type ProgramPlan } from "./exportRender";
-import { castInFrame, createEdl, createFloorPlanSvg, createShotListHtml, describeShotPrompt, describeShotSize, lineOverrun, type InventoryRow, type PlanCamera, type PlanItem, type PlanRoute, type ShotListRow } from "./shotList";
+import { castInFrame, createEdl, createFloorPlanSvg, createShotListHtml, createShotManifest, createSubtitles, describeShotPrompt, describeShotSize, lineOverrun, type InventoryRow, type PlanCamera, type PlanItem, type PlanRoute, type ShotListRow } from "./shotList";
 import { getAssetItemType } from "./assetMetadata";
 import { builtinAssets } from "./assetLibrary";
 import { getAssetSearchText, isCatalogDerivative, matchesSearchToken } from "./assetCatalog";
@@ -563,8 +563,8 @@ const exportMenuOpen = ref(false);
 const videoEdge = ref((() => { try { return localStorage.getItem("trumanMap.videoEdge") === "1920" ? 1920 : 1280; } catch { return 1280; } })());
 function setVideoEdge(value: number) { videoEdge.value = value; try { localStorage.setItem("trumanMap.videoEdge", String(value)); } catch { /* 存不下就只在本次生效 */ } }
 // ACT: 导出面板：勾选要导出的内容（每镜三样、整场五样），勾选和清晰度记在本机，下次打开还是这几项。
-const exportGroups: { name: string; perShot: boolean; keys: ExportItem[] }[] = markMessages([{ name: "每镜", perShot: true, keys: ["frames", "views", "clips"] }, { name: "整场", perShot: false, keys: ["overview", "script", "previs", "shotList", "edl"] }]);
-const exportIcons = { frames: IconPhoto, views: IconLayoutGrid, clips: IconMovie, overview: IconMap, script: IconFileText, previs: IconVideo, shotList: IconTableExport, edl: IconCut } satisfies Record<ExportItem, unknown>;
+const exportGroups: { name: string; perShot: boolean; keys: ExportItem[] }[] = markMessages([{ name: "每镜", perShot: true, keys: ["frames", "views", "clips"] }, { name: "整场", perShot: false, keys: ["overview", "script", "previs", "shotList", "edl", "subtitles", "manifest"] }]);
+const exportIcons = { frames: IconPhoto, views: IconLayoutGrid, clips: IconMovie, overview: IconMap, script: IconFileText, previs: IconVideo, shotList: IconTableExport, edl: IconCut, subtitles: IconFileText, manifest: IconTableExport } satisfies Record<ExportItem, unknown>;
 const exportPicks = ref<ExportPicks>((() => {
   try {
     const saved = JSON.parse(localStorage.getItem("trumanMap.exportPicks") ?? "null") as Partial<ExportPicks> | null;
@@ -2064,8 +2064,8 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
   const controller = exportController = new AbortController();
   const signal = AbortSignal.any([operationController.signal, controller.signal]);
   // 工作量（按实测耗时估，一帧视频≈1）：微缩图4；每镜定位加关键帧3、四视图每张2、镜头表小图1.5；视频每帧1；交付每个文件0.5。
-  const shotPass = pick.has("frames") || pick.has("views") || pick.has("script") || pick.has("shotList");
-  const outputCount = (pick.has("overview") ? 1 : 0) + (pick.has("frames") ? segments.length + 1 : 0) + (pick.has("views") ? segments.length : 0) + (pick.has("clips") ? segments.length : 0) + ["script", "previs", "shotList", "edl"].filter(key => pick.has(key as ExportItem)).length;
+  const shotPass = pick.has("frames") || pick.has("views") || pick.has("script") || pick.has("shotList") || pick.has("subtitles") || pick.has("manifest");
+  const outputCount = (pick.has("overview") ? 1 : 0) + (pick.has("frames") ? segments.length + 1 : 0) + (pick.has("views") ? segments.length : 0) + (pick.has("clips") ? segments.length : 0) + ["script", "previs", "shotList", "edl", "manifest"].filter(key => pick.has(key as ExportItem)).length + (pick.has("subtitles") ? 2 : 0);
   const total = (pick.has("overview") ? 4 : 0) + (shotPass ? segments.length * (3 + (pick.has("views") ? 8 : 0) + (pick.has("shotList") ? 1.5 : 0)) : 0) + (videos ? countVideoFrames(plan, pick.has("previs")) : 0) + outputCount * 0.5;
   exportState = { phase: "准备", done: 0, total, startedAt: performance.now() };
   exportProgress.value = { ...exportState };
@@ -2137,6 +2137,11 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
     const sheet = framed.length > 1 ? await contactSheet(framed.map(shot => ({ label: shotLabel(shot.row), file: shot.frame! }))) : undefined;
     const shotList = pick.has("shotList") ? createShotListFile(rows, cameras, date, stamp) : undefined;
     const edl = pick.has("edl") ? createEdlFile(plan, stamp) : undefined;
+    const subtitleFiles = pick.has("subtitles") ? [
+      new File([createSubtitles(rows, "srt")], `字幕${fileSceneName()}-${stamp}.srt`, { type: "text/plain" }),
+      new File([createSubtitles(rows, "vtt")], `字幕${fileSceneName()}-${stamp}.vtt`, { type: "text/vtt" }),
+    ] : [];
+    const manifest = pick.has("manifest") ? new File([createShotManifest(info.label, rows, { fps: previsFps, duration, aspect: filmFormat.value, scene: info.label, daypart: info.daypart, interior: info.interior, weather: info.weatherName })], `镜头表${fileSceneName()}-${stamp}.json`, { type: "application/json" }) : undefined;
     const issues = programIssues();
     if (target) {
       advanceExport("在画布上建节点", 0);
@@ -2155,10 +2160,11 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
           };
         }).filter(shot => shot.frame || shot.views || shot.clip),
       }, signal, () => advanceExport("在画布上建节点", 0.5));
-      for (const file of [shotList, edl]) if (file) deliverFile(file);
-      const downloaded = [shotList && translate("镜头表"), edl && translate("剪辑表")].filter(Boolean).join(translate("、"));
-      notice.value = t`已在画布上建了 ${nodes} 个节点${downloaded ? (fileSink ? t`，${downloaded}已存进工作区` : t`，${downloaded}已下载`) : ""}${issues}`;
-      return { nodes, fileCount: [shotList, edl].filter(Boolean).length };
+      const extraFiles = [shotList, edl, ...subtitleFiles, manifest].filter((file): file is File => !!file);
+      for (const file of extraFiles) deliverFile(file);
+      const downloaded = extraFiles.length ? (fileSink ? t`${extraFiles.length} 个导出文件已存进工作区` : t`${extraFiles.length} 个导出文件已下载`) : "";
+      notice.value = t`已在画布上建了 ${nodes} 个节点${downloaded ? `，${downloaded}` : ""}${issues}`;
+      return { nodes, fileCount: extraFiles.length };
     }
     // 打包：整场的放最外层，每镜一个文件夹（第01镜/分镜图.jpg、四视图.jpg、白模视频.mp4）。
     const pad = (value: number) => String(value).padStart(segments.length >= 100 ? 3 : 2, "0");
@@ -2169,6 +2175,8 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
       ...(previs ? [{ path: previs.name, file: previs }] : []),
       ...(shotList ? [{ path: shotList.name, file: shotList }] : []),
       ...(edl ? [{ path: edl.name, file: edl }] : []),
+      ...subtitleFiles.map(file => ({ path: file.name, file })),
+      ...(manifest ? [{ path: manifest.name, file: manifest }] : []),
       ...segments.flatMap((_, index) => {
         const folder = `第${pad(index + 1)}镜`, shot = shots[index], clip = clips[index];
         return [

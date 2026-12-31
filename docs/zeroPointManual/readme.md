@@ -35,7 +35,7 @@
 ## 编写依据与边界
 
 - 快照日期：**2026-12-19**。依据当前仓库源码（`apps/web/src`、`apps/server/src/agent`、`packages/nodes`、`packages/tools`、`packages/nodeShared`）与 `data/skills` 中实际安装的 22 个技能。
-- 主流程：`workflow` v4.2.0（系统提示词明确规定制作任务优先读取它）；备选：`v118workflow`；专项：`djzs`、`h3-duanju-director` 等。技能版本与其正文可能随安装数据变化。
+- 主流程：`workflow` v5.0.0（系统提示词明确规定制作任务优先读取它）；备选：`v118workflow`；专项：`djzs`、`h3-duanju-director` 等。技能版本与其正文可能随安装数据变化。
 - 演示项目、人物、台词、分镜、图片提示词均为原创示例；「16 秒、2 条 × 8 秒」是演示假设，真实分条必须服从所选模型实际可用的时长档位。
 - 没有使用付费模型实际生成该演示片，没有验证各供应商的实时模型列表与价格，也没有做白模浏览器编码的性能基准。示例中所有「已生成」「已采用」均为流程示意。
 - 当前部署中 Agent 团队安装入口未开放，`data/agents` 为空；`storyboardTeam` 仅存在于源码示例中，手册明确标为不可直接用。

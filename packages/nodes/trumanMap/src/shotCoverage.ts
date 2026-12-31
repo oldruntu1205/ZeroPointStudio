@@ -108,7 +108,8 @@ export function createShotCoverage(input: CoverageInput): SceneCamera[] {
 }
 
 // ACT: 对话戏正反打：两个人时排双人全景 + 两台过肩机位，全部放在两人连线（轴线）的同一侧，遵守180°规则不越轴；
-// 过肩机位在一人肩后、对着另一人的脸，跟踪对方（人走动时云台跟着转）。镜头按双人→过肩A→过肩B交替，结尾回双人。
+// 过肩机位在一人肩后、对着另一人的脸，跟踪对方（人走动时云台跟着转）。镜头按双人→过肩A→过肩B交替，结尾回双人；
+// 过肩镜头在标准/收紧两档景别间交替，避免连续两镜同景别（正式分镜仍按 directorCamera.md 微调）。
 /** speaker为-1是动作说明（括号里的行），切回双人全景。 */
 export type DialogueLine = { speaker: number; text: string; label?: string };
 
@@ -236,40 +237,54 @@ export function createDialogueCoverage(input: Omit<CoverageInput, "subject"> & {
     frames = [two, overA, overB];
   }
   const pattern: { camera: number; seconds: number }[] = [{ camera: 0, seconds: 4 }, { camera: 1, seconds: 3 }, { camera: 2, seconds: 3 }, { camera: 1, seconds: 3 }, { camera: 2, seconds: 3 }];
-  const shots: { camera: number; start: number; end: number; note?: string }[] = [];
+  const shots: { camera: number; start: number; end: number; note?: string; frame?: CameraFraming }[] = [];
+  // 同一组的过肩镜头在标准/收紧两档景别间交替，避免连续两镜同景别；切回双人镜头（全景）时重置。
+  let tightNext = false;
+  const pushShot = (camera: number, start: number, end: number, note?: string) => {
+    let tightFrame: CameraFraming | undefined;
+    if (camera === 0) tightNext = false;
+    else {
+      if (tightNext) {
+        const base = frames[camera]!;
+        tightFrame = { ...base, focalLength: Math.min(200, Math.round(base.focalLength * 1.45)) };
+      }
+      tightNext = !tightNext;
+    }
+    shots.push({ camera, start, end, ...(note ? { note } : {}), ...(tightFrame ? { frame: tightFrame } : {}) });
+  };
   if (input.lines?.length) {
     // 按对白剪：双人全景开场，每句切到说话人的过肩镜头（在对方肩后拍说话的人），时长按字数估，结尾回双人。
     let time = round(2.5 * (input.pace ?? 1));
-    shots.push({ camera: 0, start: 0, end: time });
+    pushShot(0, 0, time);
     // 反应镜头：一句问话、喊话、欲言又止（？！…结尾）说完、对方接话前，先给对方1.2秒的脸（听的人的反应），
     // 不是一句一切的乒乓球；最多三句一次，节奏倍数跟着缩放。反应段没有台词（不出字幕、不做口型）。
     let beats = 0;
     for (const [index, line] of input.lines.entries()) {
       const end = round(time + estimateLineSeconds(line.text));
-      shots.push(line.speaker < 0 ? { camera: 0, start: time, end, note: line.text } : { camera: line.speaker === 0 ? 1 : 2, start: time, end, note: `${line.label ?? input.subjects[line.speaker === 0 ? 0 : 1]!.name}：${line.text}` });
+      pushShot(line.speaker < 0 ? 0 : line.speaker === 0 ? 1 : 2, time, end, line.speaker < 0 ? line.text : `${line.label ?? input.subjects[line.speaker === 0 ? 0 : 1]!.name}：${line.text}`);
       time = end;
       const next = input.lines[index + 1];
       if (next && line.speaker >= 0 && next.speaker >= 0 && next.speaker !== line.speaker && /[？?！!…]["”’」』]?$/.test(line.text.trim()) && beats < Math.ceil(input.lines.length / 3)) {
         const beat = round(time + 1.2 * (input.pace ?? 1));
-        shots.push({ camera: next.speaker === 0 ? 1 : 2, start: time, end: beat });
+        pushShot(next.speaker === 0 ? 1 : 2, time, beat);
         time = beat; beats++;
       }
     }
-    shots.push({ camera: 0, start: time, end: round(time + 2 * (input.pace ?? 1)) });
+    pushShot(0, time, round(time + 2 * (input.pace ?? 1)));
   } else if (duration < 15) {
     let time = 0;
-    for (const [camera, share] of [[0, 0.3], [1, 0.25], [2, 0.25], [0, 0.2]] as const) { const end = camera === 0 && time > 0 ? duration : round(time + duration * share); shots.push({ camera, start: time, end }); time = end; }
+    for (const [camera, share] of [[0, 0.3], [1, 0.25], [2, 0.25], [0, 0.2]] as const) { const end = camera === 0 && time > 0 ? duration : round(time + duration * share); pushShot(camera, time, end); time = end; }
   } else {
     for (let time = 0, index = 0; time < duration - 0.001; index++) {
       const step = pattern[index % pattern.length]!;
       const end = Math.min(duration, time + step.seconds * (input.pace ?? 1));
-      if (duration - end < 2 && end < duration) { shots.push({ camera: step.camera, start: time, end: duration }); break; }
-      shots.push({ camera: step.camera, start: time, end });
+      if (duration - end < 2 && end < duration) { pushShot(step.camera, time, duration); break; }
+      pushShot(step.camera, time, end);
       time = end;
     }
     const last = shots.at(-1)!;
-    if (last.camera !== 0 && last.end - last.start >= 4) { const split = round(last.end - 2.5); shots.push({ camera: 0, start: split, end: last.end }); last.end = split; }
-    else last.camera = 0;
+    if (last.camera !== 0 && last.end - last.start >= 4) { const split = round(last.end - 2.5); pushShot(0, split, last.end); last.end = split; }
+    else { last.camera = 0; last.frame = undefined; }
   }
   const names = sameFacing ? ["双人前景", `近景${a.name}`, `近景${b.name}`] : [walking ? "双人跟拍" : "双人全景", `过肩拍${a.name}`, `过肩拍${b.name}`];
   const tracks = walking
@@ -278,7 +293,7 @@ export function createDialogueCoverage(input: Omit<CoverageInput, "subject"> & {
   return frames.map((frame, index) => cameraTrackSchema.parse({
     id: input.createId(), name: coveragePrefix + names[index]!.slice(0, 40), frame,
     ...(tracks[index] ? { track: tracks[index] } : {}),
-    shots: shots.filter(shot => shot.camera === index).map(shot => ({ id: input.createId(), start: round(shot.start), end: round(shot.end), frame, front: input.front, ...(shot.note ? { note: shot.note.slice(0, 500) } : {}) })),
+    shots: shots.filter(shot => shot.camera === index).map(shot => ({ id: input.createId(), start: round(shot.start), end: round(shot.end), frame: shot.frame ?? frame, front: input.front, ...(shot.note ? { note: shot.note.slice(0, 500) } : {}) })),
   })).filter((camera, index) => index === 0 || camera.shots?.length); // 一句都没轮到的机位（画外音全切到听的人）不留空机位
 }
 
