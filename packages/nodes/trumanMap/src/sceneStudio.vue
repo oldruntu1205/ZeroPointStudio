@@ -28,6 +28,7 @@
             </section>
             <footer>
               <button type="button" class="videoQuality" :title="videoEdge === 1920 ? '1080p（长边1920）：画质高、文件大、导出慢一些' : '720p（长边1280）：够看、导出快'" @click="setVideoEdge(videoEdge === 1920 ? 1280 : 1920)">{{ videoEdge === 1920 ? '1080p' : '720p' }}</button>
+              <button type="button" class="videoQuality" title="预演小样/白模视频的导出帧率（24/25/30fps），帧率同时写入镜头表 JSON 与 EDL" @click="cycleVideoFps">{{ videoFps }}fps</button>
               <el-button v-if="exportTarget !== 'files'" size="small" text :disabled="!exportPickCount" :title="exportTarget === 'canvas' ? '不建节点，打成一个ZIP下载' : '不存素材库，打成一个ZIP下载'" @click="startExport('files')">下载</el-button>
               <el-button type="primary" size="small" :disabled="!exportPickCount" @click="startExport(exportTarget)">{{ { canvas: '导出到画布', assets: '导出到素材库', files: '下载' }[exportTarget] }}</el-button>
             </footer>
@@ -344,7 +345,7 @@ import { applySceneCoverage, extractSpeakers, findAxisCrossings, getRouteAxes, r
 import { stagePoseAt } from "./stageShots";
 import { IconPhoto, IconLayoutGrid, IconMap, IconFileText, IconVideo } from "@tabler/icons-vue";
 import { createYielder, createZip, defaultExportPicks, encodeCanvas, exportEta, exportItemInfo, exportItemKeys, yieldToBrowser, type CanvasExportBundle, type ExportItem, type ExportPicks, type ExportProgress } from "./exportBundle";
-import { captureFourViews, captureOverview, countVideoFrames, previsFps, renderProgramVideos, type ProgramPlan } from "./exportRender";
+import { captureFourViews, captureOverview, countVideoFrames, renderProgramVideos, type ProgramPlan } from "./exportRender";
 import { castInFrame, createEdl, createFloorPlanSvg, createShotListHtml, createShotManifest, createSubtitles, describeShotPrompt, describeShotSize, lineOverrun, type InventoryRow, type PlanCamera, type PlanItem, type PlanRoute, type ShotListRow } from "./shotList";
 import { getAssetItemType } from "./assetMetadata";
 import { builtinAssets } from "./assetLibrary";
@@ -562,6 +563,8 @@ const programCaption = computed(() => programCamera.value ? getCameraShotAt(prog
 const exportMenuOpen = ref(false);
 const videoEdge = ref((() => { try { return localStorage.getItem("trumanMap.videoEdge") === "1920" ? 1920 : 1280; } catch { return 1280; } })());
 function setVideoEdge(value: number) { videoEdge.value = value; try { localStorage.setItem("trumanMap.videoEdge", String(value)); } catch { /* 存不下就只在本次生效 */ } }
+const videoFps = ref((() => { try { const saved = Number(localStorage.getItem("trumanMap.videoFps")); return [24, 25, 30].includes(saved) ? saved : 24; } catch { return 24; } })());
+function cycleVideoFps() { const options = [24, 25, 30]; videoFps.value = options[(options.indexOf(videoFps.value) + 1) % options.length]!; try { localStorage.setItem("trumanMap.videoFps", String(videoFps.value)); } catch { /* 存不下就只在本次生效 */ } }
 // ACT: 导出面板：勾选要导出的内容（每镜三样、整场五样），勾选和清晰度记在本机，下次打开还是这几项。
 const exportGroups: { name: string; perShot: boolean; keys: ExportItem[] }[] = markMessages([{ name: "每镜", perShot: true, keys: ["frames", "views", "clips"] }, { name: "整场", perShot: false, keys: ["overview", "script", "previs", "shotList", "edl", "subtitles", "manifest"] }]);
 const exportIcons = { frames: IconPhoto, views: IconLayoutGrid, clips: IconMovie, overview: IconMap, script: IconFileText, previs: IconVideo, shotList: IconTableExport, edl: IconCut, subtitles: IconFileText, manifest: IconTableExport } satisfies Record<ExportItem, unknown>;
@@ -2066,7 +2069,7 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
   // 工作量（按实测耗时估，一帧视频≈1）：微缩图4；每镜定位加关键帧3、四视图每张2、镜头表小图1.5；视频每帧1；交付每个文件0.5。
   const shotPass = pick.has("frames") || pick.has("views") || pick.has("script") || pick.has("shotList") || pick.has("subtitles") || pick.has("manifest");
   const outputCount = (pick.has("overview") ? 1 : 0) + (pick.has("frames") ? segments.length + 1 : 0) + (pick.has("views") ? segments.length : 0) + (pick.has("clips") ? segments.length : 0) + ["script", "previs", "shotList", "edl", "manifest"].filter(key => pick.has(key as ExportItem)).length + (pick.has("subtitles") ? 2 : 0);
-  const total = (pick.has("overview") ? 4 : 0) + (shotPass ? segments.length * (3 + (pick.has("views") ? 8 : 0) + (pick.has("shotList") ? 1.5 : 0)) : 0) + (videos ? countVideoFrames(plan, pick.has("previs")) : 0) + outputCount * 0.5;
+  const total = (pick.has("overview") ? 4 : 0) + (shotPass ? segments.length * (3 + (pick.has("views") ? 8 : 0) + (pick.has("shotList") ? 1.5 : 0)) : 0) + (videos ? countVideoFrames(plan, pick.has("previs"), videoFps.value) : 0) + outputCount * 0.5;
   exportState = { phase: "准备", done: 0, total, startedAt: performance.now() };
   exportProgress.value = { ...exportState };
   const fit = Math.min(288 / filmAspect, 162);
@@ -2117,7 +2120,7 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
     if (videos) {
       const kind = pick.has("clips") ? "白模视频" : "预演小样";
       const rendered = await renderProgramVideos(view, plan, {
-        longEdge: width, previs: pick.has("previs"), clips: pick.has("clips"), signal,
+        longEdge: width, previs: pick.has("previs"), clips: pick.has("clips"), fps: videoFps.value, signal,
         slate: { title: info.label, detail: `画幅 ${filmFormat.value} · ${segments.length} 个镜头 · ${Math.round(duration)} 秒` },
         step: async (frame, shotIndex) => {
           showExportPreview(frame);
@@ -2141,7 +2144,7 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
       new File([createSubtitles(rows, "srt")], `字幕${fileSceneName()}-${stamp}.srt`, { type: "text/plain" }),
       new File([createSubtitles(rows, "vtt")], `字幕${fileSceneName()}-${stamp}.vtt`, { type: "text/vtt" }),
     ] : [];
-    const manifest = pick.has("manifest") ? new File([createShotManifest(info.label, rows, { fps: previsFps, duration, aspect: filmFormat.value, scene: info.label, daypart: info.daypart, interior: info.interior, weather: info.weatherName })], `镜头表${fileSceneName()}-${stamp}.json`, { type: "application/json" }) : undefined;
+    const manifest = pick.has("manifest") ? new File([createShotManifest(info.label, rows, { fps: videoFps.value, duration, aspect: filmFormat.value, scene: info.label, daypart: info.daypart, interior: info.interior, weather: info.weatherName })], `镜头表${fileSceneName()}-${stamp}.json`, { type: "application/json" }) : undefined;
     const issues = programIssues();
     if (target) {
       advanceExport("在画布上建节点", 0);
@@ -2235,7 +2238,7 @@ function createEdlFile({ cameras, segments }: ProgramPlan, stamp: string) {
     return { start: segment.start, end: segment.end, label: `第${index + 1}镜 ${describeShotSize(camera, focal)} ${Math.round(focal)}mm ${camera.name.replace(/^分镜·/, "")}`, note: shot?.note };
   });
   const clip = lastPrevisFile || `预演小样${fileSceneName()}.mp4`;
-  return new File([createEdl(sceneInfo().label, clip, events, previsFps)], `剪辑表${fileSceneName()}-${stamp}.edl`, { type: "text/plain" });
+  return new File([createEdl(sceneInfo().label, clip, events, videoFps.value)], `剪辑表${fileSceneName()}-${stamp}.edl`, { type: "text/plain" });
 }
 function fileSceneName() {
   const name = (props.modelValue.objectGroups?.[0]?.name ?? "").replace(/[^\p{L}\p{N}]/gu, "").slice(0, 20);

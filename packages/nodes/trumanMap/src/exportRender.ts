@@ -107,11 +107,11 @@ export async function captureFourViews(viewport: Viewport, scene: SceneDocument,
 }
 
 /** 视频要渲染多少帧：带预演小样时整片每一帧都渲染；只要白模片段时只渲染镜头段里的帧（黑场跳过）。 */
-export function countVideoFrames({ range, segments }: ProgramPlan, previs: boolean) {
-  const total = Math.max(1, Math.ceil((range.end - range.start) * previsFps));
+export function countVideoFrames({ range, segments }: ProgramPlan, previs: boolean, fps = previsFps) {
+  const total = Math.max(1, Math.ceil((range.end - range.start) * fps));
   if (previs) return total;
   let count = 0;
-  for (let index = 0; index < total; index++) { const time = index / previsFps; if (segments.some(segment => time >= segment.start && time < segment.end)) count++; }
+  for (let index = 0; index < total; index++) { const time = index / fps; if (segments.some(segment => time >= segment.start && time < segment.end)) count++; }
   return count;
 }
 
@@ -119,15 +119,16 @@ export function countVideoFrames({ range, segments }: ProgramPlan, previs: boole
  * ACT: 白模视频（每镜一段）和预演小样（整片）一起渲染：每帧只渲染一次。干净画面交给这一镜的片段（不带字幕，直接做视频参考）；
  * 叠上镜号·景别·焦段、时间码、台词字幕、开头场记板、首尾淡入淡出交给整片预演小样。帧时间按帧号给，渲染慢不会变成慢动作。
  */
-export async function renderProgramVideos(viewport: Viewport, plan: ProgramPlan, options: { longEdge: number; previs: boolean; clips: boolean; slate: { title: string; detail: string }; signal: AbortSignal; step: (frame: HTMLCanvasElement, shotIndex: number) => Promise<void> }) {
+export async function renderProgramVideos(viewport: Viewport, plan: ProgramPlan, options: { longEdge: number; previs: boolean; clips: boolean; fps?: number; slate: { title: string; detail: string }; signal: AbortSignal; step: (frame: HTMLCanvasElement, shotIndex: number) => Promise<void> }) {
   const { cameras, range, segments } = plan;
   const duration = range.end - range.start;
+  const fps = options.fps ?? previsFps;
   const { width, height } = getFilmSize(options.longEdge);
-  const total = Math.max(1, Math.ceil(duration * previsFps));
+  const total = Math.max(1, Math.ceil(duration * fps));
   const frame = document.createElement("canvas");
   const output = Object.assign(document.createElement("canvas"), { width, height });
   const context = output.getContext("2d", { alpha: false })!;
-  const timecode = (seconds: number) => { const frames = Math.round(seconds * previsFps); const pad = (value: number) => String(value).padStart(2, "0"); return `${pad(Math.floor(frames / previsFps / 3600))}:${pad(Math.floor(frames / previsFps / 60) % 60)}:${pad(Math.floor(frames / previsFps) % 60)}:${pad(frames % previsFps)}`; };
+  const timecode = (seconds: number) => { const frames = Math.round(seconds * fps); const pad = (value: number) => String(value).padStart(2, "0"); return `${pad(Math.floor(frames / fps / 3600))}:${pad(Math.floor(frames / fps / 60) % 60)}:${pad(Math.floor(frames / fps) % 60)}:${pad(frames % fps)}`; };
   // 字幕按画面宽度折行，最多两行。
   const wrap = (value: string, max: number) => { const lines: string[] = []; let line = ""; for (const char of value) { if (context.measureText(line + char).width > max && line) { lines.push(line); line = ""; } line += char; } if (line) lines.push(line); return lines.length > 2 ? [lines[0]!, lines[1]!.slice(0, -1) + "…"] : lines; };
   let previs: PrevisRecorder | undefined;
@@ -135,12 +136,12 @@ export async function renderProgramVideos(viewport: Viewport, plan: ProgramPlan,
   const clips: { index: number; video: PrevisVideo }[] = [];
   const finishClip = async () => { if (!clip) return; const done = clip; clip = undefined; try { clips.push({ index: done.index, video: await done.recorder.finish() }); } finally { done.recorder.close(); } };
   try {
-    if (options.previs) previs = await createPrevisRecorder(width, height, previsFps);
+    if (options.previs) previs = await createPrevisRecorder(width, height, fps);
     const animationBase = performance.now() / 1000;
     const unit = Math.min(width, height) / 720;
     for (let index = 0; index < total; index++) {
       options.signal.throwIfAborted();
-      const time = index / previsFps;
+      const time = index / fps;
       const shotIndex = segments.findIndex(segment => time >= segment.start && time < segment.end);
       const segment = segments[shotIndex];
       const camera = segment && cameras.find(item => item.id === segment.cameraId);
@@ -154,7 +155,7 @@ export async function renderProgramVideos(viewport: Viewport, plan: ProgramPlan,
         const pose = viewport.getCameraPose(camera.id) ?? shot?.frame ?? camera.frame;
         await viewport.captureCanvas(pose, options.longEdge, frame, animationBase + time);
         if (options.clips) {
-          if (clip?.index !== shotIndex) { await finishClip(); clip = { index: shotIndex, recorder: await createPrevisRecorder(width, height, previsFps), frames: 0 }; }
+          if (clip?.index !== shotIndex) { await finishClip(); clip = { index: shotIndex, recorder: await createPrevisRecorder(width, height, fps), frames: 0 }; }
           await clip.recorder.add(frame, clip.frames++);
         }
         const angle = describeCameraAngle(pose);
