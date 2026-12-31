@@ -11,7 +11,7 @@ export default {
   app: {
     name: "toonflow",
     identifier: "local.toonflow.desktop",
-    version: process.env.appVersion ?? "1.1",
+    version: process.env.appVersion ?? "1.2.0",
     urlSchemes: ["toonflow"],
   },
   build: {
