@@ -63,6 +63,18 @@
               <div class="cameraMoves" role="group" aria-label="景别"><span>景别</span><div><button v-for="size in shotSizes" :key="size.kind" type="button" :title="translate(size.title) + '（按跟拍或注视的人算焦段，焦段不够时前后挪机位）'" @click="emit('shotSize', size.kind)">{{ translate(size.name) }}</button></div></div>
               <div class="cameraMoves" role="group" aria-label="角度"><span>角度</span><div><button v-for="angle in cameraAngles" :key="angle.kind" type="button" :title="translate(angle.title)" @click="emit('cameraAngle', angle.kind)">{{ translate(angle.name) }}</button></div></div>
               <div class="cameraMoves" role="group" aria-label="运镜"><span>运镜</span><div><button v-for="move in cameraMoves" :key="move.kind" type="button" :title="translate(move.title)" @click="emit('cameraMove', move.kind)">{{ translate(move.name) }}</button></div></div>
+              <label class="feelRow" title="开启后按光圈把焦点前后的画面虚化；关闭保持全清晰"><span>景深</span><el-switch :modelValue="aperture !== undefined" size="small" aria-label="景深开关" @change="toggleAperture" /><output>{{ aperture === undefined ? "关闭" : "开启" }}</output></label>
+              <label class="feelRow" title="光圈 f 值：越小景深越浅，背景越虚（1–22）"><span>光圈</span><el-input-number :modelValue="aperture ?? 2.8" :min="1" :max="22" :step="0.1" :precision="1" :disabled="aperture === undefined" size="small" controlsPosition="right" aria-label="光圈f值" @change="setAperture" /><output>{{ aperture === undefined ? "—" : "f/" + aperture.toFixed(1) }}</output></label>
+              <div class="cameraMoves" role="group" aria-label="对焦">
+                <span>对焦</span>
+                <div class="focusFields">
+                  <select class="takeNameInput" :value="focusObjectId" :disabled="disabled || !hasShot" title="对焦对象：选人物后焦点跟随他；选注视点则自动对到画面注视点" @change="onFocusObjectChange" @pointerdown.stop @keydown.stop>
+                    <option value="">注视点（自动）</option>
+                    <option v-for="target in focusTargets" :key="target.id" :value="target.id">{{ target.name }}</option>
+                  </select>
+                  <input class="takeNameInput focusDistanceInput" type="number" min="0.2" max="500" step="0.5" :value="focusDistance ?? ''" :disabled="disabled || !hasShot" placeholder="手动距离（米）" title="手动对焦距离（米）；填写后覆盖对象对焦，留空恢复自动" @change="onFocusDistanceChange" @pointerdown.stop @keydown.stop />
+                </div>
+              </div>
               <label class="feelRow" title="晃动幅度，0为三脚架般稳定"><span>晃动</span><el-slider :modelValue="shake" :min="0" :max="1" :step="0.05" :showTooltip="false" aria-label="晃动幅度" @input="value => setFeel('shake', value, true)" @change="value => setFeel('shake', value, false)" /><output>{{ Math.round(shake * 100) }}%</output></label>
               <label class="feelRow" title="晃动快慢：慢像肩扛，快像奔跑"><span>节奏</span><el-slider :modelValue="shakeRate" :min="0.25" :max="4" :step="0.05" :showTooltip="false" :disabled="shake <= 0" aria-label="晃动节奏" @input="value => setFeel('shakeRate', value, true)" @change="value => setFeel('shakeRate', value, false)" /><output>{{ shakeRate.toFixed(2) }}×</output></label>
               <label class="feelRow" title="开：起步慢慢加速、结束慢慢停下；关：全程匀速"><span>缓动</span><el-switch :modelValue="easeInOut" size="small" aria-label="缓入缓出" @change="value => emit('shotFeel', { easing: value ? 'smooth' : 'linear' }, false)" /><output>{{ easeInOut ? '缓入缓出' : '匀速' }}</output></label>
@@ -120,6 +132,10 @@ const props = withDefaults(defineProps<{
   takes?: { id: string; name?: string }[];
   takeName?: string;
   sensor?: CameraSensor;
+  aperture?: number;
+  focusDistance?: number;
+  focusObjectId?: string;
+  focusTargets?: { id: string; name: string }[];
   // 这段镜头是否缓入缓出。
   easeInOut?: boolean;
   // 总监看：只看成片，不能在这里改画面。
@@ -127,7 +143,7 @@ const props = withDefaults(defineProps<{
   // 成片画幅（宽高比）：竖屏时窗口按长边（高）缩放。
   // 朗读台词开关：只在总监看上给（"on"/"off"），不给就不显示。
   aspect?: number; format?: string; formats?: { key: string; name: string; aspect: number }[];
-}>(), { format: "16:9", formats: () => [], aspect: 16 / 9, hasPath: false, recording: false, disabled: false, speed: 6, roll: 0, keyActive: false, tracking: "", trackName: "", trackPicking: false, drawingPath: false, trackSmooth: 0.4, trackDeadzone: 0, trackLimit: 180, trackStabilize: 0.5, shake: 0, shakeRate: 1, hasShot: false, takes: () => [], takeName: "", sensor: "fullFrame", easeInOut: true, monitor: false, storageKey: "trumanMap.viewfinder", defaultRight: 16, defaultTop: 68 });
+}>(), { format: "16:9", formats: () => [], aspect: 16 / 9, hasPath: false, recording: false, disabled: false, speed: 6, roll: 0, keyActive: false, tracking: "", trackName: "", trackPicking: false, drawingPath: false, trackSmooth: 0.4, trackDeadzone: 0, trackLimit: 180, trackStabilize: 0.5, shake: 0, shakeRate: 1, hasShot: false, takes: () => [], takeName: "", sensor: "fullFrame", focusObjectId: "", focusTargets: () => [], easeInOut: true, monitor: false, storageKey: "trumanMap.viewfinder", defaultRight: 16, defaultTop: 68 });
 // ACT: 一键运镜：给这段镜头写入轨迹或关键点（不是开关），写完可在时间轴、取景窗里继续改。
 const cameraMoves = markMessages([
   { kind: "push", name: "推近", title: "推：机位沿视线向前移，画面逐渐变紧" }, { kind: "pull", name: "拉远", title: "拉：机位沿视线后退，逐渐交代环境" },
@@ -161,9 +177,28 @@ const shotSizes = markMessages([
   { kind: "close", name: "近景", title: "近景：胸部以上" }, { kind: "closeUp", name: "特写", title: "特写：脸部" },
 ] as const);
 const emit = defineEmits<{ format: [key: string]; cameraAngle: [kind: string]; shotSize: [kind: string]; cameraMove: [kind: string]; canvas: [canvas: HTMLCanvasElement | null]; gestureStart: []; gesture: [delta: ViewfinderDelta]; gestureEnd: []; gestureCancel: []; expand: [];
-  track: []; trackMode: [mode: "aim" | "follow"]; trackSettings: [patch: { smooth?: number; deadzone?: number; limit?: number; stabilize?: number }, live: boolean]; shotFeel: [patch: { shake?: number; shakeRate?: number; easing?: "smooth" | "linear" }, live: boolean]; drawPath: []; addKey: []; clearPath: []; saveTake: []; switchTake: [id: string]; deleteTake: [id: string]; compareTake: []; nameTake: [name: string]; sensor: [sensor: string] }>();
+  track: []; trackMode: [mode: "aim" | "follow"]; trackSettings: [patch: { smooth?: number; deadzone?: number; limit?: number; stabilize?: number }, live: boolean]; shotFeel: [patch: { shake?: number; shakeRate?: number; easing?: "smooth" | "linear" }, live: boolean]; drawPath: []; addKey: []; clearPath: []; saveTake: []; switchTake: [id: string]; deleteTake: [id: string]; compareTake: []; nameTake: [name: string]; sensor: [sensor: string]; aperture: [value: number | null]; focusDistance: [value: number | null]; focusObject: [id: string] }>();
 function onTakeNameChange(event: Event) {
   emit("nameTake", (event.target as HTMLInputElement).value);
+}
+function toggleAperture(enabled: string | number | boolean) {
+  emit("aperture", enabled ? 2.8 : null);
+}
+function setAperture(value: number | null | undefined) {
+  const parsed = Number(value);
+  if (value === null || value === undefined || !Number.isFinite(parsed)) return;
+  emit("aperture", Math.min(22, Math.max(1, parsed)));
+}
+function onFocusObjectChange(event: Event) {
+  emit("focusObject", (event.target as HTMLSelectElement).value);
+}
+function onFocusDistanceChange(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const raw = input.value.trim();
+  if (!raw) { emit("focusDistance", null); return; }
+  const value = Number(raw);
+  if (!Number.isFinite(value)) { input.value = props.focusDistance === undefined ? "" : String(props.focusDistance); return; }
+  emit("focusDistance", Math.min(500, Math.max(0.2, value)));
 }
 
 const storageKey = props.storageKey;
@@ -714,5 +749,8 @@ onBeforeUnmount(() => {
 .cameraFeelPopover .cameraMoves { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px; align-items: start; margin-bottom: 6px; font-size: 12px;
   > div { display: flex; flex-wrap: wrap; gap: 4px; }
   button { padding: 2px 7px; border: 0; border-radius: 10px; background: var(--el-fill-color-light); color: var(--el-text-color-regular); font-size: 11px; cursor: pointer; &:hover { color: var(--el-color-primary); } }
+}
+.cameraFeelPopover .cameraMoves > .focusFields { display: grid; gap: 4px; width: 100%;
+  select, input { box-sizing: border-box; width: 100%; min-width: 0; padding: 3px 6px; border: 1px solid var(--el-border-color); border-radius: 4px; background: var(--el-fill-color-blank); color: var(--el-text-color-primary); font: inherit; font-size: 11px; }
 }
 </style>

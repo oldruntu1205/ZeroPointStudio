@@ -71,7 +71,9 @@
         @canvas="setViewfinderCanvas" @gestureStart="beginCameraGesture" @gesture="moveCameraGesture" @gestureEnd="finishCameraGesture" @gestureCancel="cancelCameraGesture" @expand="setFilmPreview(true)"
         @track="toggleCameraTracking" @trackMode="setTrackingMode" @drawPath="toggleCameraPathDrawing" @addKey="addShotKeyAtPlayhead" @clearPath="clearCameraPath"
         :takes="editTake?.takes ?? []" :takeName="editTake?.takeName ?? ''" @saveTake="saveCurrentShotTake" @switchTake="switchCurrentShotTake" @deleteTake="deleteCurrentShotTake" @compareTake="compareCurrentShotTakes" @nameTake="setCurrentShotTakeName"
-        :sensor="monitorFraming?.sensor ?? editTake?.frame.sensor ?? 'fullFrame'" @sensor="setCameraSensor" />
+        :sensor="monitorFraming?.sensor ?? editTake?.frame.sensor ?? 'fullFrame'" @sensor="setCameraSensor"
+        :aperture="editTake?.frame.aperture" :focusDistance="editTake?.frame.focusDistance" :focusObjectId="editTake?.frame.focusObjectId ?? ''" :focusTargets="focusTargets"
+        @aperture="setShotAperture" @focusDistance="setShotFocusDistance" @focusObject="setShotFocusObject" />
     </transition>
     <transition v-bind="panelTransition">
       <cameraViewfinder v-if="viewfinderVisible" monitor storageKey="trumanMap.monitor" :defaultRight="16" :defaultTop="236" :name="programLabel" :aspect="filmAspectValue" :format="filmFormat" :formats="filmFormatItems" @format="setFilmFormatChoice" :color="programCamera ? cameraColor(programCamera.id) : '#8d9399'" :focalLength="programFraming?.focalLength ?? 35" :sensor="programFraming?.sensor ?? 'fullFrame'" :rangeLabel="filmClockLabel" :recording="timelineRunning" :caption="programCaption" @canvas="setMonitorCanvas" @expand="setFilmPreview(true)" />
@@ -567,6 +569,14 @@ const editShotId = computed(() => {
   return getCameraShotAt(camera, filmTime.value)?.id ?? "";
 });
 const editTake = computed(() => { const camera = monitorCamera.value; return camera && (getCameraShot(camera, editShotId.value) ?? undefined); });
+const focusTargets = computed(() => {
+  const people = props.modelValue.objects.filter(object => object.visible && /person/i.test(object.asset.shape ?? ""));
+  const rows = people.map(object => ({ id: object.id, name: object.name }));
+  const currentId = editTake.value?.frame.focusObjectId;
+  const extra = currentId && !rows.some(row => row.id === currentId) ? props.modelValue.objects.find(object => object.id === currentId) : undefined;
+  if (extra) rows.push({ id: extra.id, name: extra.name });
+  return rows;
+});
 const monitorFraming = computed(() => {
   const camera = monitorCamera.value;
   if (!camera) return undefined;
@@ -1995,7 +2005,7 @@ async function captureProgramShot(index: number, segment: { start: number; end: 
   const subjectAt = tracked ? viewport!.getSubjectPosition({ objectId: tracked, mode: "aim" }) ?? pose.target : pose.target;
   const cameraHeight = Math.round((pose.position.y - getTerrainHeight(props.modelValue.terrain, pose.position.x, pose.position.z)) * 10) / 10;
   const subjectDistance = Math.round(Math.hypot(subjectAt.x - pose.position.x, subjectAt.z - pose.position.z) * 10) / 10;
-  const row: ShotListRow = { index: index + 1, camera, shot, start: segment.start, end: segment.end, focalLength: pose.focalLength, sensor: pose.sensor ?? "fullFrame", angle: describeCameraAngle(pose), cameraHeight, subjectDistance, subject: props.modelValue.objects.find(object => object.id === tracked)?.name, cast: castInFrame(pose, people, leads) };
+  const row: ShotListRow = { index: index + 1, camera, shot, start: segment.start, end: segment.end, focalLength: pose.focalLength, sensor: pose.sensor ?? "fullFrame", ...(pose.aperture !== undefined ? { aperture: pose.aperture, focusDistance: pose.focusDistance, focusObjectId: pose.focusObjectId, focusObject: pose.focusObjectId ? props.modelValue.objects.find(object => object.id === pose.focusObjectId)?.name : undefined } : {}), angle: describeCameraAngle(pose), cameraHeight, subjectDistance, subject: props.modelValue.objects.find(object => object.id === tracked)?.name, cast: castInFrame(pose, people, leads) };
   return { row, blob, pose, subjectAt };
 }
 // ACT: 勾选式导出（右上角导出面板、外部总Agent的editorExport共用）：每镜的分镜图、场景四视图、白模视频，整场的场景微缩图、分镜脚本、预演小样、镜头表、剪辑表，一次导出。
@@ -2676,12 +2686,40 @@ function applyCameraAngle(kind: string) {
   if (!camera || !shotId || cameraLocked.value || !(cameraAngleKinds as readonly string[]).includes(kind)) return;
   changeCameraLive(updateCameraTake(camera, shotId, take => applyTakeAngle(take, kind as (typeof cameraAngleKinds)[number])), false);
 }
+/** 改写当前镜头段的取景：传感器、光圈与对焦等光学字段共用同一个提交入口。 */
+function updateShotFrame(patch: (frame: CameraFraming) => void) {
+  const camera = monitorCamera.value && getStoredCamera(monitorCamera.value.id);
+  if (!camera || cameraLocked.value) return;
+  changeCameraLive(updateCameraTake(camera, editShotId.value, take => {
+    const frame = { ...take.frame };
+    patch(frame);
+    return { ...take, frame };
+  }), false);
+}
 /** 传感器画幅只改变同焦段下的视角（裁切倍率）；不改变机位位置和景深。 */
 function setCameraSensor(kind: string) {
-  const camera = monitorCamera.value && getStoredCamera(monitorCamera.value.id);
-  if (!camera || cameraLocked.value || !(kind in cameraSensors)) return;
+  if (!(kind in cameraSensors)) return;
   const sensor = kind as CameraSensor;
-  changeCameraLive(updateCameraTake(camera, editShotId.value, take => ({ ...take, frame: { ...take.frame, sensor } })), false);
+  updateShotFrame(frame => { frame.sensor = sensor; });
+}
+function setShotAperture(value: number | null) {
+  updateShotFrame(frame => {
+    if (value === null) delete frame.aperture;
+    else frame.aperture = Math.min(22, Math.max(1, value));
+  });
+}
+function setShotFocusDistance(value: number | null) {
+  updateShotFrame(frame => {
+    if (value === null) { delete frame.focusDistance; return; }
+    frame.focusDistance = Math.min(500, Math.max(0.2, value));
+    delete frame.focusObjectId;
+  });
+}
+function setShotFocusObject(id: string) {
+  updateShotFrame(frame => {
+    if (id) { frame.focusObjectId = id; delete frame.focusDistance; }
+    else delete frame.focusObjectId;
+  });
 }
 function applyCameraMove(kind: string) {
   const camera = monitorCamera.value && getStoredCamera(monitorCamera.value.id);
