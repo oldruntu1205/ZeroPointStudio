@@ -79,6 +79,8 @@ type ViewportOptions = {
   onCameraAnchorSelect?: (anchor: { id: string; shotId: string; index: number } | null) => void;
   onCameraAnchorScreen?: (screen: { x: number; y: number } | null) => void;
   onFilmPreviewChange?: (active: boolean) => void;
+  /** 镜头景深/畸变后处理不可用或因性能自动降级为直接渲染时通知宿主。 */
+  onOpticsFallback?: (reason: "unavailable" | "performance") => void;
   onWorldHourChange?: (hour: number) => void;
   onWorldTimeChange?: (time: SceneTime) => void;
   onLifeStatus?: (status: LifeStatus) => void;
@@ -1281,19 +1283,29 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
 
   let cameraOptics: ReturnType<typeof createCameraOptics> | undefined;
   let opticsUnavailable = false;
-  let opticsWarned = false;
+  let opticsUsedFrame = false;
+  let opticsSlowFrames = 0;
+  let opticsLastFrameTime: number | undefined;
+  function disableOptics(reason: "unavailable" | "performance", error?: unknown) {
+    if (opticsUnavailable) return;
+    opticsUnavailable = true;
+    cameraOptics?.dispose();
+    cameraOptics = undefined;
+    opticsSlowFrames = 0;
+    if (reason === "performance") console.warn("白模镜头后处理连续慢帧，已自动降级为普通渲染");
+    else console.warn("白模镜头后处理不可用，已降级为普通渲染", error);
+    options.onOpticsFallback?.(reason);
+  }
   function renderViewScene(view: PerspectiveCamera) {
     const settings = view.userData.optics as CameraOpticsSettings | undefined;
     if (!settings || opticsUnavailable) { renderer.render(scene, view); return; }
     try {
       cameraOptics ??= createCameraOptics(renderer, scene);
       cameraOptics.render(view, settings);
+      opticsUsedFrame = true;
     } catch (error) {
       // ACT: 后处理不可用（驱动/上下文异常等）时，本视口后续直接渲染，画面保留但不带景深/畸变。
-      opticsUnavailable = true;
-      cameraOptics?.dispose();
-      cameraOptics = undefined;
-      if (!opticsWarned) { opticsWarned = true; console.warn("白模镜头后处理不可用，已降级为普通渲染", error); }
+      disableOptics("unavailable", error);
       renderer.setRenderTarget(null);
       renderer.render(scene, view);
     }
@@ -4946,6 +4958,18 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     if (!interactive) ambientFrameTime = time;
     renderFrame();
     dirty = false;
+    if (opticsUsedFrame && !ownerDocument.hidden) {
+      if (opticsLastFrameTime !== undefined) {
+        const delta = time - opticsLastFrameTime;
+        opticsSlowFrames = delta > 1000 / 30 ? opticsSlowFrames + 1 : 0;
+      }
+      opticsLastFrameTime = time;
+      if (opticsSlowFrames >= 10) disableOptics("performance");
+    } else {
+      opticsSlowFrames = 0;
+      opticsLastFrameTime = undefined;
+    }
+    opticsUsedFrame = false;
   });
   resize();
   updateTheme();

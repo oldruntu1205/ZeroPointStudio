@@ -5219,6 +5219,7 @@ function mountViewport() {
       onLifeStatus: status => { if (!disposed) lifeStatus.value = status; },
       onCameraSelect: pickCamera, onCameraTransform: transformCamera, onCameraPathDraw: drawCameraPath, onCameraPathEdit: editCameraPath, onCameraAnchorSelect: anchor => { cameraAnchor.value = anchor ?? undefined; }, onCameraAnchorScreen: screen => { cameraAnchorScreen.value = screen; },
       onFilmPreviewChange: active => { if (!disposed) filmPreview.value = active; },
+      onOpticsFallback: reason => { if (!disposed) notice.value = translate(reason === "performance" ? "景深/畸变预览较慢，已自动降级为普通渲染" : "景深/畸变后处理不可用，已降级为普通渲染"); },
       onPerformanceSelect: selectPerformance,
       onPerformanceMove: movePerformancePoint,
       onPerformanceInsert: insertPerformanceRoutePoint,
