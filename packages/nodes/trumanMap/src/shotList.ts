@@ -128,24 +128,29 @@ export function createShotManifest(
   meta: { fps?: number; duration?: number; aspect?: string; scene?: string; daypart?: string; interior?: string; weather?: string } = {},
 ) {
   const duration = meta.duration ?? Math.max(0, ...rows.map(row => row.end));
-  const shots = rows.map(row => ({
-    number: row.index,
-    start: Math.round(row.start * 1000) / 1000,
-    end: Math.round(row.end * 1000) / 1000,
-    duration: Math.round((row.end - row.start) * 1000) / 1000,
-    camera: { id: row.camera.id, name: row.camera.name },
-    shotSize: describeShotSize(row.camera, row.focalLength),
-    angle: row.angle ?? "",
-    focalLength: Math.round(row.focalLength),
-    movement: describeMovement(row.camera, row.shot),
-    cameraHeight: row.cameraHeight ?? null,
-    subjectDistance: row.subjectDistance ?? null,
-    subject: row.subject ?? null,
-    cast: row.cast ?? null,
-    note: row.shot?.note ?? "",
-    prompt: describeShotPrompt(row, meta.scene ?? ""),
-    crossesAxis: !!row.crossesAxis,
-  }));
+  const shots = rows.map(row => {
+    const note = row.shot?.note ?? "";
+    const dialogue = note.match(/^([^：:]{1,20})[：:]\s*(.+)$/);
+    return {
+      number: row.index,
+      start: Math.round(row.start * 1000) / 1000,
+      end: Math.round(row.end * 1000) / 1000,
+      duration: Math.round((row.end - row.start) * 1000) / 1000,
+      camera: { id: row.camera.id, name: row.camera.name },
+      shotSize: describeShotSize(row.camera, row.focalLength),
+      angle: row.angle ?? "",
+      focalLength: Math.round(row.focalLength),
+      movement: describeMovement(row.camera, row.shot),
+      cameraHeight: row.cameraHeight ?? null,
+      subjectDistance: row.subjectDistance ?? null,
+      subject: row.subject ?? null,
+      cast: row.cast ?? null,
+      note,
+      dialogue: dialogue ? { speaker: dialogue[1]!.trim(), text: dialogue[2]!.trim() } : null,
+      prompt: describeShotPrompt(row, meta.scene ?? ""),
+      crossesAxis: !!row.crossesAxis,
+    };
+  });
   return JSON.stringify({
     schemaVersion: 1,
     title,
