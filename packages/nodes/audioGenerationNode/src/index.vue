@@ -76,6 +76,7 @@ import modelLabel from "@toonflow/node-shared/modelLabel";
 import modelSelect from "@toonflow/node-shared/modelSelect";
 import { showNodeError } from "@toonflow/node-shared/showNodeError";
 import { useNodeGeneration } from "@toonflow/node-shared/useNodeGeneration";
+import { writeTakeRecord } from "@toonflow/node-shared/takeRecords";
 import { useAudioTranscription } from "@toonflow/node-shared/useAudioTranscription";
 import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
 import type { PcmOptions } from "@toonflow/node-shared/pcmPreview";
@@ -234,6 +235,23 @@ async function startGeneration() {
     controller.signal.throwIfAborted();
     if (!result) throw new Error("供应商未返回音频");
     outputs.value.audio = { dataType: "AUDIO", value: { url: result.path, mimeType: result.mimeType } };
+    void writeTakeRecord(files.getWorkspaceFiles(), id, {
+      mediaType: "audio",
+      outputPath: result.path,
+      prompt: generationPrompt.value,
+      providerId: input.providerId,
+      modelId: input.modelId,
+      settings: {
+        language: data.value.language,
+        sampleRate: data.value.sampleRate,
+        format: data.value.format,
+        ...(input.speed !== undefined ? { speed: input.speed } : {}),
+        ...(input.volume !== undefined ? { volume: input.volume } : {}),
+        ...(input.pitch !== undefined ? { pitch: input.pitch } : {}),
+        ...(data.value.other && Object.keys(data.value.other).length ? { other: data.value.other } : {}),
+      },
+      referencePaths: refList.value.flatMap(item => item.value ? [item.value.url] : []),
+    });
   }).catch(error => showNodeError(error, "音频生成失败")).finally(() => {
     generationController = undefined;
   });

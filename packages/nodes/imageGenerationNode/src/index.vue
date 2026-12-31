@@ -135,6 +135,7 @@ import modelLabel from "@toonflow/node-shared/modelLabel";
 import modelSelect from "@toonflow/node-shared/modelSelect";
 import { showNodeError } from "@toonflow/node-shared/showNodeError";
 import { useNodeGeneration } from "@toonflow/node-shared/useNodeGeneration";
+import { writeTakeRecord } from "@toonflow/node-shared/takeRecords";
 import { useNodeReferences } from "@toonflow/node-shared/useNodeReferences";
 import { getModelFormValues, useImageModelForm } from "@toonflow/node-shared/useModelForm";
 import promptInput from "@toonflow/node-shared/promptInput";
@@ -378,6 +379,20 @@ async function startGeneration() {
     controller.signal.throwIfAborted();
     if (!result) throw new Error("供应商未返回图片");
     outputs.value.image = { dataType: "IMAGE", value: { url: result.path, mimeType: result.mimeType } };
+    void writeTakeRecord(files.getWorkspaceFiles(), id, {
+      mediaType: "image",
+      outputPath: result.path,
+      prompt: generationPrompt.value,
+      providerId: input.providerId,
+      modelId: input.modelId,
+      settings: {
+        ...(data.value.size ? { size: data.value.size } : {}),
+        ...(data.value.ratio ? { ratio: data.value.ratio } : {}),
+        ...(data.value.other && Object.keys(data.value.other).length ? { other: data.value.other } : {}),
+        ...(inpaintData ? { inpaint: true } : {}),
+      },
+      referencePaths: references.flatMap(item => item.value ? [item.value.url] : []),
+    });
   })
     .catch((error) => showNodeError(error, "图片生成失败"))
     .finally(() => {

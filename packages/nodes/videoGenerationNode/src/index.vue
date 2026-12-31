@@ -148,6 +148,7 @@ import modelLabel from "@toonflow/node-shared/modelLabel";
 import modelSelect from "@toonflow/node-shared/modelSelect";
 import { showNodeError } from "@toonflow/node-shared/showNodeError";
 import { useNodeGeneration } from "@toonflow/node-shared/useNodeGeneration";
+import { writeTakeRecord } from "@toonflow/node-shared/takeRecords";
 import { getModelFormValues, useModelForm } from "@toonflow/node-shared/useModelForm";
 import { useNodeReferences } from "@toonflow/node-shared/useNodeReferences";
 import { getPromptText } from "@toonflow/node-shared/promptText";
@@ -733,6 +734,7 @@ async function startGeneration() {
   if (choice.mode?.length && !matchingModes.value.length) throw new Error("当前模型没有适合这些参考素材的生成模式，请更换模型或调整引用");
   const controller = new AbortController();
   const retake = data.value.retake ? { source: sourceFile.value!.url, clips: trackClips.value.map(clip => ({ start: clip.start, end: clip.start + clip.length })) } : undefined;
+  const primaryInput = inputs[0]!;
   generationController = controller;
   // ACT: 工具立即返回；任务身份先保存，卸载只停止等待，重新打开后复查。
   generation = generationState.run(async directory => {
@@ -741,6 +743,22 @@ async function startGeneration() {
       controller.signal.throwIfAborted();
       if (!result) throw new Error("供应商未返回视频");
       outputs.value.video = { dataType: "VIDEO", value: { url: result.path, mimeType: result.mimeType } };
+      void writeTakeRecord(files.getWorkspaceFiles(), id, {
+        mediaType: "video",
+        outputPath: result.path,
+        prompt: primaryInput.prompt,
+        providerId: primaryInput.providerId,
+        modelId: primaryInput.modelId,
+        settings: {
+          ...(primaryInput.duration !== undefined ? { duration: primaryInput.duration } : {}),
+          ...(primaryInput.resolution ? { resolution: primaryInput.resolution } : {}),
+          ...(primaryInput.ratio ? { ratio: primaryInput.ratio } : {}),
+          ...(primaryInput.mode ? { mode: primaryInput.mode } : {}),
+          ...(primaryInput.generateAudio !== undefined ? { generateAudio: primaryInput.generateAudio } : {}),
+          ...(primaryInput.other && Object.keys(primaryInput.other).length ? { other: primaryInput.other } : {}),
+        },
+        referencePaths: [...(primaryInput.images ?? []), ...(primaryInput.videos ?? []), ...(primaryInput.audios ?? [])].map(item => item.path),
+      });
       return;
     }
     // 每个片段截取后单独提交；全部完成后再替换回原片对应区间。
@@ -762,6 +780,22 @@ async function startGeneration() {
     const [result] = await applyRetake(results, items.map(item => item.recoveryData), controller.signal);
     controller.signal.throwIfAborted();
     outputs.value.video = { dataType: "VIDEO", value: { url: result!.path, mimeType: result!.mimeType } };
+    void writeTakeRecord(files.getWorkspaceFiles(), id, {
+      mediaType: "video",
+      outputPath: result!.path,
+      prompt: inputs.map(item => item?.prompt ?? "").join("\n"),
+      providerId: primaryInput.providerId,
+      modelId: primaryInput.modelId,
+      settings: {
+        retake: true,
+        ...(primaryInput.duration !== undefined ? { duration: primaryInput.duration } : {}),
+        ...(primaryInput.resolution ? { resolution: primaryInput.resolution } : {}),
+        ...(primaryInput.ratio ? { ratio: primaryInput.ratio } : {}),
+        ...(primaryInput.generateAudio !== undefined ? { generateAudio: primaryInput.generateAudio } : {}),
+        clips: retake.clips,
+      },
+      referencePaths: [retake.source, ...inputs.flatMap(item => [...(item?.images ?? []), ...(item?.videos ?? []), ...(item?.audios ?? [])].map(reference => reference.path))],
+    });
   })
     .catch((error) => showNodeError(error, "视频生成失败"))
     .finally(() => {

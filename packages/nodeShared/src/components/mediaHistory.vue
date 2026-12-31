@@ -27,6 +27,13 @@
           </div>
         </div>
         <el-pagination v-model:currentPage="page" :pageSize="pageSize" :total="items.length" layout="prev, pager, next" hideOnSinglePage />
+        <div v-if="takeMeta" class="takeMeta">
+          <p><strong>提示词：</strong>{{ takeMeta.prompt || "未记录" }}</p>
+          <p><strong>模型：</strong>{{ takeMeta.providerId || "未知" }} / {{ takeMeta.modelId || "未知" }}</p>
+          <p v-if="takeMeta.createdAt"><strong>生成时间：</strong>{{ new Date(takeMeta.createdAt).toLocaleString() }}</p>
+          <p v-if="settingsText"><strong>参数：</strong>{{ settingsText }}</p>
+          <p v-if="takeMeta.referencePaths?.length"><strong>参考：</strong>{{ takeMeta.referencePaths.join("、") }}</p>
+        </div>
       </template>
     </div>
     <template #footer>
@@ -43,6 +50,7 @@ import { ElAlert, ElButton, ElDialog, ElEmpty, ElLoading, ElPagination } from "e
 import { IconHistory } from "@tabler/icons-vue";
 import { useNodeFiles } from "@toonflow/nodes-scaffold/workspaceFiles";
 import type { NodeMediaValue } from "@toonflow/nodes-scaffold/values";
+import type { TakeRecord } from "../takeRecords";
 import { useMediaPreview } from "../mediaPreview";
 import { getMediaMimeType } from "../mediaTypes";
 
@@ -123,11 +131,39 @@ function selectOutput() {
   emit("select", { ...selected.value });
   visible.value = false;
 }
+
+// ACT: 旧结果没有 take 元数据；没有 sidecar 或读取失败时不报错，只显示普通历史预览。
+const takeMeta = ref<TakeRecord>();
+const settingsText = computed(() => {
+  const settings = takeMeta.value?.settings;
+  if (!settings) return "";
+  try {
+    const text = JSON.stringify(settings);
+    return text.length > 400 ? text.slice(0, 400) + "…" : text;
+  } catch { return ""; }
+});
+watch(() => selected.value?.url, async url => {
+  takeMeta.value = undefined;
+  if (!url) return;
+  const name = url.split(/[\\/]/).pop()?.replace(/\.[^.]+$/, "");
+  if (!name) return;
+  try {
+    const value = await files.getWorkspaceFiles().readJson<TakeRecord>(`assets/${id}/takes/${name}.json`);
+    if (value && typeof value === "object" && !Array.isArray(value)) takeMeta.value = value;
+  } catch { /* 旧结果没有元数据或文件已移走，按普通历史处理 */ }
+}, { immediate: true, flush: "sync" });
 </script>
 
 <style scoped lang="scss">
 .mediaHistory {
   min-height: 300px;
+
+  .takeMeta {
+    margin-top: 12px; padding: 10px 12px; border-radius: var(--el-border-radius-base); background: var(--el-fill-color-light);
+    font-size: 12px; line-height: 1.7; overflow-wrap: anywhere;
+    p { margin: 0 0 4px; white-space: pre-wrap; }
+    p:last-child { margin-bottom: 0; }
+  }
 
   .historyContent {
     display: grid;
