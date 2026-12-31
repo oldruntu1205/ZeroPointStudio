@@ -138,7 +138,11 @@ export type SceneDocument = {
   gridVisible: boolean;
   display?: { axesVisible?: boolean; shadowsEnabled?: boolean };
   /** 成片画幅，默认16:9。 */
-  film?: { format?: "16:9" | "2.39:1" | "1.85:1" | "4:3" | "9:16" };
+  film?: {
+    format?: "16:9" | "2.39:1" | "1.85:1" | "4:3" | "9:16";
+    /** 预演小样导出时混入的临时音轨（工作区相对路径）；不参与编辑器内实时播放。 */
+    audio?: { path: string; volume?: number; offset?: number }[];
+  };
   atmosphere?: SceneAtmosphere;
   terrain?: SceneTerrain;
   time?: SceneTime;
@@ -169,4 +173,3 @@ export function createSceneObject(asset: SceneAsset, position: Vector3Value): Sc
 export function getObjectGravityEnabled(object: Pick<SceneObject, "gravityEnabled">) {
   return object.gravityEnabled ?? true;
 }
-

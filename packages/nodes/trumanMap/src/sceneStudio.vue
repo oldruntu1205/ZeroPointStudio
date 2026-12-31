@@ -29,6 +29,8 @@
             <footer>
               <button type="button" class="videoQuality" :title="videoEdge === 1920 ? '1080p（长边1920）：画质高、文件大、导出慢一些' : '720p（长边1280）：够看、导出快'" @click="setVideoEdge(videoEdge === 1920 ? 1280 : 1920)">{{ videoEdge === 1920 ? '1080p' : '720p' }}</button>
               <button type="button" class="videoQuality" title="预演小样/白模视频的导出帧率（24/25/30fps），帧率同时写入镜头表 JSON 与 EDL" @click="cycleVideoFps">{{ videoFps }}fps</button>
+              <button type="button" class="videoQuality" :title="audioTracks.length ? '已选音轨：' + audioTracks.map(track => track.path.split('/').pop()).join('、') + '（导出预演小样时混入，编辑器内不实时播放）' : '为预演小样导出选择音轨（导出时混入，编辑器内不实时播放）'" @click="addAudioTrack">{{ audioTracks.length ? `音轨 ${audioTracks.length}` : '添加音轨' }}</button>
+              <button v-if="audioTracks.length" type="button" class="videoQuality" title="清空预演音轨（不改磁盘音频文件）" @click="clearAudioTracks">清空音轨</button>
               <el-button v-if="exportTarget !== 'files'" size="small" text :disabled="!exportPickCount" :title="exportTarget === 'canvas' ? '不建节点，打成一个ZIP下载' : '不存素材库，打成一个ZIP下载'" @click="startExport('files')">下载</el-button>
               <el-button type="primary" size="small" :disabled="!exportPickCount" @click="startExport(exportTarget)">{{ { canvas: '导出到画布', assets: '导出到素材库', files: '下载' }[exportTarget] }}</el-button>
             </footer>
@@ -415,6 +417,10 @@ const props = defineProps<{
   exportAssets?: (folder: string, files: { path: string; file: Blob }[], signal: AbortSignal) => Promise<string>;
   /** 导出到素材库前让用户选位置、给文件夹命名，返回素材库内路径；取消返回 undefined。 */
   chooseAssetFolder?: (defaultName: string) => Promise<string | undefined>;
+  /** 选择一条音频作为预演小样临时音轨，返回工作区相对路径；取消返回 undefined。 */
+  pickAudio?: () => Promise<string | undefined>;
+  /** 把已渲染的预演小样与场景音轨混合（宿主的 FFmpeg 桥接）。 */
+  muxPrevis?: (input: { video: Blob; extension: string; mimeType: string; tracks: { path: string; volume?: number; offset?: number }[]; duration: number }, signal: AbortSignal) => Promise<{ blob: Blob; extension: string; mimeType: string } | undefined>;
   /** 画布上连进来的上游剧本文字。 */
   upstreamText?: string;
   generateAi?: (input: AiCreationInput) => Promise<{ document: SceneDocument; summary: string; changed?: boolean }>;
@@ -565,6 +571,21 @@ const videoEdge = ref((() => { try { return localStorage.getItem("trumanMap.vide
 function setVideoEdge(value: number) { videoEdge.value = value; try { localStorage.setItem("trumanMap.videoEdge", String(value)); } catch { /* 存不下就只在本次生效 */ } }
 const videoFps = ref((() => { try { const saved = Number(localStorage.getItem("trumanMap.videoFps")); return [24, 25, 30].includes(saved) ? saved : 24; } catch { return 24; } })());
 function cycleVideoFps() { const options = [24, 25, 30]; videoFps.value = options[(options.indexOf(videoFps.value) + 1) % options.length]!; try { localStorage.setItem("trumanMap.videoFps", String(videoFps.value)); } catch { /* 存不下就只在本次生效 */ } }
+const audioTracks = computed(() => props.modelValue.film?.audio ?? []);
+async function addAudioTrack() {
+  if (locked.value || !props.pickAudio) return;
+  const path = await props.pickAudio();
+  if (!path) return;
+  const tracks = props.modelValue.film?.audio ?? [];
+  if (tracks.length >= 8) { fail(new Error("最多 8 条预演音轨")); return; }
+  commit({ ...props.modelValue, film: { ...props.modelValue.film, audio: [...tracks, { path, volume: 1, offset: 0 }] } });
+  notice.value = translate("已添加预演音轨：导出预演小样时混入");
+}
+function clearAudioTracks() {
+  if (locked.value) return;
+  commit({ ...props.modelValue, film: { ...props.modelValue.film, audio: undefined } });
+  notice.value = translate("已清空预演音轨");
+}
 // ACT: 导出面板：勾选要导出的内容（每镜三样、整场五样），勾选和清晰度记在本机，下次打开还是这几项。
 const exportGroups: { name: string; perShot: boolean; keys: ExportItem[] }[] = markMessages([{ name: "每镜", perShot: true, keys: ["frames", "views", "clips"] }, { name: "整场", perShot: false, keys: ["overview", "script", "previs", "shotList", "edl", "subtitles", "manifest"] }]);
 const exportIcons = { frames: IconPhoto, views: IconLayoutGrid, clips: IconMovie, overview: IconMap, script: IconFileText, previs: IconVideo, shotList: IconTableExport, edl: IconCut, subtitles: IconFileText, manifest: IconTableExport } satisfies Record<ExportItem, unknown>;
@@ -2129,6 +2150,14 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
         },
       });
       if (rendered.previs) { previs = new File([rendered.previs.blob], `预演小样${sceneName}-${stamp}.${rendered.previs.extension}`, { type: rendered.previs.mimeType }); lastPrevisFile = previs.name; }
+      if (previs && props.muxPrevis && audioTracks.value.length) {
+        advanceExport("混入预演音轨", 1);
+        const mixed = await props.muxPrevis({ video: previs, extension: rendered.previs?.extension ?? "mp4", mimeType: previs.type, tracks: audioTracks.value, duration }, signal);
+        if (mixed) {
+          previs = new File([mixed.blob], `预演小样${sceneName}-${stamp}.${mixed.extension}`, { type: mixed.mimeType });
+          lastPrevisFile = previs.name;
+        }
+      }
       for (const { index, video } of rendered.clips) clips[index] = new File([video.blob], `第${index + 1}镜-白模视频.${video.extension}`, { type: video.mimeType });
     }
     view.endCaptureBatch();

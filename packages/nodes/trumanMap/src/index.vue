@@ -7,7 +7,7 @@
     <p v-if="errorMessage && !editing" class="nodeError" role="alert">{{ errorMessage }}</p>
   </nodeSkeleton>
   <el-dialog v-if="editing || closing" :modelValue="editing" class="trumanMapDialog" fullscreen appendToBody :destroyOnClose="true" :showClose="false" :closeOnClickModal="false" :closeOnPressEscape="false" :beforeClose="closeEditor" @closed="closing = false">
-    <sceneStudio ref="editor" v-model="document" :loadModel="loadModel" :prepareAsset="prepareAsset" :importModel="importModel" :saving="saving" :statusMessage="statusMessage" :error="errorMessage" :aiModels="aiModels" :modelsLoading="modelsLoading" :generateAi="generateAi" :saveAi="saveAi" :generateText="generateText" :listSkills="listSkills" :conversationStore="conversationStore" :canSnapshotRuntime="canSnapshotRuntime" :exportCanvas="project ? undefined : exportCanvas" :exportAssets="project?.saveAssets" :chooseAssetFolder="project?.chooseAssetFolder" :upstreamText="upstreamText" @loadModels="loadModels" @save="saveScene" @close="project ? closeProject() : closeEditor()" />
+    <sceneStudio ref="editor" v-model="document" :loadModel="loadModel" :prepareAsset="prepareAsset" :importModel="importModel" :saving="saving" :statusMessage="statusMessage" :error="errorMessage" :aiModels="aiModels" :modelsLoading="modelsLoading" :generateAi="generateAi" :saveAi="saveAi" :generateText="generateText" :listSkills="listSkills" :conversationStore="conversationStore" :canSnapshotRuntime="canSnapshotRuntime" :exportCanvas="project ? undefined : exportCanvas" :exportAssets="project?.saveAssets" :chooseAssetFolder="project?.chooseAssetFolder" :upstreamText="upstreamText" :pickAudio="pickAudio" :muxPrevis="muxPrevis" @loadModels="loadModels" @save="saveScene" @close="project ? closeProject() : closeEditor()" />
   </el-dialog>
 </template>
 
@@ -17,7 +17,7 @@ import { ElDialog } from "element-plus";
 import { translate } from "@toonflow/i18n/vue";
 import { useVueFlow } from "@vue-flow/core";
 import { IconCube3dSphere } from "@tabler/icons-vue";
-import { nodeSkeleton, useNode, uploadNodeFile, type NodeHandle, type WorkspaceFiles, type NodeAiModel, z } from "@toonflow/nodes-scaffold/runtime";
+import { nodeSkeleton, useNode, useNodeFfmpeg, uploadNodeFile, type NodeHandle, type WorkspaceFiles, type NodeAiModel, z } from "@toonflow/nodes-scaffold/runtime";
 import { useNodePersistence, useNodeProject, type NodePersistenceContext } from "@toonflow/nodes-scaffold/nodeDocument";
 import sceneStudio from "./sceneStudio.vue";
 import { imageTypes } from "./promptImages";
@@ -120,6 +120,61 @@ const saving = ref(false);
 const statusMessage = ref("");
 const errorMessage = ref("");
 const editor = ref<InstanceType<typeof sceneStudio>>();
+
+const loadFfmpeg = useNodeFfmpeg();
+
+/** 预演音轨：从素材库/本地选择音频，落到节点工作区后把路径写进场景 film.audio。 */
+async function pickAudio() {
+  const file = await files.pickAsset?.("audio");
+  if (!file) return;
+  return uploadNodeFile(files.getWorkspaceFiles(), id, file);
+}
+
+/** 把场景预演音轨混入已渲染的预演小样；视频流直接复制，只重编码音频。 */
+async function muxPrevis(
+  input: { video: Blob; extension: string; mimeType: string; tracks: { path: string; volume?: number; offset?: number }[]; duration: number },
+  signal: AbortSignal,
+): Promise<{ blob: Blob; extension: string; mimeType: string } | undefined> {
+  const tracks = input.tracks.filter(track => track?.path);
+  if (!tracks.length) return undefined;
+  const workspace = files.getWorkspaceFiles();
+  const root = `assets/${id}/previsAudio`;
+  const directory = `${root}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+  for (const path of ["assets", `assets/${id}`, root, directory]) {
+    await workspace.mkdir(path).catch((error: { response?: { data?: { data?: { code?: string } } } }) => {
+      if (error.response?.data?.data?.code !== "EEXIST") throw error;
+    });
+  }
+  const extension = input.extension === "webm" ? "webm" : "mp4";
+  const videoPath = `${directory}/previs.${extension}`;
+  const outputPath = `${directory}/mixed.${extension}`;
+  try {
+    await workspace.write(videoPath, input.video);
+    const ffmpeg = await loadFfmpeg(signal);
+    const command = ffmpeg(videoPath, { cwd: directory });
+    for (const track of tracks) command.input(track.path);
+    const graph: string[] = [];
+    const labels: string[] = [];
+    for (const [index, track] of tracks.entries()) {
+      const volume = Math.max(0, Math.min(5, track.volume ?? 1));
+      const offset = Math.max(0, track.offset ?? 0);
+      graph.push(`[${index + 1}:a:0]atrim=start=0:end=${input.duration.toFixed(3)},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo,volume=${volume},adelay=${Math.round(offset * 1000)}:all=1[a${index}]`);
+      labels.push(`[a${index}]`);
+    }
+    graph.push(`${labels.join("")}amix=inputs=${labels.length}:duration=longest:normalize=0[a]`);
+    command.complexFilter(graph).outputOptions("-map", "0:v:0", "-map", "[a]", "-c:v", "copy", "-c:a", extension === "webm" ? "libopus" : "aac", "-b:a", "192k", "-shortest").output(outputPath);
+    await new Promise<void>((resolve, reject) => {
+      command.on("error", error => reject(error));
+      command.on("end", () => resolve());
+      command.run();
+    });
+    signal.throwIfAborted();
+    const bytes = await workspace.read(outputPath);
+    return { blob: new Blob([bytes], { type: input.mimeType }), extension, mimeType: input.mimeType };
+  } finally {
+    await workspace.remove(directory, true).catch(() => {});
+  }
+}
 const aiModels = shallowRef<NodeAiModel[]>([]);
 const modelsLoading = ref(false);
 const currentDocument = shallowRef<SceneDocument>(createSceneDocument());

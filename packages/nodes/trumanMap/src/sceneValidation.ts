@@ -164,7 +164,14 @@ const documentSchema = z.strictObject({
   view: sceneViewSchema,
   gridVisible: z.boolean(),
   display: z.strictObject({ axesVisible: z.boolean().optional(), shadowsEnabled: z.boolean().optional() }).optional(),
-  film: z.strictObject({ format: z.enum(["16:9", "2.39:1", "1.85:1", "4:3", "9:16"]).optional() }).optional(),
+  film: z.strictObject({
+    format: z.enum(["16:9", "2.39:1", "1.85:1", "4:3", "9:16"]).optional(),
+    audio: z.array(z.strictObject({
+      path: z.string().min(1).max(1024).refine(path => !/^[\\/]|[:\u0000-\u001f]/.test(path) && path.split(/[\\/]/).every(part => part && part !== "." && part !== ".."), "音轨必须是工作区内的相对路径"),
+      volume: z.number().finite().min(0).max(5).optional(),
+      offset: z.number().finite().min(0).max(3600).optional(),
+    })).max(8).optional(),
+  }).optional(),
   atmosphere: sceneAtmosphereSchema.optional(),
   life: sceneLifeSchema.optional(),
   terrain: reuseValidated(z.strictObject({
