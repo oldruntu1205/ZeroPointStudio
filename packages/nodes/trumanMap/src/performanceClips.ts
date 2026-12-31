@@ -1,8 +1,10 @@
 import { z } from "@toonflow/nodes-scaffold/runtime";
 import { skeletalMotionSchema } from "./skeletalMotion";
-import { getPerformanceDefaultSpeed, type PerformanceEvent, type PerformanceTrack } from "./performanceDocument";
+import type { PerformanceEvent, PerformanceTrack } from "./performanceDocument";
+import { getPerformanceDefaultSpeed } from "./performanceDefaults";
 import type { SceneObject } from "./sceneDocument";
 import { getCharacterAnimation } from "./characterAnimations";
+import { expressionKinds, visemeKinds } from "./facialTypes";
 
 const coordinate = z.number().finite().min(-10000).max(10000);
 const vector = z.tuple([coordinate, coordinate, coordinate]);
@@ -36,7 +38,7 @@ export const performanceEffectClipSchema = z.strictObject({
 });
 export const performanceClipSchema = z.discriminatedUnion("kind", [
   z.strictObject({ ...clipFields, kind: z.literal("move"), points: z.array(vector).min(2).max(64), mode: z.enum(["ground", "road", "air", "water", "path"]).optional(), traversal: z.enum(["auto", "walk", "crouch", "jump", "climb", "vault"]).optional() }),
-  z.strictObject({ ...clipFields, kind: z.literal("pose"), motion: skeletalMotionSchema.optional(), animation: identifier.optional(), action: z.enum(["wait", "interact", "work", "rest", "graze", "observe"]).optional(), target: identifier.optional() }),
+  z.strictObject({ ...clipFields, kind: z.literal("pose"), motion: skeletalMotionSchema.optional(), animation: identifier.optional(), action: z.enum(["wait", "interact", "work", "rest", "graze", "observe"]).optional(), target: identifier.optional(), viseme: z.enum(visemeKinds).optional(), expression: z.enum(expressionKinds).optional(), gazeTarget: identifier.optional() }),
   z.strictObject({ ...clipFields, kind: z.literal("transform"), pivot: vector.optional(), keyframes: z.array(transformFrame).min(2).max(64) }),
   z.strictObject({ ...clipFields, kind: z.literal("attach"), targetId: identifier, bone: identifier.optional(), position: vector.optional(), rotation: vector.optional() }),
   performanceEffectClipSchema,
@@ -117,7 +119,7 @@ export function getPerformanceClips(track: PerformanceTrack, object: SceneObject
       const sourceDuration = library?.duration ?? Math.max(sourceOut, event.motion?.keyframes.at(-1)?.time ?? 0);
       const rate = event.rate ?? (library && event.seconds ? (sourceOut - sourceIn) / event.seconds : 1);
       if (sourceOut > sourceIn) {
-        const clip: PerformanceClip = { id: event.clipId ?? "event" + index, name: event.text, start: cursor, sourceDuration, sourceIn, sourceOut, rate, kind: "pose", ...(event.motion ? { motion: event.motion } : {}), ...(event.animation ? { animation: event.animation } : {}), ...(event.action ? { action: event.action } : {}), ...(event.target ? { target: event.target } : {}) };
+        const clip: PerformanceClip = { id: event.clipId ?? "event" + index, name: event.text, start: cursor, sourceDuration, sourceIn, sourceOut, rate, kind: "pose", ...(event.motion ? { motion: event.motion } : {}), ...(event.animation ? { animation: event.animation } : {}), ...(event.action ? { action: event.action } : {}), ...(event.target ? { target: event.target } : {}), ...(event.viseme ? { viseme: event.viseme } : {}), ...(event.expression ? { expression: event.expression } : {}), ...(event.gazeTarget ? { gazeTarget: event.gazeTarget } : {}) };
         clips.push(clip);
         cursor += getPerformanceClipDuration(clip);
       }
@@ -192,7 +194,7 @@ export function materializePerformanceTrack(track: PerformanceTrack, object: Sce
     } else if (clip.kind === "pose") {
       points.push([...points.at(-1)!]);
       segmentSeconds.push(0);
-      events.push({ at: points.length - 1, text: clip.name, seconds: duration, action: clip.action ?? "wait", clipId: clip.id, clipKind: "pose", sourceIn: clip.sourceIn, sourceOut, rate: clip.rate, ...(clip.motion ? { motion: clip.motion } : {}), ...(clip.animation ? { animation: clip.animation } : {}), ...(clip.target ? { target: clip.target } : {}) });
+      events.push({ at: points.length - 1, text: clip.name, seconds: duration, action: clip.action ?? "wait", clipId: clip.id, clipKind: "pose", sourceIn: clip.sourceIn, sourceOut, rate: clip.rate, ...(clip.motion ? { motion: clip.motion } : {}), ...(clip.animation ? { animation: clip.animation } : {}), ...(clip.target ? { target: clip.target } : {}), ...(clip.viseme ? { viseme: clip.viseme } : {}), ...(clip.expression ? { expression: clip.expression } : {}), ...(clip.gazeTarget ? { gazeTarget: clip.gazeTarget } : {}) });
     }
     cursor = clip.start + duration;
   }

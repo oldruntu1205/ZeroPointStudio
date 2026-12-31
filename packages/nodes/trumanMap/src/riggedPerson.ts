@@ -1,6 +1,6 @@
 import {
   AnimationClip, Bone, Box3, BoxGeometry, BufferAttribute, BufferGeometry, CapsuleGeometry, Euler, Group,
-  MathUtils, MeshStandardMaterial, Quaternion, QuaternionKeyframeTrack, Skeleton, SkinnedMesh,
+  MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Quaternion, QuaternionKeyframeTrack, Skeleton, SkinnedMesh,
   Sphere, SphereGeometry, Vector3, VectorKeyframeTrack,
 } from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
@@ -152,6 +152,23 @@ export function createRiggedPerson(color: string): Group {
     mesh.boundingSphere = new Sphere(new Vector3(0, 0.9, 0.05), 1.55);
     mesh.frustumCulled = false;
     group.add(mesh);
+    // 预演级面部：口型、瞳孔、眉毛都是头骨上的小网格，不参与蒙皮/静态合批，不新增骨骼，不影响原动作库。
+    const eyeWhiteMaterial = new MeshBasicMaterial({ color: "#f4f4f4" });
+    function addFacePart(name: string, geometry: BufferGeometry, material: MeshBasicMaterial | MeshStandardMaterial, x: number, y: number, z: number, sx: number, sy: number, sz: number) {
+      const part = new Mesh(geometry, material);
+      part.name = name;
+      part.position.set(x, y, z);
+      part.scale.set(sx, sy, sz);
+      head.add(part);
+      return part;
+    }
+    addFacePart("faceMouth", new SphereGeometry(0.05, 16, 10), materials[1]!, 0, -0.062, 0.149, 1, 0.3, 0.16);
+    for (const [side, sign] of [["left", 1], ["right", -1]] as const) {
+      addFacePart(`faceEye${side === "left" ? "Left" : "Right"}`, new SphereGeometry(0.03, 16, 10), eyeWhiteMaterial, sign * 0.058, 0.012, 0.157, 1, 0.78, 0.35);
+      addFacePart(`facePupil${side === "left" ? "Left" : "Right"}`, new SphereGeometry(0.012, 12, 8), materials[1]!, sign * 0.058, 0.012, 0.169, 1, 1, 0.45);
+      const brow = addFacePart(`faceBrow${side === "left" ? "Left" : "Right"}`, new BoxGeometry(0.05, 0.006, 0.006), materials[1]!, sign * 0.058, 0.052, 0.146, 1, 1, 1);
+      brow.rotation.z = sign * 0.04;
+    }
     personClips ??= createPersonClips(bones.map(bone => bone.name));
     group.animations = [...personClips, ...createCharacterAnimationClips()];
     return group;

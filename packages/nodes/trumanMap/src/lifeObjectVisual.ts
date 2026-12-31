@@ -2,6 +2,7 @@ import { AnimationClip, AnimationMixer, MathUtils, PropertyBinding } from "three
 import type { AnimationAction, Group, Object3D } from "three";
 import { createSkeletalMotionPlayer, type SkeletalMotionContext } from "./skeletalMotion";
 import { findCapsuleRigs, gaitCapsuleRig } from "./capsuleRig";
+import { createFacialPlayer, type FacialCue } from "./facialActing";
 
 export type LifeAction = "graze" | "alert" | "idle" | "walk" | "interact" | "work" | "rest";
 export type LifeLibraryAnimation = { name: string; time: number };
@@ -12,12 +13,13 @@ export type LifeVisualSnapshot = {
     action?: LifeAction; seconds?: number; speed?: number; rate?: number;
     motion?: SkeletalMotionContext;
     animation?: LifeLibraryAnimation;
+    face?: { cue: FacialCue; time: number };
     clips?: { index: number; time: number; weight: number; timeScale: number; enabled: boolean }[];
   };
 };
 export type LifeVisual = {
   group: Group;
-  animate: (seconds: number, speed: number, action?: LifeAction, motion?: SkeletalMotionContext, animation?: LifeLibraryAnimation, rate?: number) => void;
+  animate: (seconds: number, speed: number, action?: LifeAction, motion?: SkeletalMotionContext, animation?: LifeLibraryAnimation, rate?: number, face?: FacialCue) => void;
   snapshot: () => LifeVisualSnapshot;
   restore: (value: LifeVisualSnapshot) => void;
   dispose: () => void;
@@ -35,6 +37,7 @@ const stationaryPatterns: Partial<Record<LifeAction, RegExp>> = {
 // 演绎只借用真实场景模型；几何、材质、纹理及父子层级仍由场景持有。
 export function createLifeObject(group: Group, index: number, seed: number): LifeVisual {
   const motionPlayer = createSkeletalMotionPlayer(group);
+  const facialPlayer = createFacialPlayer(group);
   // 胶囊人没有动作库：走路、跑步时三段关节自己摆腿、起伏（做骨骼动作时让给动作）。
   const capsules = findCapsuleRigs(group);
   const clips = new Map<AnimationClip, Object3D>();
@@ -88,8 +91,10 @@ export function createLifeObject(group: Group, index: number, seed: number): Lif
   let currentMotion: SkeletalMotionContext | undefined;
   let currentAnimation: LifeLibraryAnimation | undefined;
   let currentRate = 1;
+  let currentFace: FacialCue | undefined;
+  let faceTime = 0;
   let disposed = false;
-  function animate(seconds: number, speed: number, action: LifeAction = Math.abs(speed) > 0.02 ? "walk" : "idle", motion?: SkeletalMotionContext, animation?: LifeLibraryAnimation, rate = 1) {
+  function animate(seconds: number, speed: number, action: LifeAction = Math.abs(speed) > 0.02 ? "walk" : "idle", motion?: SkeletalMotionContext, animation?: LifeLibraryAnimation, rate = 1, face?: FacialCue) {
     if (disposed || !Number.isFinite(seconds) || !Number.isFinite(speed)) return;
     if (!Number.isFinite(rate) || rate <= 0) throw new Error("预设动作播放速率无效");
     if (animation && (!Number.isFinite(animation.time) || animation.time < 0)) throw new Error("动作库采样时间无效");
@@ -127,6 +132,9 @@ export function createLifeObject(group: Group, index: number, seed: number): Lif
     if (!motion && !animation) for (const rig of capsules) gaitCapsuleRig(rig, distance, action === "walk" || !action ? speed : 0);
     currentMotion = motion;
     currentAnimation = animation ? { ...animation } : undefined;
+    currentFace = face ? { ...face, ...(face.gaze ? { gaze: { ...face.gaze } } : {}) } : undefined;
+    faceTime = animation?.time ?? seconds;
+    facialPlayer.apply(currentFace, faceTime);
   }
   return {
     group, animate,
@@ -134,6 +142,7 @@ export function createLifeObject(group: Group, index: number, seed: number): Lif
       action: currentAction, seconds: lastTime ?? 0, speed: currentSpeed, rate: currentRate,
       motion: currentMotion ? structuredClone(currentMotion) : undefined,
       animation: currentAnimation ? { ...currentAnimation } : undefined,
+      face: currentFace ? { cue: structuredClone(currentFace), time: faceTime } : undefined,
       clips: entries.filter(entry => entry.action.isScheduled()).map(entry => ({ index: entry.index, time: entry.action.time, weight: entry.action.getEffectiveWeight(), timeScale: entry.action.getEffectiveTimeScale(), enabled: entry.action.enabled })),
     } }),
     restore(value) {
@@ -158,10 +167,14 @@ export function createLifeObject(group: Group, index: number, seed: number): Lif
       }
       mixers.forEach(mixer => mixer.update(0));
       motionPlayer.apply(currentMotion);
+      currentFace = value.pose?.face?.cue ? structuredClone(value.pose.face.cue) : undefined;
+      faceTime = value.pose?.face?.time ?? value.lastTime ?? 0;
+      facialPlayer.apply(currentFace, faceTime);
     },
     dispose() {
       if (disposed) return;
       disposed = true;
+      facialPlayer.dispose();
       motionPlayer.dispose();
       mixers.forEach((mixer, root) => { mixer.stopAllAction(); mixer.uncacheRoot(root); });
     },

@@ -24,6 +24,7 @@ import { applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, setFilm
 import { measureAssetFootprint } from "./setDressing";
 import { describeStage, diagnoseWalk, planStageActs, resolveStageRef, stageLabels, stageVerbNames, type StageActInput } from "./stageDirector";
 import { editProgramShots, parseFilmFormat, parsePace, performanceBeats, planExplicitShots, planPerformanceCoverage, stagePoseAt, tidyShotOverlaps } from "./stageShots";
+import { expressionKinds, type FaceExpression } from "./facialTypes";
 import type { StageGeometry } from "./stageSeats";
 
 // ACT: 成片段带上镜号（和时间轴成片行、导出的镜头表同一套编号）和这一段对应的镜头段id、备注：用户说“第5镜改成特写”时直接按number找到cameraId+shotId改。
@@ -198,6 +199,8 @@ const stageActionSchema = z.looseObject({
   at: z.number().min(0).max(600).optional().describe("从成片第几秒开始（一般不填）"),
   face: z.string().trim().max(80).optional().describe("做动作时面向谁"),
   speed: z.number().min(0.2).max(12).optional().describe("走位速度米/秒（一般不填）"),
+  expression: z.enum(expressionKinds).optional().describe("面部表情：neutral平静 / happy高兴 / sad难过 / angry生气 / surprised惊讶 / thinking思考；用于交谈、看向、等待类动作"),
+  gaze: z.string().trim().max(80).optional().describe("视线看向的人名或物件名（只动瞳孔/眼神，不改变身体站位）；配合交谈、看向、等待类动作"),
 });
 const stageShotSchema = z.looseObject({
   who: z.string().trim().max(80).optional().describe("拍谁（人名）；不填=全景交代环境"),
@@ -940,6 +943,8 @@ export function createHolodeckDraft(options: DraftOptions) {
   const number = (value: unknown) => { const result = typeof value === "number" ? value : typeof value === "string" && value.trim() ? Number(value) : NaN; return Number.isFinite(result) ? result : undefined; };
   function normalizeStageAction(item: Record<string, unknown>): StageActInput["actions"][number] {
     const to = pick(item, "to", "target", "place", "where", "destination", "toward", "towards", "object");
+    const expression = text(pick(item, "expression", "mood", "emotion"));
+    const gaze = text(pick(item, "gaze", "gazeTarget", "glance", "stare"));
     return {
       who: text(pick(item, "who", "name", "actor", "character", "role", "subject")) ?? "",
       do: text(pick(item, "do", "action", "verb", "act", "type", "motion")) ?? "",
@@ -950,6 +955,8 @@ export function createHolodeckDraft(options: DraftOptions) {
       ...(number(pick(item, "at", "start", "startAt", "begin")) !== undefined ? { at: number(pick(item, "at", "start", "startAt", "begin"))! } : {}),
       ...(text(pick(item, "face", "look", "lookAt", "facing")) ? { face: text(pick(item, "face", "look", "lookAt", "facing"))! } : {}),
       ...(number(item.speed) !== undefined ? { speed: number(item.speed)! } : {}),
+      ...(expression && (expressionKinds as readonly string[]).includes(expression) ? { expression: expression as FaceExpression } : {}),
+      ...(gaze ? { gaze } : {}),
     };
   }
   function summarizeRehearsal(value: unknown) {
@@ -965,7 +972,7 @@ export function createHolodeckDraft(options: DraftOptions) {
     read = true;
     return { revision: revision(), ...describeStage(draft, programRows(), options.stageGeometry?.()) };
   });
-  const stageAct = tool("stageAct", `安排表演（首选）：用名字说“谁、做什么、去哪/对谁”，坐标、时长、动作库、寻路、坐到椅子上、胶囊人换骨骼人物、预演全部自动完成。actions按顺序一条接一条发生；with:true=和上一条同时开始；同一个人总是做完一条再做下一条。do可用：移动 走到/跑到/冲到/蹲行到/飞身到（轻功上房翻墙）/开到（车辆）/离开；绕圈 绕圈/绕圈跑（to写绕着谁或哪件东西，do里可写几圈如“绕着跑三圈”，或给seconds；几个人同时绕同一件东西用with:true，自动分开站、同方向追着转）；说话 交谈（line写台词，to写对谁说）；姿势 坐下（to写椅子、凳子、沙发或桌子名就坐到那边的空座位上；整块布景里的座位也找得到）/起身/站着/蹲下/跪下/倒地/抱臂/看向；停下（这个人这次前面已经排了动作时=停住站着；单独一条=清掉他原来的全部动作；清空动作=一定清掉）；手势 挥手/招手/鞠躬/抱拳/点头/摇头/指向/出拳/举手/捂脸/耸肩/开枪（to写打谁）；动作 拾取/伸手/推/起跳/翻滚/攀爬/吃喝/开箱/干活；物体效果 起火/冒烟/爆炸（who写物体名）。场景里没有的角色先放cast里新建；已经在场的角色直接用他的名字，不要换个名字再建一个。胶囊人有头、身子、腿三段关节，坐下、蹲、跪、倒地、点头、摇头、鞠躬、说话自己就能做；用户要求用胶囊人就给capsule:true：全程保持胶囊人（之前被换成骨骼人物的会换回来），挥手、开枪这类手上的动作做成朝对方身子一倾。默认把提到的人整个重新安排；keep:true=保留原有表演，从现有演绎的结尾接着往下排（整场剧本一次最多150条，再长就分两次，后半段加keep:true）。返回done（实际安排）、skipped（没做成的原因）、rehearsal（预演结果）。`, holodeckSchemas.stageAct, async (args, signal) => {
+  const stageAct = tool("stageAct", `安排表演（首选）：用名字说“谁、做什么、去哪/对谁”，坐标、时长、动作库、寻路、坐到椅子上、胶囊人换骨骼人物、预演全部自动完成。actions按顺序一条接一条发生；with:true=和上一条同时开始；同一个人总是做完一条再做下一条。do可用：移动 走到/跑到/冲到/蹲行到/飞身到（轻功上房翻墙）/开到（车辆）/离开；绕圈 绕圈/绕圈跑（to写绕着谁或哪件东西，do里可写几圈如“绕着跑三圈”，或给seconds；几个人同时绕同一件东西用with:true，自动分开站、同方向追着转）；说话 交谈（line写台词，to写对谁说）；姿势 坐下（to写椅子、凳子、沙发或桌子名就坐到那边的空座位上；整块布景里的座位也找得到）/起身/站着/蹲下/跪下/倒地/抱臂/看向；停下（这个人这次前面已经排了动作时=停住站着；单独一条=清掉他原来的全部动作；清空动作=一定清掉）；手势 挥手/招手/鞠躬/抱拳/点头/摇头/指向/出拳/举手/捂脸/耸肩/开枪（to写打谁）；动作 拾取/伸手/推/起跳/翻滚/攀爬/吃喝/开箱/干活；物体效果 起火/冒烟/爆炸（who写物体名）。可选expression=neutral/happy/sad/angry/surprised/thinking给骨骼人物加表情；gaze=人名或物体名控制视线（只动瞳孔/眼神，区别于face身体朝向）；交谈自动给骨骼人物挂预演级口型。场景里没有的角色先放cast里新建；已经在场的角色直接用他的名字，不要换个名字再建一个。胶囊人有头、身子、腿三段关节，坐下、蹲、跪、倒地、点头、摇头、鞠躬、说话自己就能做；用户要求用胶囊人就给capsule:true：全程保持胶囊人（之前被换成骨骼人物的会换回来），挥手、开枪这类手上的动作做成朝对方身子一倾。默认把提到的人整个重新安排；keep:true=保留原有表演，从现有演绎的结尾接着往下排（整场剧本一次最多150条，再长就分两次，后半段加keep:true）。返回done（实际安排）、skipped（没做成的原因）、rehearsal（预演结果）。`, holodeckSchemas.stageAct, async (args, signal) => {
     read = true;
     const input: StageActInput = {
       ...(args.cast?.length ? { cast: args.cast.map(member => ({ name: member.name, ...(member.role ? { role: member.role } : {}), ...(member.near ? { near: member.near } : {}), ...(member.at ? { at: member.at } : {}) })) } : {}),

@@ -548,7 +548,7 @@ export function withTalkClips(document: SceneDocument, cameras: SceneCamera[]): 
     }
     for (const span of spans) for (let start = span.start; start < span.end - 0.3 && clips.length < 120; start += talk.duration) {
       const length = Math.min(talk.duration, span.end - start);
-      clips.push({ id: crypto.randomUUID(), name: talk.name, kind: "pose", start: Math.round(start * 1000) / 1000, sourceDuration: talk.duration, sourceIn: 0, sourceOut: Math.round(length * 1000) / 1000, rate: 1, animation: talk.id });
+      clips.push({ id: crypto.randomUUID(), name: talk.name, kind: "pose", start: Math.round(start * 1000) / 1000, sourceDuration: talk.duration, sourceIn: 0, sourceOut: Math.round(length * 1000) / 1000, rate: 1, animation: talk.id, viseme: "auto" });
     }
     if (clips.length) tracks.push({ id: crypto.randomUUID(), objectId, name: `台词·${person.name}`.slice(0, 160), points: [[person.position.x, person.position.y, person.position.z]], clips });
   }

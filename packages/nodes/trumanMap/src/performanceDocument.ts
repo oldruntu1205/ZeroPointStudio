@@ -4,6 +4,9 @@ import type { SceneObject, SceneObjectGroup } from "./sceneDocument";
 import { skeletalMotionSchema } from "./skeletalMotion";
 import { getPerformanceClips, materializePerformanceTrack, performanceClipSchema } from "./performanceClips";
 import { getCharacterAnimation } from "./characterAnimations";
+import { expressionKinds, visemeKinds } from "./facialTypes";
+import { getPerformanceDefaultSpeed } from "./performanceDefaults";
+export { getPerformanceDefaultSpeed } from "./performanceDefaults";
 
 const coordinate = z.number().finite().min(-10000).max(10000);
 const identifier = z.string().trim().min(1).max(160);
@@ -14,6 +17,9 @@ export const performanceEventSchema = z.strictObject({
   seconds: z.number().finite().min(0).max(300).optional(),
   action: z.enum(["wait", "interact", "work", "rest", "graze", "observe"]).optional(),
   target: identifier.optional(),
+  viseme: z.enum(visemeKinds).optional(),
+  expression: z.enum(expressionKinds).optional(),
+  gazeTarget: identifier.optional(),
   motion: skeletalMotionSchema.optional(),
   animation: identifier.optional(),
   sourceIn: z.number().finite().min(0).max(86400).optional(),
@@ -101,10 +107,6 @@ export function getPerformanceSegmentLength(track: PerformanceTrack, index: numb
 export const maxRehearsalTracks = 60;
 
 /** 轨道默认速度：车道5.5；飞檐走壁的人默认“飞快”（飞身按直线距离计时，不会像慢动作）；其余步行1.35。 */
-export function getPerformanceDefaultSpeed(track: Pick<PerformanceTrack, "speed" | "mode" | "parkour">) {
-  return track.speed ?? (track.mode === "road" ? 5.5 : track.parkour ? 5 : 1.35);
-}
-
 // 锚点编辑窗按直线距离估算未显式指定用时的分段；实际导航路网可能更长，编辑到达时间仍写入真实分段用时。飞身段播放时也按这个直线用时飞。
 export function getPerformanceSegmentDuration(track: PerformanceTrack, index: number) {
   if (track.teleports?.includes(index)) return 0;
@@ -137,7 +139,8 @@ export function validatePerformanceReferences(tracks: readonly StoredPerformance
     if (track.controller === "object" && track.clips?.some(clip => clip.enabled !== false && clip.kind === "pose" && clip.animation) && !riggedIds.has(track.objectId)) throw new Error("直接控制的动作库动作须绑定场景中的骨骼人物：" + track.objectId);
     if (track.controller === "object" && track.clips?.some(clip => clip.enabled !== false && clip.kind === "pose" && clip.motion) && !posable(track.objectId)) throw new Error("直接控制的骨骼动作须绑定场景中的骨骼人物或胶囊人：" + track.objectId);
     for (const event of track.clips ? [] : track.events ?? []) {
-      if (event.target && !ids.has(event.target)) throw new Error("关键事件引用的目标不存在：" + event.target);
+    if (event.target && !ids.has(event.target)) throw new Error("关键事件引用的目标不存在：" + event.target);
+    if (event.gazeTarget && !ids.has(event.gazeTarget)) throw new Error("关键事件的注视目标不存在：" + event.gazeTarget);
       if (event.animation && !getCharacterAnimation(event.animation)) throw new Error("动作库片段不存在：" + event.animation);
     }
     if (track.events?.some(event => event.motion) && !getPerformanceObjectIds(track.objectId, groups).some(posable)) throw new Error("自定义骨骼动作须绑定场景中的骨骼人物、胶囊人或包含它们的分组：" + track.objectId);
@@ -146,6 +149,7 @@ export function validatePerformanceReferences(tracks: readonly StoredPerformance
     for (const clip of track.clips ?? []) {
       if (clip.enabled === false) continue;
       if (clip.kind === "attach" && (!ids.has(clip.targetId) || clip.targetId === track.objectId)) throw new Error("附着目标不存在或指向自身：" + clip.id);
+      if (clip.kind === "pose" && clip.gazeTarget && !ids.has(clip.gazeTarget)) throw new Error("动作片段的注视目标不存在：" + clip.gazeTarget);
       if (clip.kind === "pose" && clip.target && !ids.has(clip.target)) throw new Error("动作面向的物体不存在：" + clip.target);
       if (clip.kind === "pose" && clip.animation) {
         const animation = getCharacterAnimation(clip.animation);

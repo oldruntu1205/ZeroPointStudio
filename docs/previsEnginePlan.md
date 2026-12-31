@@ -1,6 +1,6 @@
 # 白模预演引擎级升级方案（预演音轨、take、光学、口型）
 
-> 状态更新：第一部分“预演音轨”的导出混流已落地（导出面板添加音轨 → 预演小样经宿主 FFmpeg 混流；编辑器内实时预览不播音轨，逐镜白模视频不混音）。第二部分“镜头 take”已落地：取景窗可给当前/备选 take 命名、存当前 take、切换备选（存回当前 take）、删除最后备选、并排对比当前与全部备选画面；Agent 的 worldCameras.takes 支持按镜号 save（可带 name）/switch/delete。第三部分已落地传感器画幅裁切（全画幅 / Super 35 / M4/3 改变视角）、预览级景深/光圈/对焦对象/手动对焦距离、径向镜头畸变、导出时按快门角度的子帧运动模糊，以及后处理异常/连续慢帧的自动降级与界面提示。实时预览不做运动模糊。口型/表情仍未实现。
+> 状态更新：第一部分“预演音轨”的导出混流已落地（导出面板添加音轨 → 预演小样经宿主 FFmpeg 混流；编辑器内实时预览不播音轨，逐镜白模视频不混音）。第二部分“镜头 take”已落地：取景窗可给当前/备选 take 命名、存当前 take、切换备选（存回当前 take）、删除最后备选、并排对比当前与全部备选画面；Agent 的 worldCameras.takes 支持按镜号 save（可带 name）/switch/delete。第三部分已落地传感器画幅裁切（全画幅 / Super 35 / M4/3 改变视角）、预览级景深/光圈/对焦对象/手动对焦距离、径向镜头畸变、导出时按快门角度的子帧运动模糊，以及后处理异常/连续慢帧的自动降级与界面提示。第四部分已落地预演级口型/表情/眼神：骨骼人物面部网格、台词时间窗近似口型、六种表情、目标视线瞳孔跟随、Agent stageAct 字段与快照恢复。边界：实时预览不做运动模糊；口型不是音素/音频对齐；镜头表尚无口型/表情状态备注。
 
 本方案用于承接已完成升级后遗留的引擎级项目。现状证据：`packages/nodes/trumanMap/src/previsVideo.ts` 只编码并封装视频轨；`cameraDocument.ts` 的 `shots` 为单版本镜头段；`sceneStudio.vue` 直接调用 Three.js 渲染，无后处理管线；`performanceDocument.ts` / `characterAnimations.ts` 无表情与 viseme 通道。以下每一项都需单独立项、实现、构建与真实浏览器验证，不能只改文档或伪造状态。
 
@@ -77,6 +77,14 @@ WebCodecs 音频编码器支持差异大：先做能力检测（AudioEncoder.isC
 
 ### 验收
 - 台词开始/结束时口型起止一致；非说话角色嘴唇静止；换角色/换镜身份与口型不串；无 viseme 数据的旧场景保持原样；明确标注哪些近似是预演级、不是成片级口型。
+
+### 已落地部分
+- `riggedPerson.ts` 在内置骨骼人物头部新增 `faceMouth`、双眼白、瞳孔、眉毛网格（作为头骨子物体，不参与蒙皮/静态合批）；`facialActing.ts` 只在面部局部变换上应用下颌开合、嘴宽/圆、眉眼、瞳孔偏移；没有面部网格的胶囊人/旧资产保持原动作。
+- `performanceDocument.ts` / `performanceClips.ts` 的姿态事件与片段新增可选 `viseme`、`expression`、`gazeTarget` 字段并校验注视目标；`worldLife.ts` 在每帧身体/动作动画之后按当前片段给 `LifeVisual` 传面部提示，`lifeObjectVisual.ts` 快照/恢复携带面部状态；`gazeTarget` 取场景目标当前世界位置（人物目标抬高到眼位）后换算为头部局部瞳孔偏移。
+- `withTalkClips` 生成的骨骼人物“台词·”片段与 `stageDirector` 的交谈步骤自动带 `viseme:"auto"`；`stageDirector` 的 pose 步骤/片段保留 `expression`（六种）与 `gazeTarget`；Agent `stageAct` 的 action 支持 `expression` 和 `gaze`（人名/物体名），并更新工具说明与字段规范化。
+- 运行时函数验证：面部网格存在；`viseme:"auto"` 在时间窗内改变嘴形；angry 改变双眉倾斜与眼睑、surprised 抬眉并放大眼睛；gaze 使瞳孔移动；无提示时面部精确复位；`snapshot/restore` 还原面部；`withTalkClips` 生成 `viseme:"auto"`；片段物化保留三字段；Agent 规划生成 `{viseme:"auto", expression:"happy", gazeTarget}`。
+- 硬件 WebGL 渲染验证：正面渲染骨骼人物，口型相对中性改变 1187 个像素、happy 2643、angry 1607、surprised+视线 2750；复位到无提示后与中性帧逐像素一致，`gl.getError()` 为 0。
+- 尚未实现/边界：口型是台词时间窗的节奏近似，不做音素/音频对齐；胶囊人/旧资产不支持；没有 `viseme` 的旧片段不触发口型动画（内置人物显示新增中性五官）；导出镜头表尚未写口型/表情状态。
 
 ## 五、图形化多轨 NLE（后续独立项目）
 

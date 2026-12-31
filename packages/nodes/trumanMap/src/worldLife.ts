@@ -14,6 +14,8 @@ import { buildLifeNavMesh, buildLifeRoads, invalidateLifeNavigationGeometry, isL
 import type { LifeNavigationGeometry, LifeNavigationProfile } from "./worldLifeNavigation";
 import { buildNavTiles, collectMissingNavTiles } from "./worldLifeNavTiles";
 import { createLifeObject, type LifeAction, type LifeVisual } from "./lifeObjectVisual";
+import type { FacialCue } from "./facialActing";
+import type { FaceExpression, VisemeMode } from "./facialTypes";
 import { getCharacterAnimation } from "./characterAnimations";
 import { getTerrainHeight } from "./terrainModel";
 import { createCollisionIndex, createCollisionShape } from "./sceneCollision";
@@ -1821,6 +1823,23 @@ export function createWorldLife(scene: Scene) {
   }
   function drawActors() {
     const alpha = MathUtils.clamp((targetTime - steppedTime) / fixedStep, 0, 1);
+    const facialCueFor = (event?: { viseme?: VisemeMode; expression?: FaceExpression; gazeTarget?: string }): FacialCue | undefined => {
+      if (!event || (!event.viseme && !event.expression && !event.gazeTarget)) return undefined;
+      const cue: FacialCue = {
+        ...(event.viseme ? { viseme: event.viseme } : {}),
+        ...(event.expression ? { expression: event.expression } : {}),
+      };
+      if (event.gazeTarget) {
+        const target = templates.get(event.gazeTarget);
+        if (target) {
+          const point = target.getWorldPosition(new Vector3());
+          const object = document?.objects.find(item => item.id === event.gazeTarget);
+          if (object && /person/i.test(object.asset.shape ?? "")) point.y += 1.55 * Math.max(0.2, object.scale?.y ?? 1);
+          cue.gaze = point;
+        }
+      }
+      return cue;
+    };
     for (const actor of actors) {
       const group = actor.visual.group;
       restoreSidePose(group);
@@ -1850,7 +1869,8 @@ export function createWorldLife(scene: Scene) {
         const duration = getCharacterAnimation(name)?.duration ?? 1;
         library = { name, time: duration * (flight.kind === "climb" ? fraction : fraction < 0.2 ? fraction / 0.2 : fraction > 0.8 ? (fraction - 0.8) / 0.2 : (fraction - 0.2) / 0.6) };
       }
-      actor.visual.animate(targetTime, actor.speed, action, skeletalObjectIds.has(actor.objectId) || capsuleObjectIds.has(actor.objectId) ? motion : undefined, library, event?.rate);
+      const face = facialCueFor(event);
+      actor.visual.animate(targetTime, actor.speed, action, skeletalObjectIds.has(actor.objectId) || capsuleObjectIds.has(actor.objectId) ? motion : undefined, library, event?.rate, face);
       if (actor.sideways && !motion) applySidePose(group);
       group.updateWorldMatrix(false, false);
       actor.worldMatrix.copy(group.matrixWorld);
@@ -1863,7 +1883,7 @@ export function createWorldLife(scene: Scene) {
           memberMatrix.premultiply(memberParentInverse.copy(source.parent.matrixWorld).invert());
         }
         memberMatrix.decompose(source.position, source.quaternion, source.scale);
-        member.visual.animate(targetTime, actor.speed, action, skeletalObjectIds.has(member.objectId) || capsuleObjectIds.has(member.objectId) ? motion : undefined, library, event?.rate);
+        member.visual.animate(targetTime, actor.speed, action, skeletalObjectIds.has(member.objectId) || capsuleObjectIds.has(member.objectId) ? motion : undefined, library, event?.rate, face);
         source.updateWorldMatrix(false, false);
       }
     }

@@ -11,6 +11,7 @@ import { estimateLineSeconds } from "./shotCoverage";
 import type { SkeletalMotion } from "./skeletalMotion";
 import { findRaySeats, footprintOf, probeBlocked, surfaceProbeFor, type StageGeometry, type SurfaceProbe } from "./stageSeats";
 import { getTerrainHeight } from "./terrainModel";
+import type { FaceExpression, VisemeMode } from "./facialTypes";
 
 /*
  * ACT: 导演工具（给弱模型用的“技能”）：模型只说“谁、做什么、去哪/对谁”，坐标、时长、动作库id、片段字段、
@@ -308,14 +309,14 @@ export function describeStage(document: SceneDocument, program: readonly Program
 
 export type StageActInput = {
   cast?: { name: string; role?: string; near?: string; at?: number[] }[];
-  actions: { who: string; do: string; to?: string | number[]; face?: string; at?: number; with?: boolean; seconds?: number; line?: string; speed?: number }[];
+  actions: { who: string; do: string; to?: string | number[]; face?: string; at?: number; with?: boolean; seconds?: number; line?: string; speed?: number; expression?: FaceExpression; gaze?: string }[];
   keep?: boolean;
   /** 用户要求用胶囊人：全程不换骨骼人物（已经被换成骨骼的换回胶囊人），坐下、倒地、手势用胶囊人能做的方式表现。 */
   capsule?: boolean;
 };
 type Step =
   | { kind: "walk"; start: number; duration: number; path: P[]; y: number; endY?: number; lift?: number; speed: number; verb: Extract<Verb, { kind: "walk" | "exit" }>; label: string }
-  | { kind: "pose"; start: number; duration: number; label: string; animation?: string; loop?: boolean; motion?: SkeletalMotion; base?: string; target?: string; state?: "sit" | "kneel" | "lie" | "crouch" | "fold" | "raise" | "cover" }
+  | { kind: "pose"; start: number; duration: number; label: string; animation?: string; loop?: boolean; motion?: SkeletalMotion; base?: string; target?: string; state?: "sit" | "kneel" | "lie" | "crouch" | "fold" | "raise" | "cover"; viseme?: VisemeMode; expression?: FaceExpression; gazeTarget?: string }
   | { kind: "turn"; start: number; duration: number; yaw: number; target?: string; label: string }
   | { kind: "effect"; start: number; duration: number; label: string; effect: "fire" | "smoke" | "explosion" };
 type Actor = {
@@ -851,8 +852,9 @@ export function planStageActs(source: SceneDocument, input: StageActInput, optio
           duration = action.seconds ?? 1;
           if (faceTarget || target) {
             const there = positionOf((faceTarget ?? target)!);
+            const gazeObject = action.gaze ? resolveStageRef(document, action.gaze, { near: actor.at, labels, exclude: object.id }) : undefined;
             actor.steps.push({ kind: "turn", start: begin, duration: Math.min(0.6, duration), yaw: yawOf(norm(there.x - actor.at.x, there.z - actor.at.z)), target: (faceTarget ?? target)!.id, label: "看向" });
-            if (duration > 0.6) actor.steps.push({ kind: "pose", start: round(begin + 0.6), duration: round(duration - 0.6), label: "看着", target: (faceTarget ?? target)!.id, ...(seated ? { animation: "cc0SitIdle", loop: true, state: "sit" as const } : {}) });
+            if (duration > 0.6) actor.steps.push({ kind: "pose", start: round(begin + 0.6), duration: round(duration - 0.6), label: "看着", target: (faceTarget ?? target)!.id, ...(action.expression ? { expression: action.expression } : {}), ...(gazeObject ? { gazeTarget: gazeObject.id } : {}), ...(seated ? { animation: "cc0SitIdle", loop: true, state: "sit" as const } : {}) });
             actor.yaw = yawOf(norm(there.x - actor.at.x, there.z - actor.at.z));
           } else if (parsePoint(action.to)) {
             const there = parsePoint(action.to)!;
@@ -864,13 +866,16 @@ export function planStageActs(source: SceneDocument, input: StageActInput, optio
         } else if (verb.kind === "talk") {
           duration = action.seconds && action.seconds > 0.3 ? action.seconds : action.line ? estimateLineSeconds(action.line) : 3;
           const name = action.line ? `说：${action.line}`.slice(0, 160) : "交谈";
+          const gazeObject = action.gaze ? resolveStageRef(document, action.gaze, { near: actor.at, labels, exclude: object.id }) : undefined;
+          const faceBits = { viseme: "auto" as const, ...(action.expression ? { expression: action.expression } : {}), ...(gazeObject ? { gazeTarget: gazeObject.id } : {}) };
           // 坐着说话：坐姿做底、手和头比划；动作库底子和骨骼覆盖共用源时间，一段最长8秒，长台词切成几段。
-          if (seated) for (let offset = 0; offset < duration - 0.05; offset += 8) { const piece = Math.min(8, duration - offset); actor.steps.push({ kind: "pose", start: round(begin + offset), duration: piece, label: name, base: "cc0SitIdle", motion: seatedTalk(piece), target: faceTarget?.id, state: "sit" }); }
-          else actor.steps.push({ kind: "pose", start: begin, duration, label: name, animation: "cc0Talk", loop: true, target: faceTarget?.id });
+          if (seated) for (let offset = 0; offset < duration - 0.05; offset += 8) { const piece = Math.min(8, duration - offset); actor.steps.push({ kind: "pose", start: round(begin + offset), duration: piece, label: name, base: "cc0SitIdle", motion: seatedTalk(piece), target: faceTarget?.id, state: "sit", ...faceBits }); }
+          else actor.steps.push({ kind: "pose", start: begin, duration, label: name, animation: "cc0Talk", loop: true, target: faceTarget?.id, ...faceBits });
           describe(actor, begin, duration, `${action.line ? `说“${action.line.slice(0, 30)}”` : "交谈"}${faceTarget ? `（对${labels.get(faceTarget.id)}）` : ""}`);
         } else if (verb.kind === "wait") {
           duration = action.seconds ?? 2;
-          actor.steps.push({ kind: "pose", start: begin, duration, label: "站着", target: faceTarget?.id, ...(seated ? { animation: "cc0SitIdle", loop: true, state: "sit" as const, label: "坐着" } : actor.state === "kneel" || actor.state === "lie" ? { motion: motionPresets.find(p => p.id === (actor.state === "kneel" ? "kneel" : "fall"))!.build(duration), state: actor.state, label: actor.state === "kneel" ? "跪着" : "躺着" } : {}) });
+          const gazeObject = action.gaze ? resolveStageRef(document, action.gaze, { near: actor.at, labels, exclude: object.id }) : undefined;
+          actor.steps.push({ kind: "pose", start: begin, duration, label: "站着", target: faceTarget?.id, ...(action.expression ? { expression: action.expression } : {}), ...(gazeObject ? { gazeTarget: gazeObject.id } : {}), ...(seated ? { animation: "cc0SitIdle", loop: true, state: "sit" as const, label: "坐着" } : actor.state === "kneel" || actor.state === "lie" ? { motion: motionPresets.find(p => p.id === (actor.state === "kneel" ? "kneel" : "fall"))!.build(duration), state: actor.state, label: actor.state === "kneel" ? "跪着" : "躺着" } : {}) });
           describe(actor, begin, duration, seated ? "坐着" : "站着");
         } else if (verb.kind === "anim") {
           const animation = getCharacterAnimation(verb.animation)!;
@@ -970,7 +975,7 @@ function seatedTalk(seconds: number): SkeletalMotion {
 function poseClips(step: Extract<Step, { kind: "pose" }>, createId: () => string, extendTo?: number): PerformanceClip[] {
   const clips: PerformanceClip[] = [];
   const total = extendTo !== undefined ? Math.max(step.duration, extendTo - step.start) : step.duration;
-  const common = { ...(step.target ? { target: step.target } : {}) };
+  const common = { ...(step.target ? { target: step.target } : {}), ...(step.viseme ? { viseme: step.viseme } : {}), ...(step.expression ? { expression: step.expression } : {}), ...(step.gazeTarget ? { gazeTarget: step.gazeTarget } : {}) };
   if (step.motion) {
     const length = step.motion.keyframes.at(-1)!.time;
     let motion = extendTo !== undefined && total > length + 0.05 ? { keyframes: [...step.motion.keyframes, { ...step.motion.keyframes.at(-1)!, time: round(Math.min(300, total)) }] } : step.motion;
