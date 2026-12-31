@@ -1,0 +1,75 @@
+# 白模预演引擎级升级方案（预演音轨、take、光学、口型）
+
+本方案用于承接已完成升级后遗留的引擎级项目。现状证据：`packages/nodes/trumanMap/src/previsVideo.ts` 只编码并封装视频轨；`cameraDocument.ts` 的 `shots` 为单版本镜头段；`sceneStudio.vue` 直接调用 Three.js 渲染，无后处理管线；`performanceDocument.ts` / `characterAnimations.ts` 无表情与 viseme 通道。以下每一项都需单独立项、实现、构建与真实浏览器验证，不能只改文档或伪造状态。
+
+## 一、预演音轨与真实对白铺轨
+
+### 目标
+预演小样支持一条可混音的临时音轨（参考配音/旁白/配乐）或按台词时间窗铺入的外部配音，导出 MP4/WebM 带音频；与已导出的 SRT/VTT、镜头表同源。
+
+### 数据与接口
+- `sceneDocument.ts` 新增可选 `film.audio`：`{ source: string; volume?: number; offset?: number; enabled?: boolean }[]`（工作区相对路径），`sceneValidation.ts` 同步校验。
+- `performanceDocument.ts` 的台词段保留 `speaker/text/start/end/target`（已有 note/字幕时间可复用；结构化台词在 manifest 中已输出）。
+- `previsVideo.ts` 扩展 `PrevisRecorder`：`addAudio(samples, index)` + 在 `finish()` 中编码；MP4 路径用 WebCodecs `AudioEncoder`（优先 AAC `mp4a.40.2`，失败降级 Opus/WebM）并补全 MP4 音频轨（`mp4a`/`esds`/`stts`/`stsc`/`stsz`/`stco`）；WebM 路径补 Opus 音轨。音频轨与视频轨共享帧时间戳/时长。
+- `exportRender.ts` 在 `renderProgramVideos` 渲染循环里按时间轴混入音轨（OfflineAudioContext/AudioBuffer 混音后送入编码器），导出 MP4/WebM 选择与音轨封装能力匹配。
+- `sceneStudio.vue` 导出面板新增音轨选择（工作区音频/清空）、音量、静音开关；导出前验证音频可读取、长度与预演时长关系；导出后写回文件名。
+- `readme.md` 与技能 `previsHandoff.md` 更新能力说明；`previsHandoff.md` 现有“无音轨”说明在实现后删除。
+
+### 验收
+- 480p/1080p、24/25/30fps 下导出的小样音画起点对齐（±1 帧），总时长误差 ≤ 50ms；无音频/音频解码失败时给明确错误或回退无声并提示；导出文件能被浏览器与 ffprobe 识别为含音频轨 MP4/WebM。
+- SRT/VTT 与音轨时间同源；重导出不会覆盖旧文件（沿用现有命名/清理策略）。
+
+### 风险与回退
+WebCodecs 音频编码器支持差异大：先做能力检测（AudioEncoder.isConfigSupported），不支持时回退“无声预演 + 独立音轨文件”，不得让整个导出失败。
+
+## 二、镜头 take 版本与并排对比
+
+### 目标
+同一镜头段可保存多套机位/轨迹/表演参数（take），在时间线里切换成片采用的 take，并可并排/分屏对比；导出镜头表、EDL、预演按当前采用的 take。
+
+### 数据与接口
+- `cameraDocument.ts`：`cameraShotSchema` 增加可选 `takes?: CameraTake[]`（或独立 `shotTakes` 表），`activeTake?: string`；校验 take id 唯一与至少一套有效 take；旧 scene.json 无字段时按主镜头字段当作默认 take，保持兼容。
+- `sceneStudio.vue` + `performanceTimeline.vue`：选中镜头段时提供“保存为新 take / 切换采用 / 删除 take（需确认）/ 并排对比”；并排只做预览窗口，不改成片选择。
+- `holodeckAgent.ts`：《剧》Agent 工具 `stageShots` 支持 `take` 参数（如 `take:"B"`），`worldRead` 返回 takes 摘要；不改变已有工具语义。
+- `exportRender.ts`、`shotList.ts`、`sceneStudio.vue` 的导出读取 activeTake；镜头表增加 take 列/备注；EDL 的 clip 名带 take 标识。
+
+### 验收
+- 创建/切换/删除 take 后保存、刷新、撤销重做行为一致；旧场景文件可打开；导出镜头表/EDL/预演与所选 take 一致；未选 take 时行为与当前完全一致。
+
+## 三、景深、光圈、对焦对象、传感器与镜头光学
+
+### 目标
+白模相机支持景深（DOF）、光圈/对焦对象、传感器尺寸、镜头畸变与快门/运动模糊的预览级模拟；机位表与导出预演继承这些参数。
+
+### 数据与接口
+- `cameraDocument.ts`：`cameraFramingSchema` 增加可选 `sensor?: "fullFrame"|"super35"|"m43"`、`aperture?: number`、`focus?: { target: "auto" | [x,y,z]; distance?: number }`、`shutter?: number`；`film` 增加 `motionBlur?: boolean`。旧数据缺省 = 当前行为。
+- `sceneViewport.ts`：渲染后处理管线接入 Three.js `EffectComposer` + `BokehPass`（或等效深度 DOF），焦点由对焦对象/距离计算；运动模糊可选（快门角度 + 子帧采样），性能超阈值时自动降级并提示。
+- `exportRender.ts` / `captureFourViews` / 预览截图统一走同一渲染器，保证预览与导出景深一致；`holodeckAgent` 的镜头参数支持上述字段。
+- UI 取景窗/机位面板增加光圈、对焦对象、传感器、快门控件；机位表导出增加对应列。
+
+### 验收
+- 同一机位不同光圈下背景虚化程度可见差异；对焦对象随人物走位稳定跟踪或按固定距离生效；预览与预演导出截图焦点一致；不支持 WebGL2/后处理的浏览器给出降级提示而非黑屏。
+- 性能基准：1080p 预演在目标机器上帧率不低于当前 60%（以实测为准，记录基准）。
+
+## 四、口型、表情与眼神（表演层）
+
+### 目标
+预演人物可按台词时间窗开合口型（viseme）、有基础表情与视线目标；与外部 lip-sync 工具/配音轨对齐。当前系统无内置 lip-sync 提供方，先做预演层近似，并在技能中明确边界。
+
+### 数据与接口
+- `performanceDocument.ts` / `performanceClips.ts`：动作片段增加可选 `viseme?: string`、`expression?: string`、`gazeTarget?: string` 通道；台词片段已有时间窗可直接驱动口型。
+- `characterAnimations.ts` / `riggedPerson.ts`：为骨骼人物加入口型 blend shape/下颌开合与基础表情参数；胶囊人保持简化（低头/点头）并注明不支持口型。
+- `sceneViewport.ts` 在播放/预演渲染时按时间窗混合 viseme 与表情；取景窗显示口型预览。
+- `holodeckAgent.ts` / `stageAct`：支持“说台词”自动挂口型时间窗；表情/视线可显式指定。导出镜头表时备注口型/表情状态。
+
+### 验收
+- 台词开始/结束时口型起止一致；非说话角色嘴唇静止；换角色/换镜身份与口型不串；无 viseme 数据的旧场景保持原样；明确标注哪些近似是预演级、不是成片级口型。
+
+## 五、图形化多轨 NLE（后续独立项目）
+
+当前视频节点的 JSON 时间线 + EDL/FCPXML/OTIO 基础导出已可用。图形化 NLE 需要新增画布节点类型/序列 store/时间线 UI/预览播放器与撤销，属于新的产品模块，不与上述四项混做；建议在上述引擎项稳定后单独立项。
+
+## 六、建议推进顺序与验证
+
+1. 预演音轨（先让对白节奏可核验）→ 2. 镜头 take 版本（配合音轨对比）→ 3. 光学/景深 → 4. 口型/表情；每项完成后：仓库类型检查/构建、真实浏览器导出、音画/镜头表/EDL 对账，并同步技能、readme 与本方案状态。
+2. 所有实现沿用现有文件/工作区/插件边界，不引入破坏性删除；涉及旧场景数据时按缺省值兼容，不强制迁移旧文件。
