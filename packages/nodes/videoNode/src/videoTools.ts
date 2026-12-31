@@ -5,9 +5,10 @@ import { runTimeline, timelineTools } from "./videoTimeline";
 import { prepareJob, type VideoRunner } from "./videoToolJob";
 import { modelVideoTools, runVideoModel } from "./videoInterpolation";
 import { productionVideoTools, runProductionTool } from "./videoProductionTools";
+import { qcTools, runQc } from "./videoQc";
 
 const videoSoundTools = soundTools.filter(tool => !tool.sourceMimeTypes || tool.sourceMimeTypes.includes("video/*"));
-const sections: [MediaTool[], VideoRunner][] = [[timelineTools, runTimeline], [pictureTools, runPicture], [videoSoundTools, runSound], [productionVideoTools, runProductionTool]];
+const sections: [MediaTool[], VideoRunner][] = [[timelineTools, runTimeline], [pictureTools, runPicture], [videoSoundTools, runSound], [productionVideoTools, runProductionTool], [qcTools, runQc]];
 const menuOrder = new Map([
   "split-video", "merge-video", "add-intro-image-to-video", "remove-silence", "fade-video",
   "speed-video", "reverse-video", "freeze-video", "stop-motion", "loop-video", "boomerang-video", "blendLoop",
@@ -17,6 +18,7 @@ const menuOrder = new Map([
   "green-screen-editor", "portraitMatting", "blurBackground", "cleanBackground", "add-text-to-video", "add-photo-to-video", "picture-in-picture", "split-screen-video",
   "add-subtitles", "readSubtitles", "restoreSubtitles", "cleanPlate", "alignSubtitleTiming",
   "change-volume", "add-audio-to-video", "audio-video-sync", "video-voice-changer",
+  "videoQualityReport", "normalizeLoudness",
 ].map((id, index) => [id, index]));
 export const videoTools: MediaTool[] = [...sections.flatMap(([tools]) => tools), ...modelVideoTools]
   .sort((a, b) => (menuOrder.get(a.id) ?? menuOrder.size) - (menuOrder.get(b.id) ?? menuOrder.size));

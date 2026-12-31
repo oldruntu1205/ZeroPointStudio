@@ -90,6 +90,9 @@ const kindLabels: Record<string, string> = { image: "图片", video: "视频", a
 function subtitleFormat(mime: string) {
   return mime === "text/vtt" ? "vtt" : ["text/srt", "application/x-subrip"].includes(mime) ? "srt" : undefined;
 }
+function plainTextFormat(mime: string) {
+  return ["text/plain", "text/markdown", "application/json"].includes(mime);
+}
 const visible = ref(false);
 const selection = shallowRef<MediaToolSelection>();
 const anchor = computed(() => selection.value?.anchor);
@@ -286,7 +289,7 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
       ? [...getNodes.value].sort((a, b) => a.computedPosition.y - b.computedPosition.y) : [];
     for (const [index, output] of outputs.entries()) {
       const mime = output.mimeType.split(";")[0].trim().toLowerCase();
-      const kind = subtitleFormat(mime) ? "text" : /^(image|audio|video)\/[a-z\d.+-]+$/.exec(mime)?.[1];
+      const kind = subtitleFormat(mime) || plainTextFormat(mime) ? "text" : /^(image|audio|video)\/[a-z\d.+-]+$/.exec(mime)?.[1];
       if (!kind) throw new Error("此处理结果缺少对应的节点类型");
       const type = `remote-${kind}Node`;
       if (!nodeTypes?.value?.[type]) throw new Error(`请先启用${kindLabels[kind]}节点插件`);
@@ -361,14 +364,19 @@ async function process(selected: MediaTool, source: NodeMediaValue, current: Abo
       const destination = destinations[index];
       const mimeType = item.mimeType.split(";")[0].trim().toLowerCase();
       const format = subtitleFormat(mimeType);
-      const kind = format ? "text" : mimeType.split("/")[0];
+      const plainText = plainTextFormat(mimeType);
+      const kind = format || plainText ? "text" : mimeType.split("/")[0];
       const resultDirectory = `assets/${destination.id}`;
       await workspace.mkdir(resultDirectory);
       temporaryDirectories.push(resultDirectory);
-      const url = `${resultDirectory}/${format ? "content.md" : name}`;
+      const url = `${resultDirectory}/${format || plainText ? "content.md" : name}`;
       await workspace.rename(item.path, url);
       if (format) {
         destination.data = { ...destination.data, textPath: url, subtitleFormat: format };
+        continue;
+      }
+      if (plainText) {
+        destination.data = { ...destination.data, textPath: url };
         continue;
       }
       const output = { dataType: kind.toUpperCase(), value: { url, mimeType } };
