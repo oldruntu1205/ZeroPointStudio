@@ -2,7 +2,7 @@
 name: workflow
 description: 把想法、小说、剧本或领导交办的任务做成视频。用于从零开始或继续已有项目；用户只要有想法、只有故事文本、只有剧本、或只有一条任务指令时都适用。先定处置（任务/想法/小说/剧本），对齐中定类型；风格用一段固定文字锁定，可选出图确认。以引导的方式带着用户往前走，用选项、例子、复述让他自己讲出来，不用开放问题盘问。纯对话、只讨论技能本身时不启动制作。
 metadata:
- version: "4.3.0"
+ version: "4.4.0"
  displayName: 视频制作工作流
  author: ZeroPoint AI Studio
  github: https://github.com/HBAI-Ltd/Toonflow-app
@@ -64,7 +64,7 @@ metadata:
 
 **SOP 就是这一类片子的指南。** 先把选中的那份 SOP 读完，然后每到一个阶段，只读它第六节「方法论调用」里这一阶段列出的 `references/methods/` 文件和节，读到够用为止，不预先全读。方法论文件各自独立、互不引用；SOP 第六节没列的，这一类用不上。
 
-**三类文件不受第六节限制**：写任何生成提示词之前，都读 `references/methods/promptWriting.md`，再读所选模型的结构规则（Seedance 读 `references/methods/formatRules/seedance.md`，MiniMax H3 读 `references/methods/formatRules/minimaxH3.md`，资产图读 `references/methods/formatRules/assets.md`）；写剧本就读 `references/methods/formatRules/script.md`；写分镜和镜头提示词之前，还读 `references/methods/directorCamera.md`，先给每场做机位表，再把机位落到每一镜。
+**三类文件不受第六节限制**：写任何生成提示词之前，都读 `references/methods/promptWriting.md`，再读所选模型的结构规则（Seedance 读 `references/methods/formatRules/seedance.md`，MiniMax H3 读 `references/methods/formatRules/minimaxH3.md`，资产图读 `references/methods/formatRules/assets.md`）；写剧本就读 `references/methods/formatRules/script.md`；写分镜和镜头提示词之前，还读 `references/methods/directorCamera.md`，先给每场做机位表，再把机位落到每一镜；每镜按其中的硬性导演字段与双轨输出（首帧生图词 / 视频运镜词）写全，执行「建立→关系→情绪」三镜一组与禁止连续两镜同景别的约束。项目有双时空、跨时代或专属视听要求时，先把专属导演规则写进项目 `AGENTS.md` 再读回；只有多人走位、空间关系复杂或跨时空同构图的重头戏才考虑白模预演定机位，常规镜头不拖进白模。
 
 **定稿当轮落盘。** 画风、剧本、资产表、每一条提示词，用户认可或你交付的那一轮就写下来：第一步已经看过画布能不能写：能写，每份定稿都同时写工作稿和画布文本节点（名字和位置按 `references/preferences.md`）；写不了，只写工作稿，并且每次落盘都在回复里说一句“画布还没放，先存在工作稿/…”。“还没到那一步”不算写不了。写的是全文，不写“见对话”；一个文件里放几条提示词或几张资产图，每条都是能单独拿去用的全文，不写“同上”。画布节点和工作稿是同一份全文，不缩写、不改写；之后改了其中一处，同一轮把另一处改成一样。新建或重写节点，都从工作稿原样复制全文，不凭记忆重打。写进 `AGENTS.md`、画布节点或工作稿之后，都读回全文和来源逐字比对，有出入就重写，不当成显示问题；发现一处错字，把这一轮写过的节点都核一遍。项目里有状态文件的，每次落盘一起更新。回复里说存在哪，那个位置必须真的打得开。
 
