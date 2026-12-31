@@ -89,8 +89,10 @@ const shotFields = {
   front: z.number().int().min(0).max(1000000).optional(),
   // 镜头备注：这段镜头里的台词或画面说明；监看和全屏预演显示成字幕，镜头表写进备注栏。
   note: z.string().trim().min(1).max(500).optional(),
+  // 当前采用的 take 名称（可选）；备选 take 各自可带名称。
+  takeName: z.string().trim().min(1).max(40).optional(),
   // ACT: 备选 take（最多 16 条）：当前镜头段字段就是正在使用的 take；备选只存机位/轨迹/关键点/跟踪/手持/front。
-  takes: z.array(z.strictObject({ id: identifier, ...cameraTakeFields, front: z.number().int().min(0).max(1000000).optional() })).max(16)
+  takes: z.array(z.strictObject({ id: identifier, name: z.string().trim().min(1).max(40).optional(), ...cameraTakeFields, front: z.number().int().min(0).max(1000000).optional() })).max(16)
     .refine(takes => new Set(takes.map(take => take.id)).size === takes.length, "take ID不能重复").optional(),
 };
 
@@ -125,16 +127,17 @@ export type CameraTracking = z.infer<typeof cameraTrackingSchema>;
 export type SceneCamera = z.infer<typeof cameraTrackSchema>;
 /** 一段取景：镜头段，或机位在镜头段以外时刻的画面。 */
 export type CameraTake = Pick<CameraShot, "frame" | "path" | "aimEnd" | "easing" | "shake" | "shakeRate" | "track" | "keys">;
-export type CameraShotTake = { id: string; frame: CameraFraming; path?: CameraShot["path"]; aimEnd?: CameraShot["aimEnd"]; easing?: CameraShot["easing"]; track?: CameraTracking; keys?: CameraShot["keys"]; shake?: number; shakeRate?: number; front?: number };
+export type CameraShotTake = { id: string; name?: string; frame: CameraFraming; path?: CameraShot["path"]; aimEnd?: CameraShot["aimEnd"]; easing?: CameraShot["easing"]; track?: CameraTracking; keys?: CameraShot["keys"]; shake?: number; shakeRate?: number; front?: number };
 const takeFieldKeys = ["frame", "path", "aimEnd", "easing", "shake", "shakeRate", "track", "keys"] as const;
 function snapshotTake(shot: CameraShot): Omit<CameraShotTake, "id"> {
-  return { ...getCameraTake(shot), ...(shot.front !== undefined ? { front: shot.front } : {}) };
+  return { ...getCameraTake(shot), ...(shot.takeName ? { name: shot.takeName } : {}), ...(shot.front !== undefined ? { front: shot.front } : {}) };
 }
 /** 把当前镜头段（机位/轨迹/关键点/跟踪/手持/front）保存为一条备选 take，当前画面不变。 */
-export function saveShotTake(shot: CameraShot): CameraShot {
+export function saveShotTake(shot: CameraShot, name?: string): CameraShot {
   const takes = shot.takes ?? [];
   if (takes.length >= 16) throw new Error("每个镜头最多保存 16 个备选 take");
-  return { ...shot, takes: [...takes, { id: crypto.randomUUID(), ...snapshotTake(shot) }] };
+  const next = name?.trim() ? { ...shot, takeName: name.trim() } : shot;
+  return { ...next, takes: [...takes, { id: crypto.randomUUID(), ...snapshotTake(next) }] };
 }
 /** 切换到指定备选 take：当前 take 先存回备选列表，再应用目标（含 front）；note 不随 take 切换。 */
 export function switchShotTake(shot: CameraShot, takeId: string): CameraShot {
@@ -145,7 +148,16 @@ export function switchShotTake(shot: CameraShot, takeId: string): CameraShot {
   const next = { ...shot } as CameraShot;
   for (const key of takeFieldKeys) delete (next as Record<string, unknown>)[key];
   delete (next as Record<string, unknown>).front;
-  return { ...next, ...getCameraTake(target), ...(target.front !== undefined ? { front: target.front } : {}), takes: [...takes.filter(take => take.id !== takeId), storedCurrent] };
+  delete (next as Record<string, unknown>).takeName;
+  return { ...next, ...getCameraTake(target), ...(target.front !== undefined ? { front: target.front } : {}), ...(target.name ? { takeName: target.name } : {}), takes: [...takes.filter(take => take.id !== takeId), storedCurrent] };
+}
+/** 设置或清除当前 take 名称（下一个保存/切换时沿用）。 */
+export function setShotTakeName(shot: CameraShot, name?: string): CameraShot {
+  const takeName = name?.trim().slice(0, 40);
+  if (takeName) return { ...shot, takeName };
+  const next = { ...shot };
+  delete (next as Record<string, unknown>).takeName;
+  return next;
 }
 /** 删除一条备选 take，不改当前镜头。 */
 export function deleteShotTake(shot: CameraShot, takeId: string): CameraShot {

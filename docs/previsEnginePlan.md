@@ -1,6 +1,6 @@
 # 白模预演引擎级升级方案（预演音轨、take、光学、口型）
 
-> 状态更新：第一部分“预演音轨”的导出混流已落地（导出面板添加音轨 → 预演小样经宿主 FFmpeg 混流；编辑器内实时预览不播音轨，逐镜白模视频不混音）。第二部分“镜头 take”已落地：取景窗可存当前 take、切换备选（存回当前 take）、删除最后备选、并排对比当前与全部备选画面，Agent 的 worldCameras.takes 支持按镜号 save/switch/delete；take 自定义命名仍待实现。光学、口型/表情仍未实现。
+> 状态更新：第一部分“预演音轨”的导出混流已落地（导出面板添加音轨 → 预演小样经宿主 FFmpeg 混流；编辑器内实时预览不播音轨，逐镜白模视频不混音）。第二部分“镜头 take”已落地：取景窗可给当前/备选 take 命名、存当前 take、切换备选（存回当前 take）、删除最后备选、并排对比当前与全部备选画面；Agent 的 worldCameras.takes 支持按镜号 save（可带 name）/switch/delete。光学、口型/表情仍未实现。
 
 本方案用于承接已完成升级后遗留的引擎级项目。现状证据：`packages/nodes/trumanMap/src/previsVideo.ts` 只编码并封装视频轨；`cameraDocument.ts` 的 `shots` 为单版本镜头段；`sceneStudio.vue` 直接调用 Three.js 渲染，无后处理管线；`performanceDocument.ts` / `characterAnimations.ts` 无表情与 viseme 通道。以下每一项都需单独立项、实现、构建与真实浏览器验证，不能只改文档或伪造状态。
 

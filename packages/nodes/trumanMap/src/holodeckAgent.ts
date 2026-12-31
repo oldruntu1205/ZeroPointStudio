@@ -256,7 +256,7 @@ export const holodeckSchemas = {
       script: z.string().trim().min(1).max(6000).optional().describe("对白：每行“角色：台词”或“【角色】台词”（subjectIds不足两个时按台词里的角色名找场景里的人，找不到的自动新建骨骼人物站好位），括号行是动作说明（“某人走到某人面前/离开/夺门而出”会给骨骼人物加走位）；“角色 OS/（V.O.）”是画外音，镜头留在听的人；“旁白：”切全景；两人朝同一边（理发、开车、并排）自动改成双人前景加各自近景；按每句台词切到说话人的过肩镜头，时长按字数估，台词写进镜头段note做字幕；说台词的骨骼人物自动配“交谈”动作轨（台词·名字）"),
     }).optional().describe("一键分镜：按影视镜头语法自动排“分镜·”机位并剪好（全景交代→中景→近景交替，结尾回全景），全景沿用当前观察视角；之前的“分镜·”机位整组替换，其他机位不动。先于upsert/remove执行"),
     moves: z.array(z.strictObject({ cameraId: identifier, shotId: identifier, move: z.enum(cameraMoveKinds).optional(), size: z.enum(shotSizeKinds).optional(), angle: z.enum(cameraAngleKinds).optional() }).refine(item => !!(item.move || item.size || item.angle), "move、size或angle至少给一个")).max(64).optional().describe("给已有镜头段套运镜/景别（和界面取景窗同一套算法）：move=push推近/pull拉远/truckLeft|truckRight横移/craneUp|craneDown升降/panLeft|panRight摇/orbitLeft|orbitRight环绕40°/zoomIn变焦推/clear回固定机位；size=extremeWide大全/wide全景/medium中景/close近景/closeUp特写（按这段跟踪的人身高算焦段）；angle=eye平视/high俯拍/low仰拍/overhead顶拍/dutch荷兰角（倾斜15°，再给一次扶正）。用户说“第3镜改成推镜”时按program的number找到cameraId和shotId。先size后move"),
-    takes: z.array(z.strictObject({ number: z.number().int().min(1).max(240).describe("成片镜号，和镜头表/program.number一致"), action: z.enum(["save", "switch", "delete"]), takeId: identifier.optional().describe("switch/delete 的备选 take id；不给时 switch 取第一条、delete 取最后一条") })).max(32).optional().describe("镜头 take：save 把当前机位/轨迹/关键点/跟踪/手持/front 存为备选（最多16条）；switch 切到指定/第一条备选并把当前 take 存回；delete 删除指定/最后一条备选；不改变镜头时段与note"),
+    takes: z.array(z.strictObject({ number: z.number().int().min(1).max(240).describe("成片镜号，和镜头表/program.number一致"), action: z.enum(["save", "switch", "delete"]), takeId: identifier.optional().describe("switch/delete 的备选 take id；不给时 switch 取第一条、delete 取最后一条"), name: z.string().trim().min(1).max(40).optional().describe("save 时给当前/备选 take 起名（可选）") })).max(32).optional().describe("镜头 take：save 把当前机位/轨迹/关键点/跟踪/手持/front 存为备选（最多16条，可带 name）；switch 切到指定/第一条备选并把当前 take 存回；delete 删除指定/最后一条备选；不改变镜头时段与note"),
     format: z.enum(["16:9", "2.39:1", "1.85:1", "4:3", "9:16"]).optional().describe("成片画幅：16:9横屏（默认）、2.39:1电影宽银幕、1.85:1遮幅、4:3、9:16竖屏短剧。用户说竖屏、短剧、抖音、宽银幕时设置；先于coverage执行（竖屏分镜的全景会放宽焦段）"),
   }).refine(value => !!(value.upsert?.length || value.remove?.length || value.folders || value.coverage || value.moves?.length || value.takes?.length || value.format), "至少提供upsert、remove、folders、coverage、moves、takes或format之一"),
   worldImportAsset: z.strictObject({
@@ -906,7 +906,7 @@ export function createHolodeckDraft(options: DraftOptions) {
       const shot = camera?.shots?.find(entry => entry.id === row.shotId);
       if (!camera || !shot) throw new Error(`第${item.number}镜找不到对应的镜头段`);
       const update = (next: typeof shot) => ({ ...camera, shots: camera.shots!.map(entry => entry.id === shot.id ? next : entry) });
-      if (item.action === "save") cameras[index] = update(saveShotTake(shot));
+      if (item.action === "save") cameras[index] = update(saveShotTake(shot, item.name));
       else {
         const takeId = item.takeId ?? (item.action === "switch" ? shot.takes?.[0]?.id : shot.takes?.at(-1)?.id);
         if (!takeId) throw new Error(`第${item.number}镜没有备选 take`);
@@ -923,7 +923,7 @@ export function createHolodeckDraft(options: DraftOptions) {
     const { timeline: _timeline, cameras: _cameras, ...rest } = draft;
     commit({ ...rest, ...(castObjects ? { objects: castObjects } : {}), ...(talking?.life ? { life: talking.life } : {}), ...(film ? { film } : {}), ...(cameras.length ? { cameras } : {}), ...(timeline ? { timeline } : {}) });
     const seconds = Math.max(minFilmSeconds, getCamerasDuration(cameras));
-    return { revision: revision(), cameras: cameras.map(camera => ({ id: camera.id, name: camera.name, shots: (camera.shots ?? []).map(shot => ({ id: shot.id, start: shot.start, end: shot.end, path: shot.path?.length ?? 0, track: shot.track?.objectId ?? (shot.track ? "point" : undefined), takes: (shot.takes ?? []).map(take => take.id) })) })), program: numberedProgram(cameras, seconds, draft.objects, getRouteAxes(draft)), applied: false, ...(castNames.length ? { castCreated: castNames, castNote: "按台词新建了这些骨骼人物并站好位，需要调整站位用updateObject" } : {}) };
+    return { revision: revision(), cameras: cameras.map(camera => ({ id: camera.id, name: camera.name, shots: (camera.shots ?? []).map(shot => ({ id: shot.id, start: shot.start, end: shot.end, path: shot.path?.length ?? 0, track: shot.track?.objectId ?? (shot.track ? "point" : undefined), takeName: shot.takeName, takes: (shot.takes ?? []).map(take => ({ id: take.id, ...(take.name ? { name: take.name } : {}) })) })) })), program: numberedProgram(cameras, seconds, draft.objects, getRouteAxes(draft)), applied: false, ...(castNames.length ? { castCreated: castNames, castNote: "按台词新建了这些骨骼人物并站好位，需要调整站位用updateObject" } : {}) };
   });
 
   // ---------- 导演工具：弱模型也能用的演绎与镜头“技能” ----------

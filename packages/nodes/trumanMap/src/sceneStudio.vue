@@ -70,7 +70,7 @@
         @cameraMove="applyCameraMove" @shotSize="applyShotSize" @cameraAngle="applyCameraAngle" :hasPath="!!editTake?.path" :roll="monitorFraming?.roll ?? 0" :tracking="activeTrack?.mode ?? ''" :trackName="trackName" :trackPicking="trackPicking" :drawingPath="cameraPathDrawing" :trackSmooth="activeTrack?.smooth ?? trackingDefaults.smooth" :trackDeadzone="activeTrack?.deadzone ?? trackingDefaults.deadzone" :trackLimit="activeTrack?.limit ?? trackingDefaults.limit" :trackStabilize="activeTrack?.stabilize ?? trackingDefaults.stabilize" @trackSettings="setTrackingSettings" :shake="editTake?.shake ?? 0" :shakeRate="editTake?.shakeRate ?? 1" :hasShot="!!editTake" :keyActive="!!selectedShotKey && selectedShotKey.cameraId === monitorCamera.id" :easeInOut="editTake?.easing !== 'linear'" @shotFeel="setShotFeel"
         @canvas="setViewfinderCanvas" @gestureStart="beginCameraGesture" @gesture="moveCameraGesture" @gestureEnd="finishCameraGesture" @gestureCancel="cancelCameraGesture" @expand="setFilmPreview(true)"
         @track="toggleCameraTracking" @trackMode="setTrackingMode" @drawPath="toggleCameraPathDrawing" @addKey="addShotKeyAtPlayhead" @clearPath="clearCameraPath"
-        :takes="editTake?.takes ?? []" @saveTake="saveCurrentShotTake" @switchTake="switchCurrentShotTake" @deleteTake="deleteCurrentShotTake" @compareTake="compareCurrentShotTakes" />
+        :takes="editTake?.takes ?? []" :takeName="editTake?.takeName ?? ''" @saveTake="saveCurrentShotTake" @switchTake="switchCurrentShotTake" @deleteTake="deleteCurrentShotTake" @compareTake="compareCurrentShotTakes" @nameTake="setCurrentShotTakeName" />
     </transition>
     <transition v-bind="panelTransition">
       <cameraViewfinder v-if="viewfinderVisible" monitor storageKey="trumanMap.monitor" :defaultRight="16" :defaultTop="236" :name="programLabel" :aspect="filmAspectValue" :format="filmFormat" :formats="filmFormatItems" @format="setFilmFormatChoice" :color="programCamera ? cameraColor(programCamera.id) : '#8d9399'" :focalLength="programFraming?.focalLength ?? 35" :rangeLabel="filmClockLabel" :recording="timelineRunning" :caption="programCaption" @canvas="setMonitorCanvas" @expand="setFilmPreview(true)" />
@@ -383,7 +383,7 @@ import performancePointEditor from "./performancePointEditor.vue";
 import cameraViewfinder, { type ViewfinderDelta } from "./cameraViewfinder.vue";
 import cameraAnchorEditor from "./cameraAnchorEditor.vue";
 import cameraKeyEditor from "./cameraKeyEditor.vue";
-import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, sampleCameraTake, setCameraTakePath, updateCameraTake, zoomCamera, saveShotTake, switchShotTake, deleteShotTake, type CameraFraming, type SceneCamera } from "./cameraDocument";
+import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, sampleCameraTake, setCameraTakePath, updateCameraTake, zoomCamera, saveShotTake, switchShotTake, deleteShotTake, setShotTakeName, type CameraFraming, type SceneCamera } from "./cameraDocument";
 import type { TimelineFolder } from "./sceneDocument";
 import { agentTouchedObjectIds, mergeSceneEdits } from "./sceneMerge";
 import performanceTimeline, { type TimelineItem } from "./performanceTimeline.vue";
@@ -2476,6 +2476,11 @@ function deleteCurrentShotTake(takeId: string) {
   if (!camera || !editTake.value) return;
   updateShotTake(camera.id, shot => deleteShotTake(shot, takeId));
 }
+function setCurrentShotTakeName(name: string) {
+  const camera = monitorCamera.value;
+  if (!camera || !editTake.value) return;
+  updateShotTake(camera.id, shot => setShotTakeName(shot, name));
+}
 const compareVisible = ref(false);
 const compareLoading = ref(false);
 const compareFrames = ref<{ label: string; url: string }[]>([]);
@@ -2494,7 +2499,7 @@ async function compareCurrentShotTakes() {
     const progress = Math.min(1, Math.max(0, (filmTime.value - shot.start) / Math.max(0.001, shot.end - shot.start)));
     const frames: { label: string; blob: Blob }[] = [{ label: translate("当前 take"), blob: await viewport.capture(sampleCameraTake(shot, progress), 640, "image/jpeg") }];
     for (const [index, take] of (shot.takes ?? []).entries()) {
-      frames.push({ label: `Take ${index + 2}`, blob: await viewport.capture(sampleCameraTake(take, progress), 640, "image/jpeg") });
+      frames.push({ label: take.name ?? `Take ${index + 2}`, blob: await viewport.capture(sampleCameraTake(take, progress), 640, "image/jpeg") });
     }
     clearCompareFrames();
     compareFrames.value = frames.map(frame => ({ label: frame.label, url: URL.createObjectURL(frame.blob) }));
