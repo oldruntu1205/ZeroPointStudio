@@ -9,7 +9,7 @@ export const sequenceTools = markMessages([
   ], { icon: IconMovie, outputs: [{ mimeType: "video/mp4", label: "合成成片" }], attachmentsRequired: false }),
 ]);
 
-type TimelineVideoClip = { source: string; start?: number; end?: number };
+type TimelineVideoClip = { source: string; start?: number; end?: number; fadeIn?: number; fadeOut?: number };
 type TimelineAudioClip = { source: string; start?: number; end?: number; offset?: number; volume?: number };
 type Timeline = { video?: TimelineVideoClip[]; audio?: TimelineAudioClip[] };
 
@@ -46,7 +46,7 @@ async function timelineCompose(job: VideoJob) {
   const cmd = command();
   const rate = videoFrameRate(video)?.expression ?? "30";
   let nextInput = 1; // 输入 0 是工具来源视频；时间线里的素材统一从 1 起单独添加，不复用它。
-  const videoInputs: { index: number; start: number; end: number; duration: number; audio: boolean }[] = [];
+  const videoInputs: { index: number; start: number; end: number; duration: number; audio: boolean; fadeIn: number; fadeOut: number }[] = [];
   for (const [index, clip] of timeline.video!.entries()) {
     if (!clip || typeof clip !== "object") throw new Error(`第 ${index + 1} 个视频片段格式无效`);
     const source = safePath(clip?.source, `第 ${index + 1} 个视频片段`);
@@ -60,9 +60,12 @@ async function timelineCompose(job: VideoJob) {
     const start = finiteNumber(clip.start, `第 ${index + 1} 个视频片段 start`) ?? 0;
     const end = finiteNumber(clip.end, `第 ${index + 1} 个视频片段 end`) ?? total;
     if (start < 0 || end > total + 0.001 || end <= start) throw new Error(`第 ${index + 1} 个视频片段区间必须在 0–${total.toFixed(2)} 秒内且 end 大于 start`);
+    const fadeIn = finiteNumber(clip.fadeIn, `第 ${index + 1} 个视频片段 fadeIn`) ?? 0;
+    const fadeOut = finiteNumber(clip.fadeOut, `第 ${index + 1} 个视频片段 fadeOut`) ?? 0;
+    if (fadeIn < 0 || fadeOut < 0 || fadeIn + fadeOut > end - start + 0.001) throw new Error(`第 ${index + 1} 个视频片段 fadeIn/fadeOut 不能为负且合计不能超过片段时长`);
     cmd.input(source);
     const audio = info.streams.some(stream => stream.codec_type === "audio");
-    videoInputs.push({ index: nextInput++, start, end, duration: end - start, audio });
+    videoInputs.push({ index: nextInput++, start, end, duration: end - start, audio, fadeIn, fadeOut });
   }
   const audioTracks: { index: number; start: number; end: number; offset: number; volume: number }[] = [];
   for (const [index, track] of (timeline.audio ?? []).entries()) {
@@ -92,9 +95,13 @@ async function timelineCompose(job: VideoJob) {
   const sound = audioTracks.length > 0 || videoInputs.some(clip => clip.audio);
   for (const [index, clip] of videoInputs.entries()) {
     const range = `start=${clip.start}:end=${clip.end}`;
-    graph.push(`[${clip.index}:v:0]trim=${range},setpts=PTS-STARTPTS,${fitSize(evenWidth, evenHeight)},fps=${rate},format=yuv420p[v${index}]`);
+    const fades = [
+      clip.fadeIn > 0 ? `fade=t=in:st=0:d=${clip.fadeIn}` : "",
+      clip.fadeOut > 0 ? `fade=t=out:st=${Math.max(0, clip.duration - clip.fadeOut)}:d=${clip.fadeOut}` : "",
+    ].filter(Boolean).join(",");
+    graph.push(`[${clip.index}:v:0]trim=${range},setpts=PTS-STARTPTS${fades ? `,${fades}` : ""},${fitSize(evenWidth, evenHeight)},fps=${rate},format=yuv420p[v${index}]`);
     if (sound) graph.push(clip.audio
-      ? `[${clip.index}:a:0]atrim=${range},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo[a${index}]`
+      ? `[${clip.index}:a:0]atrim=${range},asetpts=PTS-STARTPTS,aresample=48000,aformat=channel_layouts=stereo${clip.fadeIn > 0 ? `,afade=t=in:st=0:d=${clip.fadeIn}` : ""}${clip.fadeOut > 0 ? `,afade=t=out:st=${Math.max(0, clip.duration - clip.fadeOut)}:d=${clip.fadeOut}` : ""}[a${index}]`
       : `anullsrc=r=48000:cl=stereo,atrim=duration=${clip.duration.toFixed(3)},asetpts=PTS-STARTPTS[a${index}]`);
   }
   graph.push(`${videoInputs.map((_, index) => `[v${index}]${sound ? `[a${index}]` : ""}`).join("")}concat=n=${videoInputs.length}:v=1:a=${Number(sound)}[v]${sound ? "[acat]" : ""}`);
