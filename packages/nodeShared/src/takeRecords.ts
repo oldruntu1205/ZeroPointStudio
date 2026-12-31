@@ -21,6 +21,15 @@ export function takeRecordPath(nodeId: string, outputPath: string) {
   return `assets/${nodeId}/takes/${name}.json`;
 }
 
+const sensitiveKey = /api[-_]?key|token|secret|password|credential|authorization/i;
+function cleanValue(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(cleanValue);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).filter(([key]) => !sensitiveKey.test(key)).map(([key, item]) => [key, cleanValue(item)]));
+  }
+  return value;
+}
+
 /** 写元数据失败不阻断生成：元数据非必需，已生成结果照常交付。 */
 export async function writeTakeRecord(files: WorkspaceFiles, nodeId: string, input: TakeRecordInput) {
   try {
@@ -36,7 +45,7 @@ export async function writeTakeRecord(files: WorkspaceFiles, nodeId: string, inp
       ...(prompt ? { prompt } : {}),
       ...(input.providerId ? { providerId: input.providerId } : {}),
       ...(input.modelId ? { modelId: input.modelId } : {}),
-      ...(input.settings ? { settings: input.settings } : {}),
+      ...(input.settings ? { settings: cleanValue(input.settings) as Record<string, unknown> } : {}),
       ...(input.referencePaths?.length ? { referencePaths: input.referencePaths.slice(0, 64) } : {}),
       createdAt: new Date().toISOString(),
     };

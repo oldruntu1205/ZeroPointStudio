@@ -70,7 +70,7 @@
         @cameraMove="applyCameraMove" @shotSize="applyShotSize" @cameraAngle="applyCameraAngle" :hasPath="!!editTake?.path" :roll="monitorFraming?.roll ?? 0" :tracking="activeTrack?.mode ?? ''" :trackName="trackName" :trackPicking="trackPicking" :drawingPath="cameraPathDrawing" :trackSmooth="activeTrack?.smooth ?? trackingDefaults.smooth" :trackDeadzone="activeTrack?.deadzone ?? trackingDefaults.deadzone" :trackLimit="activeTrack?.limit ?? trackingDefaults.limit" :trackStabilize="activeTrack?.stabilize ?? trackingDefaults.stabilize" @trackSettings="setTrackingSettings" :shake="editTake?.shake ?? 0" :shakeRate="editTake?.shakeRate ?? 1" :hasShot="!!editTake" :keyActive="!!selectedShotKey && selectedShotKey.cameraId === monitorCamera.id" :easeInOut="editTake?.easing !== 'linear'" @shotFeel="setShotFeel"
         @canvas="setViewfinderCanvas" @gestureStart="beginCameraGesture" @gesture="moveCameraGesture" @gestureEnd="finishCameraGesture" @gestureCancel="cancelCameraGesture" @expand="setFilmPreview(true)"
         @track="toggleCameraTracking" @trackMode="setTrackingMode" @drawPath="toggleCameraPathDrawing" @addKey="addShotKeyAtPlayhead" @clearPath="clearCameraPath"
-        :takes="editTake?.takes ?? []" @saveTake="saveCurrentShotTake" @switchTake="switchCurrentShotTake" @deleteTake="deleteCurrentShotTake" />
+        :takes="editTake?.takes ?? []" @saveTake="saveCurrentShotTake" @switchTake="switchCurrentShotTake" @deleteTake="deleteCurrentShotTake" @compareTake="compareCurrentShotTakes" />
     </transition>
     <transition v-bind="panelTransition">
       <cameraViewfinder v-if="viewfinderVisible" monitor storageKey="trumanMap.monitor" :defaultRight="16" :defaultTop="236" :name="programLabel" :aspect="filmAspectValue" :format="filmFormat" :formats="filmFormatItems" @format="setFilmFormatChoice" :color="programCamera ? cameraColor(programCamera.id) : '#8d9399'" :focalLength="programFraming?.focalLength ?? 35" :rangeLabel="filmClockLabel" :recording="timelineRunning" :caption="programCaption" @canvas="setMonitorCanvas" @expand="setFilmPreview(true)" />
@@ -333,12 +333,21 @@
     <transition v-bind="panelTransition">
       <div v-if="dragOver" class="dropDirection">{{ assetDragMessage }}</div>
     </transition>
+    <el-dialog v-model="compareVisible" class="takeCompareDialog" title="镜头 take 对比" width="min(1100px, calc(100vw - 32px))" appendToBody destroy-on-close @closed="clearCompareFrames">
+      <p v-if="compareLoading" class="takeCompareHint">正在按当前播放位置渲染各 take 画面…</p>
+      <div v-else class="takeCompareGrid">
+        <figure v-for="frame in compareFrames" :key="frame.url">
+          <img :src="frame.url" :alt="frame.label" />
+          <figcaption>{{ frame.label }}</figcaption>
+        </figure>
+      </div>
+    </el-dialog>
 </div>
 </template>
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
-import { ElButton, ElCheckbox, ElIcon, ElPopover, ElProgress, ElSlider, ElSwitch } from "element-plus";
+import { ElButton, ElCheckbox, ElDialog, ElIcon, ElPopover, ElProgress, ElSlider, ElSwitch } from "element-plus";
 import { markMessages, t, translate } from "@toonflow/i18n/vue";
 import { IconTableExport, IconCut, IconX, IconSparkles, IconPackage, IconArrowUp, IconArrowBackUp, IconArrowForwardUp, IconPlayerPause, IconCopy, IconTrash, IconLoader2, IconFocusCentered, IconChevronUp, IconChevronDown, IconChevronLeft, IconChevronRight, IconRotate, IconTiltShift, IconArrowsDiagonal, IconArrowBarDown, IconFeather, IconEye, IconEyeOff } from "@tabler/icons-vue";
 import { IconMountain, IconRipple, IconSun, IconDiamond, IconSnowflake, IconBrush, IconCloud, IconCloudRain, IconMist, IconWind, IconWorld, IconClock, IconBolt, IconRainbow, IconMeteor } from "@tabler/icons-vue";
@@ -374,7 +383,7 @@ import performancePointEditor from "./performancePointEditor.vue";
 import cameraViewfinder, { type ViewfinderDelta } from "./cameraViewfinder.vue";
 import cameraAnchorEditor from "./cameraAnchorEditor.vue";
 import cameraKeyEditor from "./cameraKeyEditor.vue";
-import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, setCameraTakePath, updateCameraTake, zoomCamera, saveShotTake, switchShotTake, deleteShotTake, type CameraFraming, type SceneCamera } from "./cameraDocument";
+import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, sampleCameraTake, setCameraTakePath, updateCameraTake, zoomCamera, saveShotTake, switchShotTake, deleteShotTake, type CameraFraming, type SceneCamera } from "./cameraDocument";
 import type { TimelineFolder } from "./sceneDocument";
 import { agentTouchedObjectIds, mergeSceneEdits } from "./sceneMerge";
 import performanceTimeline, { type TimelineItem } from "./performanceTimeline.vue";
@@ -2466,6 +2475,35 @@ function deleteCurrentShotTake(takeId: string) {
   const camera = monitorCamera.value;
   if (!camera || !editTake.value) return;
   updateShotTake(camera.id, shot => deleteShotTake(shot, takeId));
+}
+const compareVisible = ref(false);
+const compareLoading = ref(false);
+const compareFrames = ref<{ label: string; url: string }[]>([]);
+function clearCompareFrames() {
+  for (const frame of compareFrames.value) URL.revokeObjectURL(frame.url);
+  compareFrames.value = [];
+}
+/** 并排对比当前 take 与备选 take 在当前播放位置的画面；只读截图，不改场景。 */
+async function compareCurrentShotTakes() {
+  const camera = monitorCamera.value;
+  const shot = editTake.value;
+  if (!viewport || !camera || !shot || cameraLocked.value || compareLoading.value) return;
+  compareLoading.value = true;
+  compareVisible.value = true;
+  try {
+    const progress = Math.min(1, Math.max(0, (filmTime.value - shot.start) / Math.max(0.001, shot.end - shot.start)));
+    const frames: { label: string; blob: Blob }[] = [{ label: translate("当前 take"), blob: await viewport.capture(sampleCameraTake(shot, progress), 640, "image/jpeg") }];
+    for (const [index, take] of (shot.takes ?? []).entries()) {
+      frames.push({ label: `Take ${index + 2}`, blob: await viewport.capture(sampleCameraTake(take, progress), 640, "image/jpeg") });
+    }
+    clearCompareFrames();
+    compareFrames.value = frames.map(frame => ({ label: frame.label, url: URL.createObjectURL(frame.blob) }));
+  } catch (error) {
+    compareVisible.value = false;
+    fail(error);
+  } finally {
+    compareLoading.value = false;
+  }
 }
 // 取景窗里没有选中机位就动手时，自动接管当前成片机位。
 function ensureCameraSelection() {
@@ -6237,5 +6275,15 @@ defineExpose({ flushView, stageProbe: () => viewport?.createStageProbe(), hostRe
 .pasteScriptPopover .pasteScript { display: grid; gap: 8px;
   textarea { box-sizing: border-box; width: 100%; min-height: 120px; padding: 8px; border: 1px solid var(--el-border-color); border-radius: 6px; background: var(--el-fill-color-blank); color: var(--el-text-color-primary); font: inherit; font-size: 12px; line-height: 1.5; resize: vertical; outline: none; &:focus { border-color: var(--el-color-primary); } }
   button { justify-self: end; height: 28px; padding: 0 14px; border: 0; border-radius: 6px; background: var(--el-color-primary); color: #fff; font-size: 12px; font-weight: 600; cursor: pointer; &:disabled { opacity: 0.5; cursor: default; } }
+}
+</style>
+
+<style lang="scss">
+.takeCompareDialog {
+  .takeCompareHint { margin: 0; color: var(--el-text-color-secondary); font-size: 12px; }
+  .takeCompareGrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+  figure { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+  img { display: block; width: 100%; border-radius: 6px; }
+  figcaption { text-align: center; color: var(--el-text-color-secondary); font-size: 12px; }
 }
 </style>

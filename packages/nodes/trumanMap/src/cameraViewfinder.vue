@@ -71,6 +71,7 @@
                   <button type="button" :disabled="disabled || !hasShot" title="把当前机位/轨迹/关键点/跟踪/手持保存为备选 take；当前画面不变" @click="emit('saveTake')">存当前</button>
                   <button v-for="(take, index) in takes" :key="take.id" type="button" :disabled="disabled || !hasShot" :title="'切换到备选 take ' + (index + 2) + '（当前 take 会存回备选）'" @click="emit('switchTake', take.id)">T{{ index + 2 }}</button>
                   <button v-if="takes.length" type="button" :disabled="disabled || !hasShot" title="删除最后一个备选 take（不改当前镜头）" @click="emit('deleteTake', takes[takes.length - 1]!.id)">删</button>
+                  <button v-if="takes.length" type="button" :disabled="disabled || !hasShot" title="并排对比当前 take 与备选 take 在当前位置的画面" @click="emit('compareTake')">对比</button>
                 </div>
               </div>
             </div>
@@ -151,7 +152,7 @@ const shotSizes = markMessages([
   { kind: "close", name: "近景", title: "近景：胸部以上" }, { kind: "closeUp", name: "特写", title: "特写：脸部" },
 ] as const);
 const emit = defineEmits<{ format: [key: string]; cameraAngle: [kind: string]; shotSize: [kind: string]; cameraMove: [kind: string]; canvas: [canvas: HTMLCanvasElement | null]; gestureStart: []; gesture: [delta: ViewfinderDelta]; gestureEnd: []; gestureCancel: []; expand: [];
-  track: []; trackMode: [mode: "aim" | "follow"]; trackSettings: [patch: { smooth?: number; deadzone?: number; limit?: number; stabilize?: number }, live: boolean]; shotFeel: [patch: { shake?: number; shakeRate?: number; easing?: "smooth" | "linear" }, live: boolean]; drawPath: []; addKey: []; clearPath: []; saveTake: []; switchTake: [id: string]; deleteTake: [id: string] }>();
+  track: []; trackMode: [mode: "aim" | "follow"]; trackSettings: [patch: { smooth?: number; deadzone?: number; limit?: number; stabilize?: number }, live: boolean]; shotFeel: [patch: { shake?: number; shakeRate?: number; easing?: "smooth" | "linear" }, live: boolean]; drawPath: []; addKey: []; clearPath: []; saveTake: []; switchTake: [id: string]; deleteTake: [id: string]; compareTake: [] }>();
 
 const storageKey = props.storageKey;
 const headerHeight = 28, inset = 4, margin = 8, wheelIdleMs = 220;
