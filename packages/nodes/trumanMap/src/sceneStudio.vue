@@ -69,7 +69,8 @@
       <cameraViewfinder v-if="viewfinderVisible && monitorCamera" class="cameraViewfinder" :aspect="filmAspectValue" :name="monitorCamera.name" :color="cameraColor(monitorCamera.id)" :focalLength="viewfinderFocalLength" :rangeLabel="monitorRangeLabel" :recording="timelineRunning" :disabled="cameraLocked"
         @cameraMove="applyCameraMove" @shotSize="applyShotSize" @cameraAngle="applyCameraAngle" :hasPath="!!editTake?.path" :roll="monitorFraming?.roll ?? 0" :tracking="activeTrack?.mode ?? ''" :trackName="trackName" :trackPicking="trackPicking" :drawingPath="cameraPathDrawing" :trackSmooth="activeTrack?.smooth ?? trackingDefaults.smooth" :trackDeadzone="activeTrack?.deadzone ?? trackingDefaults.deadzone" :trackLimit="activeTrack?.limit ?? trackingDefaults.limit" :trackStabilize="activeTrack?.stabilize ?? trackingDefaults.stabilize" @trackSettings="setTrackingSettings" :shake="editTake?.shake ?? 0" :shakeRate="editTake?.shakeRate ?? 1" :hasShot="!!editTake" :keyActive="!!selectedShotKey && selectedShotKey.cameraId === monitorCamera.id" :easeInOut="editTake?.easing !== 'linear'" @shotFeel="setShotFeel"
         @canvas="setViewfinderCanvas" @gestureStart="beginCameraGesture" @gesture="moveCameraGesture" @gestureEnd="finishCameraGesture" @gestureCancel="cancelCameraGesture" @expand="setFilmPreview(true)"
-        @track="toggleCameraTracking" @trackMode="setTrackingMode" @drawPath="toggleCameraPathDrawing" @addKey="addShotKeyAtPlayhead" @clearPath="clearCameraPath" />
+        @track="toggleCameraTracking" @trackMode="setTrackingMode" @drawPath="toggleCameraPathDrawing" @addKey="addShotKeyAtPlayhead" @clearPath="clearCameraPath"
+        :takes="editTake?.takes ?? []" @saveTake="saveCurrentShotTake" @switchTake="switchCurrentShotTake" @deleteTake="deleteCurrentShotTake" />
     </transition>
     <transition v-bind="panelTransition">
       <cameraViewfinder v-if="viewfinderVisible" monitor storageKey="trumanMap.monitor" :defaultRight="16" :defaultTop="236" :name="programLabel" :aspect="filmAspectValue" :format="filmFormat" :formats="filmFormatItems" @format="setFilmFormatChoice" :color="programCamera ? cameraColor(programCamera.id) : '#8d9399'" :focalLength="programFraming?.focalLength ?? 35" :rangeLabel="filmClockLabel" :recording="timelineRunning" :caption="programCaption" @canvas="setMonitorCanvas" @expand="setFilmPreview(true)" />
@@ -373,7 +374,7 @@ import performancePointEditor from "./performancePointEditor.vue";
 import cameraViewfinder, { type ViewfinderDelta } from "./cameraViewfinder.vue";
 import cameraAnchorEditor from "./cameraAnchorEditor.vue";
 import cameraKeyEditor from "./cameraKeyEditor.vue";
-import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, setCameraTakePath, updateCameraTake, zoomCamera, type CameraFraming, type SceneCamera } from "./cameraDocument";
+import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, setCameraTakePath, updateCameraTake, zoomCamera, saveShotTake, switchShotTake, deleteShotTake, type CameraFraming, type SceneCamera } from "./cameraDocument";
 import type { TimelineFolder } from "./sceneDocument";
 import { agentTouchedObjectIds, mergeSceneEdits } from "./sceneMerge";
 import performanceTimeline, { type TimelineItem } from "./performanceTimeline.vue";
@@ -2434,6 +2435,31 @@ function removeCameraShot(id: string, shotId: string) {
   if (!camera || cameraLocked.value) return;
   cancelCameraGesture();
   if (changeCamera(withoutCameraShot(camera, shotId)) && selectedShotId.value === shotId) selectedShotId.value = "";
+}
+function updateShotTake(id: string, update: (shot: CameraShot) => CameraShot) {
+  const shotId = editTake.value?.id;
+  const camera = getStoredCamera(id);
+  if (!shotId || !camera || cameraLocked.value) return;
+  try { changeCamera({ ...camera, shots: camera.shots?.map(shot => shot.id === shotId ? update(shot) : shot) }); }
+  catch (error) { fail(error); }
+}
+function saveCurrentShotTake() {
+  const camera = monitorCamera.value;
+  if (!camera || !editTake.value) return;
+  updateShotTake(camera.id, saveShotTake);
+  notice.value = translate("已保存当前镜头为备选 take");
+}
+function switchCurrentShotTake(takeId: string) {
+  const camera = monitorCamera.value;
+  if (!camera || !editTake.value) return;
+  cancelCameraGesture();
+  updateShotTake(camera.id, shot => switchShotTake(shot, takeId));
+  notice.value = translate("已切换镜头 take");
+}
+function deleteCurrentShotTake(takeId: string) {
+  const camera = monitorCamera.value;
+  if (!camera || !editTake.value) return;
+  updateShotTake(camera.id, shot => deleteShotTake(shot, takeId));
 }
 // 取景窗里没有选中机位就动手时，自动接管当前成片机位。
 function ensureCameraSelection() {

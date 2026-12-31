@@ -71,7 +71,7 @@ export const trackingDefaults = { smooth: 0.4, deadzone: 0, limit: 180, stabiliz
 
 // ACT: 一段镜头只有一个画面frame，再加一条划出来的机位轨迹path：这段时间里机位沿轨迹从头走到尾，镜头始终对着注视点；
 // aimEnd是这段镜头结束时的注视点（摇镜）；焦段、转向、翻滚的变化都写在关键点keys里。
-const shotFields = {
+const cameraTakeFields = {
   frame: cameraFramingSchema,
   path: z.array(pathPoint).min(2).max(maxPathPoints).optional(),
   aimEnd: vector.optional(),
@@ -82,10 +82,16 @@ const shotFields = {
   // 手持感：shake是晃动强度（0–1），shakeRate是晃动节奏倍数；按时间生成，拖播放头时画面稳定可复现。
   shake: z.number().finite().min(0).max(1).optional(),
   shakeRate: z.number().finite().min(0.25).max(4).optional(),
+};
+const shotFields = {
+  ...cameraTakeFields,
   // 几台机位的镜头段时间重叠时，成片播front大的那段（在成片行里点选决定）。
   front: z.number().int().min(0).max(1000000).optional(),
   // 镜头备注：这段镜头里的台词或画面说明；监看和全屏预演显示成字幕，镜头表写进备注栏。
   note: z.string().trim().min(1).max(500).optional(),
+  // ACT: 备选 take（最多 16 条）：当前镜头段字段就是正在使用的 take；备选只存机位/轨迹/关键点/跟踪/手持/front。
+  takes: z.array(z.strictObject({ id: identifier, ...cameraTakeFields, front: z.number().int().min(0).max(1000000).optional() })).max(16)
+    .refine(takes => new Set(takes.map(take => take.id)).size === takes.length, "take ID不能重复").optional(),
 };
 
 export const cameraShotSchema = z.strictObject({
@@ -119,6 +125,32 @@ export type CameraTracking = z.infer<typeof cameraTrackingSchema>;
 export type SceneCamera = z.infer<typeof cameraTrackSchema>;
 /** 一段取景：镜头段，或机位在镜头段以外时刻的画面。 */
 export type CameraTake = Pick<CameraShot, "frame" | "path" | "aimEnd" | "easing" | "shake" | "shakeRate" | "track" | "keys">;
+export type CameraShotTake = { id: string; frame: CameraFraming; path?: CameraShot["path"]; aimEnd?: CameraShot["aimEnd"]; easing?: CameraShot["easing"]; track?: CameraTracking; keys?: CameraShot["keys"]; shake?: number; shakeRate?: number; front?: number };
+const takeFieldKeys = ["frame", "path", "aimEnd", "easing", "shake", "shakeRate", "track", "keys"] as const;
+function snapshotTake(shot: CameraShot): Omit<CameraShotTake, "id"> {
+  return { ...getCameraTake(shot), ...(shot.front !== undefined ? { front: shot.front } : {}) };
+}
+/** 把当前镜头段（机位/轨迹/关键点/跟踪/手持/front）保存为一条备选 take，当前画面不变。 */
+export function saveShotTake(shot: CameraShot): CameraShot {
+  const takes = shot.takes ?? [];
+  if (takes.length >= 16) throw new Error("每个镜头最多保存 16 个备选 take");
+  return { ...shot, takes: [...takes, { id: crypto.randomUUID(), ...snapshotTake(shot) }] };
+}
+/** 切换到指定备选 take：当前 take 先存回备选列表，再应用目标（含 front）；note 不随 take 切换。 */
+export function switchShotTake(shot: CameraShot, takeId: string): CameraShot {
+  const takes = shot.takes ?? [];
+  const target = takes.find(take => take.id === takeId);
+  if (!target) return shot;
+  const storedCurrent: CameraShotTake = { id: crypto.randomUUID(), ...snapshotTake(shot) };
+  const next = { ...shot } as CameraShot;
+  for (const key of takeFieldKeys) delete (next as Record<string, unknown>)[key];
+  delete (next as Record<string, unknown>).front;
+  return { ...next, ...getCameraTake(target), ...(target.front !== undefined ? { front: target.front } : {}), takes: [...takes.filter(take => take.id !== takeId), storedCurrent] };
+}
+/** 删除一条备选 take，不改当前镜头。 */
+export function deleteShotTake(shot: CameraShot, takeId: string): CameraShot {
+  return { ...shot, ...(shot.takes?.some(take => take.id === takeId) ? { takes: shot.takes.filter(take => take.id !== takeId) } : {}) };
+}
 /** 取样出来的画面：有关键点时带up（画面上方向），整圈翻滚、翻跟头都能表示；存回文档前用toFraming去掉。 */
 export type CameraPose = CameraFraming & { up?: Vector };
 export function toFraming(pose: CameraPose): CameraFraming {

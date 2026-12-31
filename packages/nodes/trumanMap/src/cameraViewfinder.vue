@@ -65,6 +65,14 @@
               <label class="feelRow" title="晃动幅度，0为三脚架般稳定"><span>晃动</span><el-slider :modelValue="shake" :min="0" :max="1" :step="0.05" :showTooltip="false" aria-label="晃动幅度" @input="value => setFeel('shake', value, true)" @change="value => setFeel('shake', value, false)" /><output>{{ Math.round(shake * 100) }}%</output></label>
               <label class="feelRow" title="晃动快慢：慢像肩扛，快像奔跑"><span>节奏</span><el-slider :modelValue="shakeRate" :min="0.25" :max="4" :step="0.05" :showTooltip="false" :disabled="shake <= 0" aria-label="晃动节奏" @input="value => setFeel('shakeRate', value, true)" @change="value => setFeel('shakeRate', value, false)" /><output>{{ shakeRate.toFixed(2) }}×</output></label>
               <label class="feelRow" title="开：起步慢慢加速、结束慢慢停下；关：全程匀速"><span>缓动</span><el-switch :modelValue="easeInOut" size="small" aria-label="缓入缓出" @change="value => emit('shotFeel', { easing: value ? 'smooth' : 'linear' }, false)" /><output>{{ easeInOut ? '缓入缓出' : '匀速' }}</output></label>
+              <div class="cameraMoves" role="group" aria-label="镜头 take">
+                <span>Take</span>
+                <div>
+                  <button type="button" :disabled="disabled || !hasShot" title="把当前机位/轨迹/关键点/跟踪/手持保存为备选 take；当前画面不变" @click="emit('saveTake')">存当前</button>
+                  <button v-for="(take, index) in takes" :key="take.id" type="button" :disabled="disabled || !hasShot" :title="'切换到备选 take ' + (index + 2) + '（当前 take 会存回备选）'" @click="emit('switchTake', take.id)">T{{ index + 2 }}</button>
+                  <button v-if="takes.length" type="button" :disabled="disabled || !hasShot" title="删除最后一个备选 take（不改当前镜头）" @click="emit('deleteTake', takes[takes.length - 1]!.id)">删</button>
+                </div>
+              </div>
             </div>
           </el-popover>
           <button type="button" :class="{ active: !!tracking || trackPicking }" :disabled="disabled" :aria-label="tracking ? '停止跟踪' : '跟踪物体'" :title="tracking ? '停止跟踪' : '跟踪物体：点了再去场景里点要跟的物体'" @pointerdown.stop @click="emit('track')"><icon-target :size="15" /></button>
@@ -106,6 +114,7 @@ const props = withDefaults(defineProps<{
   trackSmooth?: number; trackDeadzone?: number; trackLimit?: number; trackStabilize?: number;
   // 这段镜头的手持感：晃动强度与节奏；hasShot为false时没有镜头段可设。
   shake?: number; shakeRate?: number; hasShot?: boolean;
+  takes?: { id: string }[];
   // 这段镜头是否缓入缓出。
   easeInOut?: boolean;
   // 总监看：只看成片，不能在这里改画面。
@@ -113,7 +122,7 @@ const props = withDefaults(defineProps<{
   // 成片画幅（宽高比）：竖屏时窗口按长边（高）缩放。
   // 朗读台词开关：只在总监看上给（"on"/"off"），不给就不显示。
   aspect?: number; format?: string; formats?: { key: string; name: string; aspect: number }[];
-}>(), { format: "16:9", formats: () => [], aspect: 16 / 9, hasPath: false, recording: false, disabled: false, speed: 6, roll: 0, keyActive: false, tracking: "", trackName: "", trackPicking: false, drawingPath: false, trackSmooth: 0.4, trackDeadzone: 0, trackLimit: 180, trackStabilize: 0.5, shake: 0, shakeRate: 1, hasShot: false, easeInOut: true, monitor: false, storageKey: "trumanMap.viewfinder", defaultRight: 16, defaultTop: 68 });
+}>(), { format: "16:9", formats: () => [], aspect: 16 / 9, hasPath: false, recording: false, disabled: false, speed: 6, roll: 0, keyActive: false, tracking: "", trackName: "", trackPicking: false, drawingPath: false, trackSmooth: 0.4, trackDeadzone: 0, trackLimit: 180, trackStabilize: 0.5, shake: 0, shakeRate: 1, hasShot: false, takes: () => [], easeInOut: true, monitor: false, storageKey: "trumanMap.viewfinder", defaultRight: 16, defaultTop: 68 });
 // ACT: 一键运镜：给这段镜头写入轨迹或关键点（不是开关），写完可在时间轴、取景窗里继续改。
 const cameraMoves = markMessages([
   { kind: "push", name: "推近", title: "推：机位沿视线向前移，画面逐渐变紧" }, { kind: "pull", name: "拉远", title: "拉：机位沿视线后退，逐渐交代环境" },
@@ -142,7 +151,7 @@ const shotSizes = markMessages([
   { kind: "close", name: "近景", title: "近景：胸部以上" }, { kind: "closeUp", name: "特写", title: "特写：脸部" },
 ] as const);
 const emit = defineEmits<{ format: [key: string]; cameraAngle: [kind: string]; shotSize: [kind: string]; cameraMove: [kind: string]; canvas: [canvas: HTMLCanvasElement | null]; gestureStart: []; gesture: [delta: ViewfinderDelta]; gestureEnd: []; gestureCancel: []; expand: [];
-  track: []; trackMode: [mode: "aim" | "follow"]; trackSettings: [patch: { smooth?: number; deadzone?: number; limit?: number; stabilize?: number }, live: boolean]; shotFeel: [patch: { shake?: number; shakeRate?: number; easing?: "smooth" | "linear" }, live: boolean]; drawPath: []; addKey: []; clearPath: [] }>();
+  track: []; trackMode: [mode: "aim" | "follow"]; trackSettings: [patch: { smooth?: number; deadzone?: number; limit?: number; stabilize?: number }, live: boolean]; shotFeel: [patch: { shake?: number; shakeRate?: number; easing?: "smooth" | "linear" }, live: boolean]; drawPath: []; addKey: []; clearPath: []; saveTake: []; switchTake: [id: string]; deleteTake: [id: string] }>();
 
 const storageKey = props.storageKey;
 const headerHeight = 28, inset = 4, margin = 8, wheelIdleMs = 220;
