@@ -9,6 +9,9 @@ export type TakeRecordInput = {
   modelId?: string;
   settings?: Record<string, unknown>;
   referencePaths?: string[];
+  /** mediaTake.ts 新版 sidecar 的兼容字段。 */
+  params?: Record<string, unknown>;
+  references?: string[];
 };
 
 export type TakeRecord = TakeRecordInput & { schemaVersion: 1; createdAt: string };

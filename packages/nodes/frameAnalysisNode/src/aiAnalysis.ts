@@ -30,9 +30,9 @@ function readFields<T extends Record<string, number>>(text: string, limits: T, a
   return Object.fromEntries(keys.map(key => [key, (value[key] as string).replace(/\s+/g, " ").trim()])) as Record<keyof T, string>;
 }
 
-function readAnnotation(text: string, sampleCount: number): NonNullable<AnalysisScene["annotation"]> {
+function readAnnotation(text: string, sampleCount: number, allowLegacy = false): NonNullable<AnalysisScene["annotation"]> {
   let payload = text;
-  try {
+  if (allowLegacy) try {
     const parsed: unknown = JSON.parse(text);
     if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
       const value = parsed as Record<string, unknown>;
@@ -89,7 +89,7 @@ export async function analyzeSceneDescriptions(options: AiAnalysisOptions): Prom
     try {
       scenes = result.scenes.map((scene, index) => ({
         ...scene,
-        annotation: readAnnotation(JSON.stringify(scene.annotation), sampleTimes[index].length),
+        annotation: readAnnotation(JSON.stringify(scene.annotation), sampleTimes[index].length, true),
       }));
     } catch {
       scenes = [];

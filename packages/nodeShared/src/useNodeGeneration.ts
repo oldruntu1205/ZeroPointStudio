@@ -3,9 +3,11 @@ import { useNode, useVueFlow } from "@vue-flow/core";
 import { nodeTools, z } from "@toonflow/nodes-scaffold/nodeTools";
 import { useNodePersistence, type NodePersistenceContext } from "@toonflow/nodes-scaffold/nodeDocument";
 import { findNodeModel, type NodeAudioRequest, type NodeImageRequest, type NodeMediaModel, type NodeMediaPrice, type NodeMediaPriceRequest, type NodeMediaResult, type NodeMediaTaskStatus, type NodeVideoRequest, type useNodeAi } from "@toonflow/nodes-scaffold/nodeAi";
+import { useNodeFiles } from "@toonflow/nodes-scaffold/workspaceFiles";
 import type { NodeOutputs } from "@toonflow/nodes-scaffold/values";
 import { showNodeError } from "./showNodeError";
 import { sumMediaPrices, type useMediaPrice } from "./useMediaPrice";
+import { createMediaTake, createMediaTakeDraft, saveMediaTake, type MediaTakeDraft } from "./mediaTake";
 
 export type NodeGenerationTask = {
   taskId: string;
@@ -20,6 +22,8 @@ export type NodeGenerationTask = {
   providerData?: unknown;
   recoveryData?: unknown;
   applied?: boolean;
+  /** 本次提交的提示词、参数与参考路径摘要，用于生成结果 sidecar。 */
+  take?: MediaTakeDraft;
 };
 
 type GenerationOptions = {
@@ -42,6 +46,7 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
   const { id, node } = useNode();
   const { findNode } = useVueFlow();
   const getPersistence = useNodePersistence();
+  const nodeFiles = useNodeFiles();
   const confirmMediaCost = inject<ConfirmMediaCost | undefined>("confirmMediaCost", undefined);
   // ACT: 单任务仍保存为对象；批量任务（如多段重拍）保存为数组，整批一起成功、失败或取消。
   const savedData = computed(() => node.data as { mediaTask?: NodeGenerationTask | NodeGenerationTask[] });
@@ -187,6 +192,7 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
     const created = requests.map((request, index): NodeGenerationTask => ({
       taskId: crypto.randomUUID(), directory: context.directory, canvasPath: context.canvasPath, nodeId: id,
       mediaType, providerId: request.providerId, modelId: request.modelId, state: "submitting",
+      take: createMediaTakeDraft(request, mediaType),
       ...(recoveries[index] === undefined ? {} : { recoveryData: recoveries[index] }),
     }));
     savedData.value.mediaTask = created.length === 1 ? created[0] : created;
@@ -237,6 +243,31 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
     }
   }
 
+  function getOutputPath(mediaType: MediaType) {
+    const value = outputs.value[mediaType]?.value;
+    if (!value || typeof value !== "object" || !("url" in value)) return;
+    return typeof value.url === "string" && value.url.trim() ? value.url : undefined;
+  }
+
+  /** 生成成功并保存输出后补写历史 sidecar；任何失败都不改变生成结果和状态。 */
+  async function saveTake() {
+    try {
+      const tasks = savedTasks();
+      const mediaType = tasks[0]?.mediaType;
+      const outputPath = mediaType && getOutputPath(mediaType);
+      if (!mediaType || !outputPath) return;
+      const take = createMediaTake({
+        outputPath, mediaType, tasks,
+        nodeId: id,
+        nodeLabel: typeof node.data?.label === "string" ? node.data.label : undefined,
+        nodeType: node.type ?? undefined,
+      });
+      await saveMediaTake(nodeFiles.getWorkspaceFiles(), id, take);
+    } catch {
+      // 工作区文件能力缺失或节点已卸载时只跳过 sidecar。
+    }
+  }
+
   async function execute(action: (context?: NodePersistenceContext) => Promise<void>) {
     if (cancelling.value) throw new Error("任务正在取消，请稍后重试");
     if (generating.value) throw new Error("节点正在生成，请等待完成");
@@ -246,6 +277,8 @@ export function useNodeGeneration(outputs: Readonly<Ref<NodeOutputs>>, cancel: (
     try {
       await action(active.context);
       await finish(AbortSignal.any([lifetime.signal, active.controller.signal]));
+      // 普通生成由节点在保存输出时写 sidecar；这里只补写恢复任务缺失的记录。
+      if (active.taskId) await saveTake();
       status.value = "succeeded";
     } catch (failure) {
       if (failure === costCancelled || !active.taskId && (active.controller.signal.aborted || lifetime.signal.aborted)) {

@@ -32,7 +32,7 @@
           <p><strong>模型：</strong>{{ takeMeta.providerId || "未知" }} / {{ takeMeta.modelId || "未知" }}</p>
           <p v-if="takeMeta.createdAt"><strong>生成时间：</strong>{{ new Date(takeMeta.createdAt).toLocaleString() }}</p>
           <p v-if="settingsText"><strong>参数：</strong>{{ settingsText }}</p>
-          <p v-if="takeMeta.referencePaths?.length"><strong>参考：</strong>{{ takeMeta.referencePaths.join("、") }}</p>
+        <p v-if="(takeMeta.references ?? takeMeta.referencePaths)?.length"><strong>参考：</strong>{{ (takeMeta.references ?? takeMeta.referencePaths)!.join("、") }}</p>
         </div>
       </template>
     </div>
@@ -135,7 +135,7 @@ function selectOutput() {
 // ACT: 旧结果没有 take 元数据；没有 sidecar 或读取失败时不报错，只显示普通历史预览。
 const takeMeta = ref<TakeRecord>();
 const settingsText = computed(() => {
-  const settings = takeMeta.value?.settings;
+  const settings = takeMeta.value?.params ?? takeMeta.value?.settings;
   if (!settings) return "";
   try {
     const text = JSON.stringify(settings);

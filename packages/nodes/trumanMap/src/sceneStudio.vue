@@ -2164,6 +2164,7 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
     view.endCaptureBatch();
     view.seekPerformance(original, "start"); view.seekPerformance(original, "end");
     const rows = shots.map(shot => shot.row);
+    if (pick.has("shotList") || pick.has("manifest")) markAxisCrossings(rows, cameras);
     const script = pick.has("script") && rows.length ? storyboardScript(rows) : undefined;
     const framed = shots.filter(shot => shot.frame);
     if (framed.length > 1) advanceExport("拼分镜总览", 0);
@@ -2174,7 +2175,7 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
       new File([createSubtitles(rows, "srt")], `字幕${fileSceneName()}-${stamp}.srt`, { type: "text/plain" }),
       new File([createSubtitles(rows, "vtt")], `字幕${fileSceneName()}-${stamp}.vtt`, { type: "text/vtt" }),
     ] : [];
-    const manifest = pick.has("manifest") ? new File([createShotManifest(info.label, rows, { fps: videoFps.value, duration, aspect: filmFormat.value, scene: info.label, daypart: info.daypart, interior: info.interior, weather: info.weatherName })], `镜头表${fileSceneName()}-${stamp}.json`, { type: "application/json" }) : undefined;
+    const manifest = pick.has("manifest") ? new File([createShotManifest(info.label, rows, { fps: videoFps.value, duration, aspect: filmFormat.value, scene: info.label, daypart: info.daypart, interior: info.interior, weather: info.weatherName, inventory: sceneInventory() })], `镜头表${fileSceneName()}-${stamp}.json`, { type: "application/json" }) : undefined;
     const issues = programIssues();
     if (target) {
       advanceExport("在画布上建节点", 0);
@@ -2284,11 +2285,13 @@ function sceneInfo() {
   return { daypart, interior, weatherName, label };
 }
 // ACT: 镜头表：逐镜截图（rows里已经带好640宽小图）、景别、入画人物、台词，越轴标记，置景与人物清单，机位平面图，生成自包含HTML。
-function createShotListFile(rows: ShotListRow[], cameras: SceneCamera[], date: Date, stamp: string) {
-  // 越轴：和时间轴成片行同一套判断。
+/** 越轴：和时间轴成片行同一套判断，写回每镜的 crossesAxis（镜头表 HTML 和镜头表 JSON 共用）。 */
+function markAxisCrossings(rows: ShotListRow[], cameras: SceneCamera[]) {
   const crossings = new Set(findAxisCrossings(props.modelValue.objects, cameras, rows.map(row => ({ number: row.index, cameraId: row.camera.id, start: row.start, end: row.end })), getRouteAxes(props.modelValue), (id, time) => stagePoseAt(props.modelValue, id, time)?.at));
   for (const row of rows) if (crossings.has(row.index)) row.crossesAxis = true;
-  // 置景与人物清单：按素材汇总；群演（胶囊人）、演员（骨骼人物）、墙体和铺装单独归类，给美术、制片备景备人。
+}
+/** 置景与人物清单：按素材汇总；群演（胶囊人）、演员（骨骼人物）、墙体和铺装单独归类，给美术、制片备景备人（镜头表 HTML 和镜头表 JSON 共用）。 */
+function sceneInventory() {
   const inventory = new Map<string, InventoryRow>();
   for (const object of props.modelValue.objects.filter(object => object.visible)) {
     const asset = object.asset;
@@ -2300,7 +2303,10 @@ function createShotListFile(rows: ShotListRow[], cameras: SceneCamera[], date: D
     inventory.set(key, row);
   }
   const order = ["演员", "群演"];
-  const items = [...inventory.values()].sort((a, b) => (order.indexOf(b.kind) - order.indexOf(a.kind)) || a.kind.localeCompare(b.kind, "zh") || b.count - a.count);
+  return [...inventory.values()].sort((a, b) => (order.indexOf(b.kind) - order.indexOf(a.kind)) || a.kind.localeCompare(b.kind, "zh") || b.count - a.count);
+}
+function createShotListFile(rows: ShotListRow[], cameras: SceneCamera[], date: Date, stamp: string) {
+  const items = sceneInventory();
   const { daypart, interior, weatherName, label: sceneLabel } = sceneInfo();
   // 机位平面图：陈设按实测占地画灰块（地面铺装不画），主演（骨骼人物、被跟拍的人）红点，走位路线，机位和它负责的镜号。
   const leadIds = new Set([...props.modelValue.objects.filter(object => object.asset.shape === "riggedPerson").map(object => object.id), ...cameras.flatMap(camera => [camera.track?.objectId, ...(camera.shots ?? []).map(shot => shot.track?.objectId)]).filter((id): id is string => !!id)]);

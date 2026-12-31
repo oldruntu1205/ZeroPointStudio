@@ -105,7 +105,8 @@ export function createSubtitles(rows: readonly ShotListRow[], format: "srt" | "v
   for (const row of rows) {
     const text = (row.shot?.note ?? "").replace(/\s+/g, " ").trim();
     if (!text || row.end <= row.start) continue;
-    const pieces = text.length <= 28 ? [text] : text.match(/.{1,28}/g) ?? [text];
+    const characters = Array.from(text);
+    const pieces = characters.length <= 28 ? [text] : Array.from({ length: Math.ceil(characters.length / 28) }, (_, index) => characters.slice(index * 28, index * 28 + 28).join(""));
     pieces.forEach((piece, index) => {
       const start = row.start + (row.end - row.start) * index / pieces.length;
       const end = row.start + (row.end - row.start) * (index + 1) / pieces.length;
@@ -115,7 +116,7 @@ export function createSubtitles(rows: readonly ShotListRow[], format: "srt" | "v
   const separator = format === "vtt" ? "." : ",";
   const lines = format === "vtt" ? ["WEBVTT", ""] : [];
   for (const [index, cue] of cues.entries()) {
-    if (format === "vtt") lines.push(String(index + 1));
+    lines.push(String(index + 1));
     lines.push(`${subtitleTime(cue.start, separator)} --> ${subtitleTime(cue.end, separator)}`, cue.text, "");
   }
   return lines.join("\n");
@@ -125,7 +126,7 @@ export function createSubtitles(rows: readonly ShotListRow[], format: "srt" | "v
 export function createShotManifest(
   title: string,
   rows: readonly ShotListRow[],
-  meta: { fps?: number; duration?: number; aspect?: string; scene?: string; daypart?: string; interior?: string; weather?: string } = {},
+  meta: { fps?: number; duration?: number; aspect?: string; scene?: string; daypart?: string; interior?: string; weather?: string; inventory?: InventoryRow[] } = {},
 ) {
   const duration = meta.duration ?? Math.max(0, ...rows.map(row => row.end));
   const shots = rows.map(row => {
@@ -160,6 +161,7 @@ export function createShotManifest(
     aspect: meta.aspect ?? "",
     scene: meta.scene ?? "",
     lighting: { daypart: meta.daypart ?? "", interior: meta.interior ?? "", weather: meta.weather ?? "" },
+    inventory: meta.inventory ?? [],
     shotCount: shots.length,
     shots,
   }, null, 2);
