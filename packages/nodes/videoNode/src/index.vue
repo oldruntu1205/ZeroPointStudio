@@ -82,12 +82,14 @@ import { computed, nextTick, ref } from "vue";
 import mediaNodePreview from "@toonflow/node-shared/mediaNodePreview";
 import { IconVideo, IconUpload, IconFolder, IconTransfer, IconMusic, IconLayersSubtract, IconScissors, IconMovie, IconPhotoScan, IconPlayerSkipBack, IconPlayerSkipForward } from "@tabler/icons-vue";
 import { ElButton, ElMessage, ElProgress, ElDropdown, ElDropdownMenu, ElDropdownItem } from "element-plus";
-import { nodeSkeleton, nodeTools, useNode, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
+import { nodeSkeleton, nodeTools, useNode, useNodeFfmpeg, z, type NodeHandle } from "@toonflow/nodes-scaffold/runtime";
 import videoPlayer from "./components/videoPlayer.vue";
 import videoActions from "./components/videoActions.vue";
 import { getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
 import { useMediaToolResult } from "@toonflow/node-shared/mediaTools";
 import mediaToolMenu from "@toonflow/node-shared/mediaToolMenu";
+import { probeMedia } from "@toonflow/node-shared/mediaCommands";
+import { buildProjectTimeline, createProjectEdl, createProjectFcpxml, createProjectOtio, type ProjectProbe } from "./timelineProject";
 
 defineOptions({
   inheritAttrs: false,
@@ -147,6 +149,45 @@ nodeTools.register({
     } finally {
       uploading.value = false;
     }
+  },
+});
+
+const loadFfmpeg = useNodeFfmpeg();
+nodeTools.register({
+  name: "exportTimelineProject",
+  description: "按时间线 JSON 导出剪辑工程文件（EDL、FCPXML、OTIO）到工作区并返回路径。video 按顺序硬切（source/start/end），audio 为额外音轨（source/start/end/offset/volume）；source 为工作区相对路径，end 省略用素材全时长。仅导出基础视频轨与音频轨（FCPXML 只含视频轨；EDL 的音轨写成注释；OTIO 保留音量 metadata），不含转场、字幕、特效与音量自动化；导入目标剪辑软件后需复核。",
+  parameters: z.strictObject({ timeline: z.string().min(1).max(200000), name: z.string().trim().min(1).max(80).optional() }),
+  async execute({ timeline, name }, { signal }) {
+    signal?.throwIfAborted();
+    const ffmpeg = await loadFfmpeg(signal);
+    const project = await buildProjectTimeline(timeline, async path => await probeMedia(ffmpeg, path, signal) as unknown as Awaited<ReturnType<ProjectProbe>>, name);
+    const workspace = files.getWorkspaceFiles();
+    const { directory: workspaceDirectory } = await workspace.list();
+    const root = `assets/${node.id}/projects`;
+    const directory = `${root}/${Date.now()}-${crypto.randomUUID().slice(0, 8)}`;
+    for (const path of ["assets", `assets/${node.id}`, root, directory]) {
+      await workspace.mkdir(path).catch((error: { response?: { data?: { data?: { code?: string } } } }) => {
+        if (error.response?.data?.data?.code !== "EEXIST") throw error;
+      });
+    }
+    const base = (name || project.name || "timeline").replace(/[^\p{L}\p{N}_-]+/gu, "_").slice(0, 60) || "timeline";
+    const outputs = [
+      { format: "edl", name: `${base}.edl`, mimeType: "text/plain", content: createProjectEdl(project) },
+      { format: "fcpxml", name: `${base}.fcpxml`, mimeType: "application/xml", content: createProjectFcpxml(project, workspaceDirectory) },
+      { format: "otio", name: `${base}.otio`, mimeType: "application/json", content: createProjectOtio(project, workspaceDirectory) },
+    ];
+    for (const output of outputs) {
+      signal?.throwIfAborted();
+      await workspace.write(`${directory}/${output.name}`, output.content);
+    }
+    return {
+      directory,
+      files: outputs.map(output => ({ format: output.format, path: `${directory}/${output.name}` })),
+      fps: project.fps,
+      width: project.width,
+      height: project.height,
+      duration: project.video.reduce((sum, clip) => sum + clip.duration, 0),
+    };
   },
 });
 
