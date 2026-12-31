@@ -65,7 +65,7 @@
 |---|---|---|
 | S1 | [故事与剧作](../../methods/storyDevelopment.md) 五、六、八、十；[结构规则/剧本](../../methods/formatRules/script.md) 五 | 写"分格脚本"而不是分镜：每格一句台词、一个画面任务；单句 ≤ 38 字 |
 | S2–S3 | [资产设计](../../methods/assetDesign.md) 一至七；[结构规则/资产](../../methods/formatRules/assets.md) | 表情先补够再开工；分层导出时保持同一构图与光向；变体从上一状态改 |
-| S4 | [镜头设计](../../methods/shotDesign.md) 二、三；[光与色](../../methods/lightingAndColor.md) 六（二维的控制对象） | 每格写动效参数（起止缩放、位移、时长、缓动、是否循环）；局部动效镜才写视频提示词，单镜 |
+| S4 | [镜头设计](../../methods/shotDesign.md) 二、三；[导演机位](../../methods/directorCamera.md)；[光与色](../../methods/lightingAndColor.md) 六（二维的控制对象） | 每场先做机位表；每格写动效参数（起止缩放、位移、时长、缓动、是否循环）；局部动效镜才写视频提示词，单镜 |
 | S5 | [生成与返修](../../methods/generationAndRevision.md) | 只用于局部动效镜 |
 | S6 | [声音](../../methods/sound.md) 九 | 配音先定，再排格、对口型 |
 

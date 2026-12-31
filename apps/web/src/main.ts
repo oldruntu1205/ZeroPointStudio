@@ -1,3 +1,5 @@
+// ACT: 必须先于其它模块执行——局域网 http 访问缺少 crypto 能力时在此兜底，安全上下文下无操作。
+import "@/lib/insecureOriginCrypto";
 import { createApp, h, nextTick, ref, type App } from "vue";
 import { ElButton, ElResult } from "element-plus";
 import { isRtlLocale } from "@toonflow/i18n";
@@ -21,6 +23,24 @@ document.documentElement.classList.toggle("dark", localStorage.getItem("xyTheme"
 document.documentElement.lang = locale.value;
 document.documentElement.dir = isRtlLocale(locale.value) ? "rtl" : "ltr";
 let app: App<Element> | undefined;
+// ACT: 前端重建后旧标签页仍持旧主包，按旧文件名取懒加载面板 chunk 会 404，设置面板会静默空白。
+// 启动和回到前台时对比服务端 index.html 的入口文件，发现版本变化就自动刷新一次（同一构建只刷一次，避免循环）。
+const staleBuildKey = "zp:staleBuildReload";
+async function reloadWhenBuildChanged() {
+  try {
+    const response = await fetch("/", { cache: "no-store" });
+    if (!response.ok) return;
+    const entry = (await response.text()).match(/src="(\/assets\/index-[^"]+\.js)"/);
+    const current = document.querySelector('script[type="module"][src^="/assets/"]')?.getAttribute("src");
+    if (!entry || !current) return;
+    if (entry[1] === current) { sessionStorage.removeItem(staleBuildKey); return; }
+    if (sessionStorage.getItem(staleBuildKey) === entry[1]) return;
+    sessionStorage.setItem(staleBuildKey, entry[1]);
+    location.reload();
+  } catch { /* 离线或服务不可达时保持当前页面，不打断使用 */ }
+}
+void reloadWhenBuildChanged();
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") void reloadWhenBuildChanged(); });
 const requiresWebView2Update = actualPlatform.isDesktop && actualPlatform.isWindows
   && [Map.groupBy, URL.canParse, Promise.withResolvers].some(method => typeof method !== "function");
 const requiresMobileWebViewUpdate = actualPlatform.isMobile && getMissingBrowserFeatures().length > 0;

@@ -65,7 +65,7 @@
 |---|---|---|
 | S1 | [故事与剧作](../../methods/storyDevelopment.md) 七（悬念） | 先写信息红线表（给 / 藏 / 误导），再写三幕意图各一句；预告卖的是一个具体的问题 |
 | S2–S3 | [资产设计](../../methods/assetDesign.md) 六 | 沿用正片已采用资产，不重做；主角在第二幕像换了个人是最致命的失败 |
-| S4 | [镜头设计](../../methods/shotDesign.md) 二、七；[分段与装配](../../methods/segmentationAndAssembly.md) 七；[声音](../../methods/sound.md) 五 | 只写补镜；从正片挑"最宽的"给第一幕、"最动的"给第二幕；一句台词截断成切点 |
+| S4 | [镜头设计](../../methods/shotDesign.md) 二、七；[导演机位](../../methods/directorCamera.md)；[分段与装配](../../methods/segmentationAndAssembly.md) 七；[声音](../../methods/sound.md) 五 | 补镜也先给每场做机位表，含反打/过肩/定场位；只写补镜；从正片挑"最宽的"给第一幕、"最动的"给第二幕；一句台词截断成切点 |
 | S5 | [画布与交付](../../methods/canvasAndDelivery.md) 三 | 先定曲，再按曲剪 |
 | S6 | [声音](../../methods/sound.md) 六、九 | 标题卡落点对到最响的一击；旁白与配乐分开 |
 

@@ -1,0 +1,21 @@
+ZeroPoint AI Studio (Toonflow fork) - FULL PACKAGE
+==================================================
+Packed at        : 2026-12-10 19:45 (Asia/Shanghai)
+Source path      : H:\Toonflow
+Git branch       : own/main
+Git HEAD         : 43859a2e24db3742690713b16d4a5710eedbad04
+HEAD commit      : feat(nav): 设置入口移到左侧栏（白模预演下方）、用户手册下移、移除更多菜单项
+HEAD date        : 2026-12-04 02:48:44 +0800
+
+Contents         : 139049 files, 2.69 GB uncompressed
+Includes         : apps/ packages/ build/ (prebuilt) node_modules/ (139k files) data/ .runtime/bun/bun.exe .git/ docs/
+Excluded         : .runtime/bunCache ~1.3GB, .runtime/edge* ~137MB, .runtime/tmp ~269MB, .runtime/logs history,
+                   coverage/, test-results/, .vscode/, and 108 workspace junctions (restored by 首次初始化.ps1)
+
+Entry points     : 启动服务.cmd  (start, http://127.0.0.1:3100)
+                   停止服务.cmd  (stop)
+                   首次初始化.ps1 (required once if the folder is NOT at H:\Toonflow)
+                   安装说明.md   (read this first)
+
+Runtime          : Bun 1.4.5 bundled at .runtime\bun\bun.exe
+Notes            : server has no auth and binds 0.0.0.0 - do not expose to the internet

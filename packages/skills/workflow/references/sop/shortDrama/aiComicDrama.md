@@ -67,7 +67,7 @@
 |---|---|---|
 | S1 | [故事与剧作](../../methods/storyDevelopment.md) 一、二或三（想法读二，小说读三）、四、八、十、十一、十二；[结构规则/剧本](../../methods/formatRules/script.md) | 先把规则写成一句可执行的话，再按一卡/二卡排集纲；首集按 十 的"四件事"写；每集只改规则的一处 |
 | S2–S3 | [资产设计](../../methods/assetDesign.md) 一至七 | 角色按配色可分性筛，场景按复用次数筛；四张板（主角、对手、主场景、规则道具）先过测试 |
-| S4 | [分段与装配](../../methods/segmentationAndAssembly.md) 二至十；[镜头设计](../../methods/shotDesign.md)；[表演与动作](../../methods/actingAndMovement.md) 十、十一；[光与色](../../methods/lightingAndColor.md) 四；[声音](../../methods/sound.md) 五 | 一条装 3–5 镜；对白镜、打斗镜、空镜分开写；打斗写接触五段与打击感 |
+| S4 | [分段与装配](../../methods/segmentationAndAssembly.md) 二至十；[镜头设计](../../methods/shotDesign.md)；[导演机位](../../methods/directorCamera.md)；[表演与动作](../../methods/actingAndMovement.md) 十、十一；[光与色](../../methods/lightingAndColor.md) 四；[声音](../../methods/sound.md) 五 | 每场先做机位表；一条装 3–5 镜；对白镜、打斗镜、空镜分开写；打斗写接触五段与打击感 |
 | S5 | [分段与装配](../../methods/segmentationAndAssembly.md) 九；[生成与返修](../../methods/generationAndRevision.md) | 先做第 1 集整集；失败先改词 |
 | S6 | [声音](../../methods/sound.md) 九 | 外部配音时配音先于口型；规则触发点给音效 |
 

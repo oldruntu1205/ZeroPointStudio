@@ -66,7 +66,7 @@
 |---|---|---|
 | S1 | [故事与剧作](../../methods/storyDevelopment.md) 一、二或三（想法读二，小说读三）、四至九、十一、十二；[结构规则/剧本](../../methods/formatRules/script.md) | 先写整季三幕，再写前 3 集；每集一个独立小结算；连载要建分集笔记与连续性笔记 |
 | S2–S3 | [资产设计](../../methods/assetDesign.md) 一至六 | 角色按"同框分不分得开"筛，做"谁是谁"；场景先母版后子区域 |
-| S4 | [分段与装配](../../methods/segmentationAndAssembly.md) 二、三、六至九；[镜头设计](../../methods/shotDesign.md) 二至七；[表演与动作](../../methods/actingAndMovement.md) | 按场拆条；每场先定轴线（谁在门侧、谁在窗侧），反打不越轴；群像站位每条重写 |
+| S4 | [分段与装配](../../methods/segmentationAndAssembly.md) 二、三、六至九；[镜头设计](../../methods/shotDesign.md) 二至七；[导演机位](../../methods/directorCamera.md)；[表演与动作](../../methods/actingAndMovement.md) | 每场先做机位表与轴线（谁在门侧、谁在窗侧），反打不越轴；按场拆条；群像站位每条重写 |
 | S5 | [分段与装配](../../methods/segmentationAndAssembly.md) 九；[生成与返修](../../methods/generationAndRevision.md) | 先做第 1 集整集，确认节奏后再批量 |
 | S6 | [声音](../../methods/sound.md) | 对白先混，音乐后铺；做有对白与无对白两版声音 |
 

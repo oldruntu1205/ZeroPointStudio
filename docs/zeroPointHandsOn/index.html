@@ -1,0 +1,1457 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="ZeroPoint AI Studio 新手实操手册：跟着《最后一碗汤》的实例，从剧本、镜头稿、分镜稿、资产库到画布出片，一课一课做出一支 16 秒短剧。">
+  <title>ZeroPoint 新手实操手册 · 跟着《最后一碗汤》做第一支短剧</title>
+  <script>
+    try {
+      var handsOnTheme = localStorage.getItem("zeroPointHandsOnTheme");
+      document.documentElement.dataset.theme = handsOnTheme || (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+    } catch (error) {}
+  </script>
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skipLink" href="#units">跳到正文</a>
+  <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+    <symbol id="iSearch" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m20 20-3.7-3.7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="iMenu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="iPrint" viewBox="0 0 24 24"><path d="M7 8V4h10v4M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><circle cx="17.2" cy="11.5" r=".9" fill="currentColor"/></symbol>
+    <symbol id="iArrowUp" viewBox="0 0 24 24"><path d="M12 19V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="iCopy" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  </svg>
+
+  <div class="app">
+    <aside class="sidebar" id="sidebar" aria-label="课程目录">
+      <a class="brand" href="#camp">
+        <svg class="brandMark" viewBox="0 0 64 64" role="img" aria-label="ZeroPoint AI Studio">
+          <rect width="64" height="64" rx="14" fill="#070b0e"/>
+          <rect x=".75" y=".75" width="62.5" height="62.5" rx="13.25" fill="none" stroke="#1f2c33" stroke-width="1.5"/>
+          <g fill="none" stroke="#2bf5c8" stroke-width="5.5" stroke-linecap="square" stroke-linejoin="miter">
+            <path d="M11 15H27L11 49H27"/>
+            <path d="M36 49V15H44A8.5 8.5 0 0 1 44 32H36"/>
+          </g>
+        </svg>
+        <span class="brandText"><strong>ZeroPoint</strong><span>Beginner Lab · 新手实操营</span></span>
+      </a>
+      <div class="sideIntro">
+        <small>本期实操作品</small>
+        <strong>《最后一碗汤》</strong>
+        <span>16 秒 · 9:16 · 10 关必修 + 1 关选做</span>
+      </div>
+      <div class="progressBox">
+        <div class="progressTop"><span>实操进度</span><span><b id="doneCount">0</b> / <span id="totalCount">10</span> 关</span></div>
+        <div class="progressTrack" aria-hidden="true"><div class="progressFill"></div></div>
+        <button class="resumeBtnSide" type="button" data-resume><span id="resumeSideLabel">开始开营</span><span>→</span></button>
+      </div>
+      <nav class="sideNav" id="sideNav" aria-label="课程列表"></nav>
+      <div class="sideFoot"><b>零基础也能做。</b>每课先看结果，再照着做；只读不消耗额度，实际出图 / 出片前需配置模型并明确同意。</div>
+    </aside>
+    <div class="scrim" id="scrim" aria-hidden="true"></div>
+
+    <div class="shell">
+      <header class="topbar">
+        <button class="iconBtn menuBtn" id="menuToggle" type="button" aria-label="打开课程目录" aria-expanded="false" aria-controls="sidebar">
+          <svg class="icon lg" aria-hidden="true"><use href="#iMenu"/></svg>
+        </button>
+        <div class="crumb" aria-label="当前位置"><span class="crumbHome">新手实操营</span><span aria-hidden="true">/</span><strong id="crumbTitle">开营</strong></div>
+        <div class="topActions">
+          <button class="resumeBtn" type="button" data-resume title="继续下一个未完成的关卡"><span id="resumeLabel">继续：开营</span></button>
+          <button class="searchBtn" id="searchTrigger" type="button" aria-label="搜索手册内容">
+            <svg class="icon" aria-hidden="true"><use href="#iSearch"/></svg><span>搜索</span><kbd>Ctrl K</kbd>
+          </button>
+          <button class="iconBtn" id="themeToggle" type="button" aria-label="切换主题"></button>
+          <button class="iconBtn" id="printBtn" type="button" aria-label="打印或导出 PDF" title="打印 / 导出 PDF">
+            <svg class="icon" aria-hidden="true"><use href="#iPrint"/></svg>
+          </button>
+        </div>
+        <div class="topProgress" aria-hidden="true"><div class="topProgressFill" id="scrollProgress"></div></div>
+      </header>
+
+      <div class="contentGrid">
+        <main class="units" id="units">
+
+          <!-- 开营 ─────────────────────────────────────── -->
+          <article class="unit" id="camp" data-title="开营：先看成品，再开始动手" data-nav="开营：准备与路线" data-group="出发" data-num="00" data-kind="required" data-time="约 8 分钟" data-outcome="一个练习工程 + 一张学习地图" hidden>
+            <header class="unitHero">
+              <span class="heroNum" aria-hidden="true">00</span>
+              <div class="unitKicker"><span class="stepBadge">开营</span><span>Zero to first cut</span><span>· 先读再动手</span></div>
+              <h1 class="unitTitle">先看成品，再开始动手</h1>
+              <p class="unitLede">这次不做“功能介绍”，而是真的做完一支短片。你会用 ZeroPoint 里的 Agent 和一条制作流程，把《最后一碗汤》从一句话做到一条可播放的成片。每课都有明确的产出，照着做、勾任务，就不会迷路。</p>
+              <div class="metaRow"><span class="metaChip">开营约 8 分钟</span><span class="metaChip">无需先读上一版</span><span class="metaChip">需要：浏览器、ZeroPoint、可用模型</span><span class="metaChip">建议：先复制练习工程</span></div>
+            </header>
+            <div class="pageContent">
+              <h2>这次要做出什么</h2>
+              <p class="lead">一支约 <strong>16 秒</strong>的竖屏短剧《最后一碗汤》：雨夜打烊前，一个只买得起一碗汤的女孩走进便利店；夜班店员多给了她一块萝卜，又把硬币推回去，说「找你的，明天再来」。</p>
+              <div class="outcomeGrid">
+                <div class="outcomeCard"><span class="outcomeTag">01 · 文字地基</span><h3>剧本、镜头稿、分镜卡</h3><p>两场戏、三句台词、六个镜头，拆成两条能交给视频模型的分镜卡。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">02 · 资产图库</span><h3>六个图槽的采用版本</h3><p>林晚、陈默、便利店外景、收银台内景、硬币、关东煮纸杯；先做一张，通过后再补齐。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">03 · 画布出片</span><h3>条1、条2 与拼接成片</h3><p>每个生成条对应一个视频生成节点，按顺序拼接成一条新视频，原片保留。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">04 · 交付习惯</span><h3>验收记录与可复用方法</h3><p>真实播放、校对、下载、归档；留下能回查的版本与下次能用的规则。</p></div>
+              </div>
+              <div class="noteBox"><span class="boxLabel">先说清楚：哪些是实例，哪些要你自己做</span><p>本手册给你完整的文字实例、可复制指令和制作步骤，也附了起始工程与文本参考答案。但 <strong>图片和视频必须由你在 ZeroPoint 里，用你实际可用的图片 / 视频模型生成</strong>；本手册没有替你调用付费模型，也不会伪造“已生成”的结果。你最终生成的人物长相、画质和时长，以你的界面为准。</p></div>
+              <details class="previewBox">
+                <summary>预览：最终要拍的 6 个镜头（示意分镜，不是 AI 成图）</summary>
+                <div class="previewBody">
+                  <p>下面是手册绘制的线稿分镜，帮你先看见“整集长什么样”。它们不是生成结果，也不替代你后面的真实资产图与视频。预览里的「条1 / 条2」暂按每条 8 秒设计，真正分条要按你的视频模型可选时长复核。</p>
+                  <div class="storyboardSheet">
+                <div class="sheetHead">
+                  <h3 class="sheetTitle">条1 · 雨夜进店 <small>0.0–8.0 秒 · 3 镜 · 9:16 · 视频生成节点 V1</small></h3>
+                  <div class="sheetBadges"><span class="tag amber">假设：单条 8 秒</span><span class="tag plain">3 镜</span><span class="tag mint">参考：图1–图5</span></div>
+                </div>
+                <div class="storyboardGrid">
+                  <div class="frameCard">
+                    <div class="frameArt"><span class="frameNo">镜01</span><span class="frameDur">2.0s</span>
+                      <svg viewbox="0 0 180 320" role="img" aria-label="示意分镜：雨夜便利店门口，暖光从玻璃门内透出，林晚从左侧跑入">
+                        <rect x="0" y="0" width="180" height="320" fill="none"></rect>
+                        <g fill="none" stroke="#12302f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M0 270H180" opacity=".55"></path>
+                          <path d="M26 74H154V270H26Z" fill="#f7efd9"></path>
+                          <rect x="34" y="82" width="112" height="25" rx="4" fill="#e9b964"></rect>
+                          <path d="M28 137H152M34 149H146" opacity=".75"></path>
+                          <rect x="94" y="158" width="46" height="112" rx="3" fill="#f8dfaa"></rect>
+                          <path d="M117 158V270M94 208H140" opacity=".55"></path>
+                          <circle cx="132" cy="215" r="2.5" fill="#12302f"></circle>
+                          <path d="M72 162c-1-8-5-11-5-11M66 158v8" opacity=".8"></path>
+                          <circle cx="132" cy="145" r="4" fill="#e9b964"></circle>
+                          <path d="M44 270V239c0-14 6-27 16-27s15 12 15 27v31" fill="#dfeae5"></path>
+                          <circle cx="60" cy="199" r="10"></circle>
+                          <path d="M50 200c2-12 19-13 21 0M54 234l-10 20M69 237l7 23" stroke-width="3"></path>
+                          <path d="M34 238h17v6H34z" fill="#e9b964"></path>
+                          <path d="M38 224l-3 28M71 224l4 31" stroke="#b25c13" stroke-width="3.5"></path>
+                        </g>
+                        <g stroke="#5e7e78" stroke-width="1.5" stroke-linecap="round" opacity=".8">
+                          <path d="M14 20l-8 20M43 10l-8 20M76 22l-8 20M112 12l-8 20M146 24l-8 20M25 88l-8 20M165 86l-8 20M12 150l-8 20M164 158l-8 20M22 196l-8 20"></path>
+                        </g>
+                        <g fill="#e9b964" opacity=".2"><rect x="100" y="168" width="34" height="86" rx="2"></rect></g>
+                      </svg>
+                    </div>
+                    <div class="shotCardBody">
+                      <p class="shotName">雨檐收步 <span class="tag plain">全景 · 缓推</span></p>
+                      <p class="shotLine">林晚从左后方跑入檐下，望向门内热气，推门；陈默在背景擦杯。</p>
+                      <p class="shotDialogue quiet">无台词 · 雨、檐滴、门铃一声</p>
+                    </div>
+                  </div>
+                  <div class="frameCard">
+                    <div class="frameArt"><span class="frameNo">镜02</span><span class="frameDur">3.0s</span>
+                      <svg viewbox="0 0 180 320" role="img" aria-label="示意分镜：收银台前，林晚在左，陈默在右，硬币在台面中央">
+                        <g fill="none" stroke="#12302f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M0 242H180" opacity=".55"></path>
+                          <rect x="24" y="238" width="136" height="12" rx="2" fill="#eadfca"></rect>
+                          <path d="M30 80H152V186H30Z" fill="#f8f0df" opacity=".72"></path>
+                          <path d="M30 118H152M30 151H152M63 80V186M111 80V186" opacity=".35"></path>
+                          <rect x="65" y="92" width="18" height="15" rx="1"></rect><rect x="118" y="130" width="16" height="20" rx="1"></rect>
+                          <circle cx="47" cy="151" r="11" fill="#dfeae5"></circle>
+                          <path d="M30 186c2-22 31-22 35 0v56H30z" fill="#dfeae5"></path>
+                          <path d="M47 160V238M38 184h19" stroke="#b25c13" stroke-width="2.5"></path>
+                          <circle cx="136" cy="133" r="12" fill="#dfeae5"></circle>
+                          <path d="M117 184c3-23 37-25 43-4l5 58h-48z" fill="#dfeae5"></path>
+                          <path d="M124 185l14 53M142 186l2 52" opacity=".55"></path>
+                          <ellipse cx="90" cy="238" rx="14" ry="4" fill="#e9b964"></ellipse>
+                          <path d="M84 238h12" stroke="#b25c13" stroke-width="2"></path>
+                          <path d="M112 222c6-10 3-15 0-21M121 218c5-8 3-12 1-17" stroke="#5e7e78" stroke-width="1.6" opacity=".8"></path>
+                          <path d="M48 238l-10 30M142 238l8 32" stroke-width="1.4" opacity=".5"></path>
+                        </g>
+                      </svg>
+                    </div>
+                    <div class="shotCardBody">
+                      <p class="shotName">硬币与对视 <span class="tag plain">中近景 · 固定</span></p>
+                      <p class="shotLine">林晚在左柜外，把硬币按在台面中央；陈默在右柜内抬头。</p>
+                      <p class="shotDialogue">林晚：「只要汤，不要萝卜。」</p>
+                    </div>
+                  </div>
+                  <div class="frameCard">
+                    <div class="frameArt"><span class="frameNo">镜03</span><span class="frameDur">3.0s</span>
+                      <svg viewbox="0 0 180 320" role="img" aria-label="示意分镜：台面特写，一只手把硬币推向价牌，右侧有热气">
+                        <g fill="none" stroke="#12302f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M0 250H180" opacity=".45"></path>
+                          <path d="M12 250L168 206V224L12 285Z" fill="#eadfca" opacity=".8"></path>
+                          <rect x="118" y="151" width="43" height="31" rx="3" fill="#f8f0df"></rect>
+                          <path d="M126 162h21M126 170h14" opacity=".5"></path>
+                          <path d="M180 191c-12 5-22 5-27 3-19-3-38 19-63 24" stroke-width="15" stroke="#dfeae5"></path>
+                          <path d="M180 191c-12 5-22 5-27 3-19-3-38 19-63 24" stroke-width="2"></path>
+                          <path d="M114 206l-24 12M116 213l-19 11" stroke-width="4"></path>
+                          <ellipse cx="72" cy="233" rx="19" ry="8" fill="#e9b964"></ellipse>
+                          <ellipse cx="72" cy="232" rx="11" ry="4" opacity=".5"></ellipse>
+                          <path d="M117 176c6-17 1-28-4-38M132 171c6-15 2-25-2-35M148 172c4-12 2-20 0-26" stroke="#5e7e78" stroke-width="1.6" opacity=".75"></path>
+                          <path d="M78 233c12-3 24-1 35 4" stroke="#b25c13" stroke-width="1.8" stroke-dasharray="3 5"></path>
+                          <path d="M10 251l42 13M17 268l52-10" opacity=".28"></path>
+                        </g>
+                      </svg>
+                    </div>
+                    <div class="shotCardBody">
+                      <p class="shotName">硬币推到一边 <span class="tag plain">特写 · 缓推</span></p>
+                      <p class="shotLine">陈默的手把硬币推到价牌旁，指尖转向冒热气的关东煮锅。</p>
+                      <p class="shotDialogue quiet">无台词 · 锅盖轻响、雨声</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="sheetFoot"><strong>条1 参考绑定（真实连线以节点为准）：</strong>图1 林晚定妆（人物）· 图2 陈默定妆（人物）· 图3 便利店雨夜外景（环境）· 图4 收银台内景（环境）· 图5 一元硬币（道具）。不在本条出现的图6 纸杯等资产不必接入这一条；模型若不支持这么多参考图，先回到本条分镜卡与后一步的资产库一起调整，不要口头假设已经接上。</div>
+              </div>
+
+              
+<div class="storyboardSheet">
+                <div class="sheetHead">
+                  <h3 class="sheetTitle">条2 · 多一块萝卜 <small>逐条内时间约 0.0–8.0 秒，拼接后为 8.0–16.0 秒 · 3 镜 · 视频生成节点 V2</small></h3>
+                  <div class="sheetBadges"><span class="tag amber">假设：单条 8 秒</span><span class="tag plain">3 镜</span><span class="tag mint">参考：图1、图2、图4、图5、图6</span></div>
+                </div>
+                <div class="storyboardGrid">
+                  <div class="frameCard">
+                    <div class="frameArt"><span class="frameNo">镜04</span><span class="frameDur">2.3s</span>
+                      <svg viewbox="0 0 180 320" role="img" aria-label="示意分镜：陈默在柜台内舀汤进纸杯并夹入一块萝卜">
+                        <g fill="none" stroke="#12302f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M0 261H180" opacity=".4"></path>
+                          <rect x="0" y="255" width="180" height="16" fill="#eadfca" opacity=".7"></rect>
+                          <path d="M14 246V201c0-15 11-30 27-30h29c17 0 26 15 26 30v45z" fill="#f2efe5"></path>
+                          <ellipse cx="55" cy="201" rx="42" ry="13" fill="#e8d7ae"></ellipse>
+                          <path d="M28 198c8 4 24 6 42 5M34 209c7 2 17 3 27 2" stroke="#5e7e78" stroke-width="1.3" opacity=".75"></path>
+                          <path d="M39 159c7-17 1-27-2-37M53 154c7-15 2-24-1-33M85 243l-8 12h32l-8-12z" fill="#f8f0df"></path>
+                          <rect x="78" y="211" width="39" height="31" rx="3" fill="#eadfca"></rect>
+                          <circle cx="101" cy="224" r="8" fill="#f3e0b3"></circle>
+                          <path d="M95 224h12" stroke="#b25c13" stroke-width="2"></path>
+                          <path d="M180 201c-14 4-23 5-31 5-18 0-35 7-49 13" stroke-width="8" stroke="#dfeae5"></path>
+                          <path d="M133 212c-13 6-23 7-32 10" stroke-width="2"></path>
+                          <circle cx="122" cy="222" r="12" stroke-width="4"></circle>
+                          <path d="M64 220c7-16 2-27-2-38M83 224c5-12 2-22 0-30M145 228c4-10 2-18 1-24" stroke="#5e7e78" stroke-width="1.5" opacity=".75"></path>
+                          <circle cx="135" cy="137" r="16" fill="#dfeae5"></circle>
+                          <path d="M121 113c8-15 32-14 37 4l-5 17h-31z" fill="#dfeae5"></path>
+                          <path d="M136 165l13 32" stroke-width="2"></path>
+                        </g>
+                      </svg>
+                    </div>
+                    <div class="shotCardBody">
+                      <p class="shotName">多一块萝卜 <span class="tag plain">中景 · 略俯</span></p>
+                      <p class="shotLine">陈默舀汤入杯，夹一块白萝卜放进杯里；热气升到他眼前。</p>
+                      <p class="shotDialogue quiet">无台词 · 汤勺碰锅沿、蒸汽</p>
+                    </div>
+                  </div>
+                  <div class="frameCard">
+                    <div class="frameArt"><span class="frameNo">镜05</span><span class="frameDur">2.7s</span>
+                      <svg viewbox="0 0 180 320" role="img" aria-label="示意分镜：过肩中近景，陈默把冒着热气的纸杯推给林晚">
+                        <g fill="none" stroke="#12302f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M0 265H180" opacity=".4"></path>
+                          <rect x="12" y="258" width="156" height="12" rx="2" fill="#eadfca" opacity=".8"></rect>
+                          <circle cx="36" cy="157" r="27" fill="#dfeae5" opacity=".85"></circle>
+                          <path d="M0 277c0-45 17-77 42-82 24 5 41 37 41 82z" fill="#dfeae5" opacity=".85"></path>
+                          <path d="M68 221l32-11 8 15-34 13z" fill="#dfeae5"></path>
+                          <circle cx="141" cy="127" r="14" fill="#dfeae5"></circle>
+                          <path d="M119 260c-2-48 4-80 21-89 17 8 27 35 27 82z" fill="#dfeae5"></path>
+                          <path d="M119 157c-1-16 10-30 24-30s23 14 22 30" fill="#dfeae5"></path>
+                          <path d="M127 216l-20 15-11 5 8 7 18-8 14-13" fill="#dfeae5"></path>
+                          <path d="M96 233l-33 1-8 20 3 9 13-1 8-14 22-1z" fill="#f8f0df"></path>
+                          <path d="M110 235c-1 1-5 2-11 2" stroke-width="2"></path>
+                          <path d="M81 220c7-14 3-26 0-34M92 218c5-11 3-20 1-28" stroke="#5e7e78" stroke-width="1.5" opacity=".75"></path>
+                          <path d="M99 215h25v25H99z" fill="#eadfca"></path>
+                          <path d="M106 215h11l-2-22h-7z" fill="#e9b964"></path>
+                        </g>
+                      </svg>
+                    </div>
+                    <div class="shotCardBody">
+                      <p class="shotName">把汤推过去 <span class="tag plain">双人中近景 · 过肩</span></p>
+                      <p class="shotLine">陈默把纸杯推向林晚；林晚双手接住，抬眼看他，热气挡住半张脸。</p>
+                      <p class="shotDialogue">陈默：「这碗算我的。」</p>
+                    </div>
+                  </div>
+                  <div class="frameCard">
+                    <div class="frameArt"><span class="frameNo">镜06</span><span class="frameDur">3.0s</span>
+                      <svg viewbox="0 0 180 320" role="img" aria-label="示意分镜：两只手之间的一枚硬币，一只手把它推回去，另一只手收拢握住">
+                        <g fill="none" stroke="#12302f" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M0 259H180" opacity=".4"></path>
+                          <path d="M0 253H180V269H0Z" fill="#eadfca" opacity=".75"></path>
+                          <path d="M180 181c-23 2-35 9-39 18-16 5-27 23-46 34" stroke-width="17" stroke="#dfeae5"></path>
+                          <path d="M180 181c-23 2-35 9-39 18-16 5-27 23-46 34" stroke-width="2"></path>
+                          <path d="M111 231l-17 5-6 11 13 1 22-12" fill="#e9b964"></path>
+                          <path d="M0 224c18-6 33-4 47 3l25 17c10 7 9 19 0 23-13 6-28 1-40-7l-32-19z" fill="#dfeae5"></path>
+                          <path d="M56 244l22 8M49 233l26 13M42 223l27 15" opacity=".8"></path>
+                          <ellipse cx="86" cy="243" rx="17" ry="7" fill="#e9b964"></ellipse>
+                          <ellipse cx="86" cy="242" rx="10" ry="3.5" opacity=".5"></ellipse>
+                          <path d="M106 237c9-1 17 1 22 5" stroke="#b25c13" stroke-width="1.8" stroke-dasharray="3 4"></path>
+                          <path d="M35 286l16 13M46 277l10 17" opacity=".3"></path>
+                        </g>
+                      </svg>
+                    </div>
+                    <div class="shotCardBody">
+                      <p class="shotName">找你的，明天再来 <span class="tag plain">手部特写 · 固定</span></p>
+                      <p class="shotLine">陈默把硬币推回；林晚的手指收拢握住。她抬头，轻轻点头，准备转身。</p>
+                      <p class="shotDialogue">陈默（画外）：「找你的，明天再来。」</p>
+                    </div>
+                  </div>
+                </div>
+                <div class="sheetFoot"><strong>条2 参考绑定：</strong>图1 林晚定妆 · 图2 陈默定妆 · 图4 收银台内景 · 图5 一元硬币 · 图6 关东煮纸杯与萝卜。人读时间码是拼接后的 8.0–16.0 秒；写进视频模型提示词时，通常要按该模型格式写成条内时间（0.0–8.0 秒），由 Agent 在提示词中换算清楚。</div>
+              </div>
+
+              
+                </div>
+              </details>
+
+              <h2>你会怎样学：一课一个闭环</h2>
+              <p>每一课都按同样的节奏：<strong>看本课目标 → 跟着步骤做 → 复制提示词给 Agent → 勾任务验收</strong>。所有任务都勾上，这一课就自动打卡；进度保存在当前浏览器里，下次打开还在。</p>
+              <ul>
+                <li><strong>你是导演和制片人：</strong>定画幅、选模型、决定是否生成、看片后用不用。你不需要会写代码。</li>
+                <li><strong>Agent 是执行搭档：</strong>读任务书、写工作稿、搭节点、跑工具。它每次要消耗算力（生成图片或视频）前，必须先说清方案，得到你的明确同意。</li>
+                <li><strong>Skill 是工作方法：</strong>这次只用 <code>workflow</code>（视频制作工作流）。不用研究其他二十多个技能，先把一条路走通。</li>
+              </ul>
+              <div class="warnBox"><span class="boxLabel">三个安全习惯，从现在开始</span><p>① 没亲眼看到文件或节点输出，不把“它说完成了”当成真的完成。② 每次生成前看清：生成什么、几张或几条、什么模型与规格、用来做什么。③ 模型不可用或出片失败就如实记录，不用别的图片或旧版本假装通过。</p></div>
+
+              <h2>十关路线：点击任意一关先看看</h2>
+              <p>建议按顺序走。第 7 课「白模预演」是选做关卡，不计入必修进度；其余 10 关（含开营）就是完整主线。</p>
+              <div class="roadmap" id="roadmap" aria-label="十关学习地图"></div>
+
+              <h2>实例档案：练习从哪里开始</h2>
+              <p>这套手册自带了两个文件夹，和本手册放在一起：</p>
+              <pre class="plainCode">zeroPointHandsOn/
+├─ index.html、styles.css、app.js      ← 你正在看的这本手册
+├─ starterProject/                     ← 复制它，用来实操
+│  ├─ 画布1.json
+│  └─ workDrafts/00任务书.md
+└─ referenceProject/                   ← 参考答案，只对照、不直接改
+   ├─ AGENTS.md
+   └─ workDrafts/01…06…</pre>
+              <ol>
+                <li><strong>把 <code>starterProject</code> 整个文件夹复制到你的练习位置</strong>，例如 <code>D:\Practice\最后一碗汤</code>。不要直接在手册目录里练习。</li>
+                <li>打开 ZeroPoint，首页左侧点<strong>「项目」</strong>，再点「新建项目」并选择你的副本文件夹。或者先用第 1 课方法从首页新建一个空目录项目也可以；但复制起始工程更不容易漏文件。</li>
+                <li>打开项目后切到顶部的<strong>「文档」</strong>，左侧文件树应该能看到 <code>workDrafts/00任务书.md</code>。点开读一遍：这就是 Agent 这次要照着做的事。</li>
+                <li><strong>不要用首页中央输入框的“选择工作目录”直接打开已含文件的 starterProject</strong>：那个入口用于用空目录新建项目。已准备好的项目，从「项目」页或项目列表打开。</li>
+                <li>每完成一课，可打开 <a href="referenceProject/README.md" target="_blank" rel="noopener">参考答案目录</a> 对照；参考答案只有文字，没有图片、视频或运行截图。</li>
+              </ol>
+
+              <h2>开营任务：准备好就出发</h2>
+              <div class="taskCard">
+                <div class="taskHead"><div><span class="taskKicker">你的开营任务</span><h3 class="taskTitle">勾选完成，自动打卡</h3></div><span class="taskCount">0 / 4 项</span></div>
+                <div class="taskList">
+                  <label class="taskItem"><input type="checkbox" data-task="camp-1"><span class="taskText">我看过这次要做的成片：约 16 秒、竖屏 9:16、6 个镜头、3 句台词，并愿意按关卡顺序练。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="camp-2"><span class="taskText">我知道本次要用到：支持工具调用的文本模型、图片模型和视频模型，并知道在「设置」里配置它们。<small>还没配好没关系，可以先读；但开始生成前必须先配好并确认真的能选到。</small></span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="camp-3"><span class="taskText">我已复制好 <code>starterProject</code> 或在 ZeroPoint 里打开了练手项目，也知道 <code>referenceProject</code> 是参考答案。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="camp-4"><span class="taskText">我明白：白模是选做；每次真正出图 / 出片前必须自己看方案并明确同意；示例图和线稿不等于生成结果。</span></label>
+                </div>
+                <div class="taskFoot"></div>
+              </div>
+
+              <h2>开营常见问题</h2>
+              <div class="accordion">
+                <details open>
+                  <summary>我完全没用过 ZeroPoint，第一步该去哪？</summary>
+                  <div class="accBody"><p>先按上面的步骤打开项目副本，然后进入第 1 课照抄第一条消息。如果还没配置模型，先用首页「设置 → 文本模型 / 媒体模型」配置；不知道怎么填时，把界面截图发给你使用的模型服务商支持，或先完成文字部分。本手册不提供 API Key，也不猜你的服务商信息。</p></div>
+                </details>
+                <details>
+                  <summary>跟着做一定要花钱吗？</summary>
+                  <div class="accBody"><p>阅读、复制文字、写工作稿本身不消耗图片或视频生成额度。真正生成图片、视频（包括失败后的重试）会按你所配置供应商的计费规则消耗算力。本手册要求 Agent 每次先说明方案；你可以先只练前 5 课的文字部分和资产库，等模型和预算准备好再做第 6 课及之后。</p></div>
+                </details>
+                <details>
+                  <summary>别人的模型叫法和我界面里的不一样，怎么办？</summary>
+                  <div class="accBody"><p>以你界面里实际能选到的为准。手册不会硬写某个模型名字；遇到“选图片模型 / 视频模型”时，选真实可用的那一个，并让 Agent 按你实际的选择工作。如果它的默认模型、时长档或参考模式和你看到的不同，先停下来核对，不要照抄别人的参数。</p></div>
+                </details>
+              </div>
+            </div>
+          </article>
+
+          <!-- 第 1 课 ───────────────────────────────────── -->
+          <article class="unit" id="l1" data-title="第 1 课：开项目，定偏好，锁画风" data-nav="01 立项与画风" data-group="实战关卡" data-num="01" data-kind="required" data-time="约 15 分钟" data-outcome="AGENTS.md 与画风节点" data-road-title="立项与画风" hidden>
+            <header class="unitHero">
+              <span class="heroNum" aria-hidden="true">01</span>
+              <div class="unitKicker"><span class="stepBadge">第 1 课</span><span>Step 01 · 打地基</span><span>· 先定规矩再开工</span></div>
+              <h1 class="unitTitle">开项目，定偏好，锁画风</h1>
+              <p class="unitLede">不要一上来就让 Agent 写剧本。先把你真正能用的模型、画幅和画布组织方式说清，再用一段文字锁住画风。地基打好了，后面的剧本、资产图和视频才会长得像同一部片。</p>
+              <div class="metaRow"><span class="metaChip"><b>你会得到</b> 项目规范 + 画风文字</span><span class="metaChip"><b>大约</b> 15 分钟</span><span class="metaChip"><b>开始前</b> 已打开项目，文本模型可用</span></div>
+            </header>
+            <div class="pageContent">
+              <h2>开始前：进到自己的工作区</h2>
+              <ol class="doSteps">
+                <li><div class="stepTitle">打开复制好的项目</div><div class="stepBody">ZeroPoint 首页左侧点<strong>「项目」</strong> → 「新建项目」 → 选中你复制的 <code>starterProject</code> 文件夹（可以改名为「最后一碗汤」）。打开后，左上角应显示项目名，中间默认是<strong>「画布」</strong>。</div></li>
+                <li><div class="stepTitle">确认 Agent 和模型</div><div class="stepBody">工作区里默认会出现 Agent 浮窗；如果没有，点工具区的圆形 Agent 按钮把它打开。在输入框左下的模型按钮里，选一个<strong>支持工具调用</strong>的文本模型。没有可选模型时，先去「设置 → 文本模型」添加供应商。</div></li>
+                <li><div class="stepTitle">看一眼任务书</div><div class="stepBody">顶部切到<strong>「文档」</strong>，在左侧文件树点开 <code>workDrafts/00任务书.md</code>。这是本演练的固定输入：故事、人物、命名约定、先问再生成等规则都在里面。看完再切回「画布」，或直接回到 Agent。</div></li>
+              </ol>
+
+              <h2>第一步：把开工消息发给 Agent</h2>
+              <p>复制下面整段，粘贴到 Agent 输入框发送。<strong><code>/skill:workflow</code> 必须放在开头</strong>；它会指定这次使用的制作方法。</p>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 发给 Agent 的第一句话</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">/skill:workflow
+请先读项目里的 workDrafts/00任务书.md，这是我们这次演练的最终任务。我要按这本新手手册和你一起完成《最后一碗汤》，请先带我确认制作偏好和画风，不要提前写剧本或列分镜。
+
+请一项一项问我：图片模型、视频模型、画幅与画布组织。画幅我要 9:16 竖屏、只有一集、大约 16 秒。模型请列出当前实际可用的选项让我选，不要替我编一个默认。工作稿放在 workDrafts/，命名和版本按任务书。
+
+每次出图、出视频之前先说明具体方案，等我明确同意再调用；提交后不必反复查状态，我看到结果会回来告诉你。</pre>
+              </div>
+              <div class="seeBox"><span class="boxLabel">你应该看到</span><p>Agent 开始读任务书，然后先问偏好（常见顺序：图片模型 → 视频模型 → 画幅 → 画布组织）；它不应该直接开始写剧本。若它跳过偏好直接写正文，就回一句：<strong>“先停，请先只带我确认偏好与画风，不写剧本或分镜。”</strong></p></div>
+
+              <h2>第二步：用你的真实选项回答偏好</h2>
+              <p>Agent 会逐项问。你按真实界面选项回答，例如：“图片模型用我刚选的那个；视频模型用列表里那个我选中的；画幅 9:16 竖屏、单集约 16 秒；画布全部放一个，资产区和第 01 集分开放。”不要为了顺流程编一个不存在的模型名。</p>
+              <p>等偏好问完，再补一句收口：</p>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 让偏好写入项目规范</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">偏好就按我刚才实际选择和回答的来：图片、视频模型用我刚刚选定的实际可用型号；时长档和分辨率档也按我选的实际选项，先不要擅自升档。画幅是 9:16 竖屏，画布组织先按全部一个画布。
+
+请把确认好的偏好写入项目根目录 AGENTS.md，四节名使用「画风、模型、画幅、生产偏好」；没确认的项就写待确认，不要乱填。写完后回读给我看，并告诉我实际文件路径。</pre>
+              </div>
+              <div class="seeBox"><span class="boxLabel">你应该看到</span><p>Agent 写出项目根目录的 <code>AGENTS.md</code>。切到「文档」，刷新或等待文件树出现它，点开应能看到「模型」「画幅」等小节。里面的模型名必须是你刚才确认的；如果出现你没选过的名字，让它改回实际选择。</p></div>
+
+              <h2>第三步：给一段画风，让 Agent 锁定它</h2>
+              <p>画风会直接决定后面资产图长什么样。给 Agent 一个具体方向，它会收窄成一段固定文字；再经过你确认，写入 <code>AGENTS.md</code> 的 <code>## 画风</code>，并同步到画布的画风文本节点。画风没确认前，<strong>不要让它写剧本或列分镜</strong>。</p>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 表达画风并确认流程</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">画风我想要：雨夜实拍电影感，现代街角便利店，冷蓝夜色对比店内暖黄灯光，湿润路面和玻璃反光真实，人物皮肤与布料保留自然质感，镜头克制平稳，像一部安静的现实题材短剧，不要广告感、不要卡通，不要字幕和水印。
+
+请把这段收窄成一段固定中文画风文字，读给我确认。如果我确认，请原样写进 AGENTS.md 的 ## 画风，并在画布建立画风文本节点；没有文字画布可写就如实说明。画风未确认前不要写剧本或列分镜。
+
+如果你建议先出一张画风确认图，请说明模型、规格、用途、张数和消耗，等我明确同意再生成；我也可以选择只看文字不出图，这时请如实记下「未看图确认」。</pre>
+              </div>
+              <p>接下来 Agent 可能问你要不要先出 1 张画风确认图。你自己决定：想看图就等它把方案说清后，明确说<strong>“同意按这个方案生成 1 张画风确认图”</strong>；只想省时间，就说<strong>“画风文字确认，不出确认图，请记下未看图确认”</strong>。确认后的画风文字会是资产图提示词的来源。</p>
+              <div class="warnBox"><span class="boxLabel">这一步常见的坑</span><p>如果 Agent 一上来就写剧本：停它，先回偏好和画风。如果它把画风图或图片当成“已经生成”却没问过你：提醒它先撤回这个习惯，按方案确认后再说。画布节点暂时写不进去也不影响继续：让它明确告诉你原因、先把画风存进 <code>AGENTS.md</code>，并把这个缺项记下来。</p></div>
+              <div class="moreReading"><b>想再深入：</b><a href="../zeroPointManual/index.html#setup" target="_blank" rel="noopener">系统手册 · 首次配置</a><a href="../zeroPointManual/index.html#agent" target="_blank" rel="noopener">Agent 对话</a><a href="../zeroPointManual/index.html#skills" target="_blank" rel="noopener">Skills 路线</a><span>｜参考答案：[<a href="referenceProject/AGENTS.md" target="_blank" rel="noopener">AGENTS.md</a>]</span></div>
+
+              <h2>本课验收：勾选即打卡</h2>
+              <div class="taskCard">
+                <div class="taskHead"><div><span class="taskKicker">第 1 课任务</span><h3 class="taskTitle">地基真的打好了吗</h3></div><span class="taskCount">0 / 4 项</span></div>
+                <div class="taskList">
+                  <label class="taskItem"><input type="checkbox" data-task="l1-1"><span class="taskText">已在 ZeroPoint 打开自己的项目副本，Agent 能读到 <code>workDrafts/00任务书.md</code>。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l1-2"><span class="taskText">已按自己的真实选项确认图片 / 视频模型与画幅；项目根目录出现 <code>AGENTS.md</code>，模型两行写的是我确认过的实际型号与规格。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l1-3"><span class="taskText">画风文字已经我确认，并写入 <code>AGENTS.md</code> 的 <code>## 画风</code>；画布上能看到画风节点，或 Agent 明确说明了当前无法写入画布的原因。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l1-4"><span class="taskText">在画风确认前，没有让它写剧本、列分镜或生成媒体；若生成了画风确认图，也是先看过具体方案并明确同意。</span></label>
+                </div>
+                <div class="taskFoot"></div>
+              </div>
+
+              <h2>卡住了？</h2>
+              <div class="accordion">
+                <details>
+                  <summary>Agent 直接把剧本写出来了，怎么办？</summary>
+                  <div class="accBody"><p>先不要用这版。发：“先停，请先只带我确认偏好与画风，不要写剧本、列分镜或生成；刚才写的先不用。”回到本课的第一步和第三步。画风未确认，剧本只能算讨论草稿，不应进入后续。</p></div>
+                </details>
+                <details>
+                  <summary>它说要创建的 AGENTS.md，我在哪里看？</summary>
+                  <div class="accBody"><p>顶部切到「文档」，左侧文件树根目录查看 <code>AGENTS.md</code>；如果没出现，点文件树的刷新，或直接问 Agent“请告诉我你实际写入的相对路径，并读回全文”。它只写在别处或只在聊天里说，都不算完成了偏好落盘。</p></div>
+                </details>
+                <details>
+                  <summary>我的模型列表里没有图片 / 视频模型，能继续吗？</summary>
+                  <div class="accBody"><p>文字部分（第 1–5 课）仍可先学，但到第 6 课资产图与第 8 课视频生成前必须配好对应模型。若没有图片模型，让 Agent 先把 <code>AGENTS.md</code> 里对应项如实写为「待确认」，不要编造型号；然后到「设置 → 媒体模型」添加实际可用的供应商。</p></div>
+                </details>
+              </div>
+            </div>
+          </article>
+
+          <!-- 第 2 课 ───────────────────────────────────── -->
+          <article class="unit" id="l2" data-title="第 2 课：写出可拍的 16 秒剧本" data-nav="02 写剧本" data-group="实战关卡" data-num="02" data-kind="required" data-time="约 15 分钟" data-outcome="剧本 v1（工作稿 + 画布节点）" data-road-title="写剧本" hidden>
+            <header class="unitHero">
+              <span class="heroNum" aria-hidden="true">02</span>
+              <div class="unitKicker"><span class="stepBadge">第 2 课</span><span>Step 02 · 可拍的文字</span><span>· 只写镜头看得到、麦克风听得到的</span></div>
+              <h1 class="unitTitle">写出可拍的 16 秒剧本</h1>
+              <p class="unitLede">16 秒装不下完整人生，但装得下一件小事和一次转变。这一课只写两场：便利店门口、收银台。你要拿到的是一份能拍、能演、能数清台词长度的剧本。</p>
+              <div class="metaRow"><span class="metaChip"><b>你会得到</b> 剧本 v1</span><span class="metaChip"><b>大约</b> 15 分钟</span><span class="metaChip"><b>开始前</b> 画风已确认、AGENTS.md 已有画风</span></div>
+            </header>
+            <div class="pageContent">
+              <h2>开写之前，先记住三句话</h2>
+              <ul>
+                <li><strong>写动作和对白，不写心理活动。</strong>不要写“她心里很委屈”，要写“她把袖口往手背上抹了一下，把硬币按在台面上”。</li>
+                <li><strong>场次 = 地点 + 日夜 + 内外。</strong>地点或时间一变，就是新的一场。这次只有两场。</li>
+                <li><strong>每一场有一次变化。</strong>第一场：她从雨里赶来，鼓起勇气进门。第二场：她只想买汤，最后收到的却是被善待。</li>
+              </ul>
+
+              <h2>第一步：让 Agent 先写 v1，不碰分镜</h2>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 让 Agent 写剧本 v1</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">偏好和画风已经确认，现在写《最后一碗汤》第1集的剧本 v1。先给我很短的戏核与人物，再写正文。
+
+规格：只有一集，约 16 秒，竖屏 9:16。两场戏：场1 街角便利店门口，夜，外；场2 便利店收银台，夜，内。只有两个主要人物：林晚和陈默。场景与道具按任务书，不临时加人或加场景。
+
+正文要求：格式为「场号 + 场景 + 日/夜 + 内/外」，只写能拍的动作和能听的对白，不写心理活动。台词只有三句，要短、像真人会说的：林晚「只要汤，不要萝卜。」、陈默「这碗算我的。」、陈默画外「找你的，明天再来。」；顺序和意思不变，可以顺得更口语。让「多给一块萝卜」和「把硬币推回去」成为看得见的动作。
+
+完整输出剧本 v1 让我看，先不要做分镜、不要写视频提示词、不要生成任何图片或视频。</pre>
+              </div>
+              <div class="seeBox"><span class="boxLabel">你应该看到</span><p>Agent 先给几行戏核、人物，再给“场1 … 场2 …”的完整正文：包含动作、三句对白、日夜内外。它没有给你一大段镜头提示词，也没有开始生成。</p></div>
+
+              <h2>第二步：对照示例，看你的稿缺了什么</h2>
+              <p>你不需要和下面一字不差；但可以把它当作“合格的样子”来对照。<strong>你的稿子也可以更好，只要保持两个人物、两场戏、三句台词与两次关系变化。</strong></p>
+              <div class="artifact">
+                <div class="artifactHead"><span class="artifactTitle">参考产物 · 剧本 v1 <span class="tag blue">文字</span></span><span class="refLink"><a href="referenceProject/workDrafts/01剧本_最后一碗汤_v1.md" target="_blank" rel="noopener">打开完整参考答案 →</a></span></div>
+                <div class="artifactBody">
+                  <p><strong>场1　街角便利店门口　夜　外</strong></p>
+                  <p>雨。便利店的暖黄灯箱照着湿漉漉的人行道，卷帘门落到一半，门内关东煮锅冒着白气。林晚（22 岁，湿发贴在脸上，米白卫衣外罩墨绿旧工装外套，帆布鞋沾着泥）从雨里跑来，在檐下收住脚。她翻开帆布包，只摸出一枚硬币，攥进手心。她望着玻璃门里的热气，推门。门铃响了一声。</p>
+                  <p><strong>场2　便利店收银台　夜　内</strong></p>
+                  <p>陈默（35 岁，短寸头，灰色 T 恤，深蓝围裙）抬头。林晚走到柜台前，把湿袖口在手背上抹了一下，将硬币轻轻按在台面中央。</p>
+                  <p><strong>林晚：</strong>只要汤，不要萝卜。</p>
+                  <p>陈默看了看硬币，又看了看价牌，没说话。他拿起牛皮纸杯，舀汤，夹起一块白萝卜放进杯里，热气涌上来。他把纸杯推到林晚面前。</p>
+                  <p><strong>陈默：</strong>这碗算我的。</p>
+                  <p>林晚双手捧住杯子，热气挡住半张脸。她看了一眼台面上的硬币，没有去拿。陈默把硬币推回她面前。</p>
+                  <p><strong>陈默：</strong>找你的，明天再来。</p>
+                  <p>林晚握住硬币，轻轻点头，转身走向玻璃门。</p>
+                </div>
+              </div>
+              <div class="noteBox"><span class="boxLabel">为什么这样写更好拍</span><p>每一句对白旁边都有一个看得见的动作：硬币按在台面、萝卜放进杯里、杯子推过去、硬币推回来。后面的镜头稿就是把这些动作拆成镜头。若是你的稿里只有对白和形容词，让 Agent 补“手在做什么、杯子在哪里、谁看向谁”。</p></div>
+
+              <h2>第三步：定稿，并把同一份全文落盘</h2>
+              <p>看完 v1 后，告诉 Agent 你的决定。可以原样确认，也可以只改一处，例如：</p>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">可选 → 只改一处的反馈例子</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">整体保留，只改一处：场2 里林晚那句「只要汤，不要萝卜。」后面加一个动作——她说话前先把湿袖口往手背上抹一下，说完把手收回到台面边缘。其他场次、台词、动作都不动。请输出完整 v2，并告诉我改了哪一句；暂时不要分镜。</pre>
+              </div>
+              <p>确认某版为 v1 后，发下面这段让 Agent <strong>同时写工作稿和画布文本节点，并回读核对</strong>：</p>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 定稿并落盘</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">这版剧本定为 v1。现在请把完整全文实际写入 workDrafts/01剧本_最后一碗汤_v1.md，不要缩写，不要写「见对话」；同时在画布建立文本节点「剧本 · 最后一碗汤 v1」，正文与文件完全一致。
+
+写完后回读文件和节点，逐字比对一遍，再告诉我实际相对路径和节点名。如果画布现在写不进去，请直接说明原因，先把全文留在工作稿里。先不要进入分镜或提示词。</pre>
+              </div>
+              <ol class="doSteps">
+                <li><div class="stepTitle">看文件真的存在</div><div class="stepBody">切到「文档」 → 文件树里找 <code>workDrafts/01剧本_最后一碗汤_v1.md</code> → 双击打开。应该看到完整两场正文。找不到就请 Agent 给出真实路径，并让它实际写入。</div></li>
+                <li><div class="stepTitle">看节点是否同步</div><div class="stepBody">切回「画布」，找到「剧本 · 最后一碗汤 v1」文本节点，点开或双击编辑。和文件对照开头、三句台词、结尾是否一致。看不到节点就问 Agent 节点名；写不进画布的，记下原因即可。</div></li>
+                <li><div class="stepTitle">确认后再走下一步</div><div class="stepBody">这时你已经有可拍的剧本 v1。不要急着做视频提示词；下一课先把整集拆成镜头，并算出 16 秒的时间账。</div></li>
+              </ol>
+              <div class="warnBox"><span class="boxLabel">如果 Agent 只把剧本贴在聊天里</span><p>不要自己从聊天里复制凑合——直接说：“请把上面的完整剧本实际写入 <code>workDrafts/01剧本_最后一碗汤_v1.md</code>，并读回全文确认。”只有你在文件或节点里实际打开了，才算完成。反过来，如果你手动改了文档里的剧本，也要让 Agent 读回同步节点，两处不会自动联动。</p></div>
+              <div class="moreReading"><b>想再深入：</b><a href="../zeroPointManual/index.html#script" target="_blank" rel="noopener">系统手册 · 写剧本</a><span>｜参考答案：[<a href="referenceProject/workDrafts/01剧本_最后一碗汤_v1.md" target="_blank" rel="noopener">01剧本_最后一碗汤_v1.md</a>]</span></div>
+
+              <h2>本课验收：勾选即打卡</h2>
+              <div class="taskCard">
+                <div class="taskHead"><div><span class="taskKicker">第 2 课任务</span><h3 class="taskTitle">剧本真的能拍吗</h3></div><span class="taskCount">0 / 4 项</span></div>
+                <div class="taskList">
+                  <label class="taskItem"><input type="checkbox" data-task="l2-1"><span class="taskText">Agent 已交出完整两场剧本：有场景、日夜、内外、可拍动作与三句台词，且没有提前写分镜或做生成。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l2-2"><span class="taskText">我已在文件树里打开并读完 <code>workDrafts/01剧本_最后一碗汤_v1.md</code>，看到的是完整全文。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l2-3"><span class="taskText">画布上有对应剧本文本节点，内容与文件一致；或 Agent 已如实说明画布未能写入的原因。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l2-4"><span class="taskText">我确认了这版为剧本 v1；知道接下来该做镜头稿，还没有授权任何图片或视频生成。</span></label>
+                </div>
+                <div class="taskFoot"></div>
+              </div>
+
+              <h2>卡住了？</h2>
+              <div class="accordion">
+                <details>
+                  <summary>剧本只有对白和“她很感动”，没有动作可拍？</summary>
+                  <div class="accBody"><p>给 Agent 具体反馈：“把心理描写改成镜头拍得到的动作和对白：她做了什么、手放在哪里、视线看向谁。”比如“她很感动”可以变成“她双手捧住杯子，热气挡住半张脸，抬眼看他”。不用一次改全篇，挑最空的一处先改。</p></div>
+                </details>
+                <details>
+                  <summary>文件内容看起来太短，是不是 Agent 偷懒了？</summary>
+                  <div class="accBody"><p>16 秒的剧本本来就短，有两场、三个动作转折和三句台词就够用。检查重点不是字数，而是：前因（为什么只要汤）、变化（他多给了萝卜）、余味（明天再来）。如果这三件事都在，短一点没问题。</p></div>
+                </details>
+                <details>
+                  <summary>三句台词要一个字不差吗？</summary>
+                  <div class="accBody"><p>意思要保留，口语可以更顺。但时长预算要跟着检查：如果加长或加了新台词，要在下一课镜头稿里重新算时长，不要先写长再硬塞进 16 秒里。</p></div>
+                </details>
+              </div>
+            </div>
+          </article>
+
+          <!-- 第 3 课 ───────────────────────────────────── -->
+          <article class="unit" id="l3" data-title="第 3 课：整集镜头稿与时间账" data-nav="03 整集镜头稿" data-group="实战关卡" data-num="03" data-kind="required" data-time="约 20 分钟" data-outcome="整集镜头稿 v1（6 镜、16.0 秒）" data-road-title="整集镜头稿" hidden>
+            <header class="unitHero">
+              <span class="heroNum" aria-hidden="true">03</span>
+              <div class="unitKicker"><span class="stepBadge">第 3 课</span><span>Step 03 · 先算账，再写提示词</span><span>· 整集镜头稿</span></div>
+              <h1 class="unitTitle">整集镜头稿与时间账</h1>
+              <p class="unitLede">把剧本拆成镜头，不是“一句台词对一个镜头”。这张表要同时回答：多久、从哪看、谁在哪、发生什么、听见什么、结束时停成什么样。它也是你接下来写视频提示词的唯一依据。</p>
+              <div class="metaRow"><span class="metaChip"><b>你会得到</b> 六镜整集镜头稿 v1</span><span class="metaChip"><b>大约</b> 20 分钟</span><span class="metaChip"><b>开始前</b> 剧本 v1 已确认；视频模型时长档已知</span></div>
+            </header>
+            <div class="pageContent">
+              <h2>先分清两张“纸”</h2>
+              <p><strong>镜头稿</strong>（就是本课的整集分镜）＝ 一整集先写好的文字施工表，把 6 个镜头的时间、画面、声音、参考全部列出来。</p>
+              <p><strong>分镜稿</strong>（下一课）＝ 按视频模型的单条上限，把镜头稿拆成“条1、条2”两张能直接拿去生成的卡和提示词。顺序不要颠倒：<strong>整集镜头稿没确认，不写第一条视频提示词。</strong></p>
+              <h3>开工前只确认一件事：视频模型的单条时长</h3>
+              <p>本实例暂按 <strong>每条 8 秒、两条各三镜</strong>设计：条1 = 镜01–镜03，条2 = 镜04–镜06。若你的视频模型最长只有 5 秒，或只有 10 秒档，先按实际可选档重新分条，并重算总时长——不要假设模型一定接受 8 秒。这一步可以问 Agent：“当前可用的视频模型支持哪些时长？”</p>
+
+              <h2>第一步：让 Agent 写整集镜头稿，先别写提示词</h2>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 写整集镜头稿</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">剧本 v1 已定稿。现在只写第1集的整集镜头稿（本手册叫“镜头稿”），先不要写任何逐条视频提示词，也不要生成媒体。
+
+规格：竖屏 9:16，目标总长 16.0 秒；暂按视频模型单条最长 8 秒设计：条1 为镜01–镜03（8 秒），条2 为镜04–镜06（8 秒）。如果你实际可选的视频模型没有 8 秒档，先按真实时长提出重新分条方案，不要硬填。
+
+请按“镜号、起止秒、时长、景别/机位/运镜、画面动作与人物站位、台词与声音、参考角色/场景/道具、镜头结束时的入出口状态”列成一张表。参考角色/场景/道具先沿用本手册的称呼：图1 林晚、图2 陈默、图3 便利店雨夜外景、图4 收银台内景、图5 银白色硬币、图6 关东煮纸杯与萝卜；正式资产库下一阶段再确认。
+
+写完自己核对：六镜合计是否 16.0 秒；两条是否各 8.0 秒；三句台词所在的镜头时长够不够它们说完。先交整集表，等我说通过再落盘。</pre>
+              </div>
+              <div class="seeBox"><span class="boxLabel">你应该看到</span><p>一张 6 行（或按你的真实分条调整后仍能覆盖整集）的表。每行以“镜01”这样的镜号开头，有起止秒和时长；三句台词都在表里出现，且能看出是画内还是画外；表中没有大段提示词、没有生成结果。</p></div>
+
+              <h2>第二步：对照示范，逐项检查六镜</h2>
+              <p>下面是参考答案的精简版。你可以打开右侧完整文件，看每一镜的完整入出口状态与时间账。</p>
+              <div class="artifact">
+                <div class="artifactHead"><span class="artifactTitle">参考产物 · 镜头稿 v1 <span class="tag blue">6 镜 · 16.0 秒</span></span><span class="refLink"><a href="referenceProject/workDrafts/02镜头稿_最后一碗汤_v1.md" target="_blank" rel="noopener">打开完整参考答案 →</a></span></div>
+                <div class="artifactBody">
+                  <div class="tableWrap">
+                    <table>
+                      <thead><tr><th scope="col">镜号 / 时间</th><th scope="col">景别 · 机位 · 运镜</th><th scope="col">画面动作</th><th scope="col">台词 / 声音</th><th scope="col">参考图槽</th></tr></thead>
+                      <tbody>
+                        <tr><td>镜01<br>0.0–2.0 · 2.0s</td><td>全景 · 街角平视 · 缓慢前推</td><td>雨夜便利店。林晚从左后方跑入檐下收步、望向门内热气、推门；陈默在门内背景右侧擦杯。</td><td>无台词；雨声、檐滴、门铃一声。</td><td>图1、图2、图3</td></tr>
+                        <tr><td>镜02<br>2.0–5.0 · 3.0s</td><td>中近景 · 柜台外平视 · 固定</td><td>林晚在画左柜外，把硬币按在台面中央；陈默在画右柜内抬头，先看硬币，再看她。</td><td>林晚：「只要汤，不要萝卜。」硬币轻响；雨声。</td><td>图1、图2、图4、图5</td></tr>
+                        <tr><td>镜03<br>5.0–8.0 · 3.0s</td><td>特写 · 台面略俯 · 缓推</td><td>陈默的手把硬币推到价牌旁，指尖转向冒热气的锅；林晚手指仍搭在台面左下边缘。</td><td>无台词；锅盖轻响、汤水声、雨声。</td><td>图2、图4、图5（图6 可作前景虚化）</td></tr>
+                        <tr><td>镜04<br>8.0–10.3 · 2.3s</td><td>中景 · 柜台内略俯 · 固定</td><td>陈默在画右，把关东煮汤舀进牛皮纸杯，夹一块白萝卜放进杯里；蒸汽升起。</td><td>无台词；汤勺碰锅沿、蒸汽细响。</td><td>图2、图4、图6</td></tr>
+                        <tr><td>镜05<br>10.3–13.0 · 2.7s</td><td>双人中近景 · 过肩 · 固定</td><td>陈默在画右把纸杯推给画左的林晚；林晚双手接住，抬眼看他，热气挡住半张脸。</td><td>陈默：「这碗算我的。」杯底轻擦台面。</td><td>图1、图2、图4、图6</td></tr>
+                        <tr><td>镜06<br>13.0–16.0 · 3.0s</td><td>手部特写 · 台面平视 · 固定</td><td>陈默从画右推回硬币；林晚从画左伸手收拢握住。画外陈默的声音；林晚抬头点头。</td><td>陈默（画外）：「找你的，明天再来。」雨声渐轻。</td><td>图1、图2、图4、图5</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <p class="small muted">完整版还包含每一镜的「入 → 出口状态」，例如镜02“她在柜台外站定 → 硬币在台面中央，两人对视”。出口状态是下一镜的入口依据，不要省。</p>
+                </div>
+              </div>
+
+              <h2>第三步：算清时间账与台词账</h2>
+              <div class="outcomeGrid">
+                <div class="outcomeCard"><span class="outcomeTag">时间账 · 必对</span><h3>条1：2.0 + 3.0 + 3.0 = 8.0 秒</h3><p>覆盖整集 0.0–8.0；条2：2.3 + 2.7 + 3.0 = 8.0 秒，覆盖 8.0–16.0。全片合计 16.0 秒，无缝、不重叠。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">台词账 · 不能估个大概</span><h3>三句分别放在 3.0s / 2.7s / 3.0s 的镜里</h3><p>按保守的 4.1 字/秒与“不超过镜长 60%”估算：7 字≈1.71s≤1.80s；6 字≈1.46s≤1.62s；7 字≈1.71s≤1.80s。以你所用模型 / 技能要求的口径为准。</p></div>
+              </div>
+              <div class="warnBox"><span class="boxLabel">如果模型的时长档不是 8 秒</span><p>先停在这里，让 Agent 列出实际可用的时长档和模式，再按镜间边界重新分组。例如换了更短的单条上限，就把 6 个镜分成更多条；总时长账和三句台词所在镜的秒数一起重算。不要硬写“8 秒”，也不要为了凑 8 秒把两镜硬塞成一条。</p></div>
+              <div class="tipBox"><span class="boxLabel">不同方法的口径不要混用</span><p>本手册示范用 4.1 字/秒来演示“台词账”怎么算；如果你点名使用 MiniMax H3 专项导演台，它采用更保守的 3.3 字/秒，第一句和第三句就需要缩短或延长所在镜。用 workflow 时，以所选模型/类目规则和 Agent 交稿时附的自查为准；换规则就要重算，不要把两套数字混在一张表里。</p></div>
+
+              <h2>第四步：确认并落盘</h2>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 镜头稿确认并落盘</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">整集镜头稿 v1 确认。请把完整六镜表实际写入 workDrafts/02镜头稿_最后一碗汤_v1.md，并在画布建立文本节点「镜头稿 · 最后一碗汤 v1」，内容一致。表后附上：六镜时长合计、条1与条2各含哪些镜和合计多少秒、三句台词各自字数与时长核对的依据。写完回读，告诉我实际路径和节点名。
+
+先到这里：不要写逐条视频提示词，不要生成图片或视频。</pre>
+              </div>
+              <p>落盘后，切到「文档」打开 <code>workDrafts/02镜头稿_最后一碗汤_v1.md</code>，确认 6 行镜头、时间账和台词账都在；再切回画布，确认文本节点内容一致。若 Agent 只在聊天中给了表，请让它按上面要求真正写入并读回。</p>
+              <div class="moreReading"><b>想再深入：</b><a href="../zeroPointManual/index.html#shots" target="_blank" rel="noopener">系统手册 · 写镜头稿</a><span>｜参考答案：[<a href="referenceProject/workDrafts/02镜头稿_最后一碗汤_v1.md" target="_blank" rel="noopener">02镜头稿_最后一碗汤_v1.md</a>]</span></div>
+
+              <h2>本课验收：勾选即打卡</h2>
+              <div class="taskCard">
+                <div class="taskHead"><div><span class="taskKicker">第 3 课任务</span><h3 class="taskTitle">时间账与台词账都对了吗</h3></div><span class="taskCount">0 / 4 项</span></div>
+                <div class="taskList">
+                  <label class="taskItem"><input type="checkbox" data-task="l3-1"><span class="taskText">六镜整集镜头稿已交出：每镜有景别、机位、运镜、画面动作、台词/声音、参考、入出口状态。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l3-2"><span class="taskText">我已核对镜头时长合计与目标一致，并按视频模型真实可选时长确认或重分了条1 / 条2。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l3-3"><span class="taskText">三句台词的说话人、所在镜、时长预算都核过，注明所用规则与依据；没有把画外音写成画内同期。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l3-4"><span class="taskText">镜头稿 v1 已实际落盘到工作稿与画布节点，回读一致；此刻还没有写提示词或生成媒体。</span></label>
+                </div>
+                <div class="taskFoot"></div>
+              </div>
+
+              <h2>卡住了？</h2>
+              <div class="accordion">
+                <details>
+                  <summary>Agent 说视频模型不能生成 8 秒，我的表要推翻重来吗？</summary>
+                  <div class="accBody"><p>镜头内容通常不用推翻，只要按模型的真实时长档和镜间边界重新分条，并重算每一镜所在条的合计。把 Agent 给的实际选项记进 <code>AGENTS.md</code> 的生产偏好或对话记录。后续分镜卡、提示词和生成都按新分条走。</p></div>
+                </details>
+                <details>
+                  <summary>有一句台词感觉说不完，改哪里？</summary>
+                  <div class="accBody"><p>三选一：缩短台词（保留关键信息）、延长这句所在的镜头、或者把动作镜头让出一点给台词。改完让 Agent 重算时间总和与台词账，不能只改一处不核对别处。示例中每句都很短，如果它给你的台词更长，先让它压短。</p></div>
+                </details>
+                <details>
+                  <summary>镜03 和镜06 都是硬币特写，会不会重复？</summary>
+                  <div class="accBody"><p>不重复，它们的作用不同：镜03 是“拒绝这份钱，先给汤”，硬币被推到一边；镜06 是“把找零推回来，约明天再来”，硬币被推回并被握住。镜头语言可以简洁，但每次特写都要有新的信息或变化，否则就删。</p></div>
+                </details>
+              </div>
+            </div>
+          </article>
+
+          <!-- 第 4 课 ───────────────────────────────────── -->
+          <article class="unit" id="l4" data-title="第 4 课：把整集拆成两条分镜卡" data-nav="04 分镜卡与提示词" data-group="实战关卡" data-num="04" data-kind="required" data-time="约 20 分钟" data-outcome="条1 / 条2 分镜卡与提示词" data-road-title="分镜卡与提示词" hidden>
+            <header class="unitHero">
+              <span class="heroNum" aria-hidden="true">04</span>
+              <div class="unitKicker"><span class="stepBadge">第 4 课</span><span>Step 04 · 分条制作</span><span>· 一次只做条1</span></div>
+              <h1 class="unitTitle">把整集拆成两条分镜卡</h1>
+              <p class="unitLede">镜头稿是整集的“总施工图”；分镜稿是拆给具体视频模型的两张“开工单”。一条一张卡：时间码、逐镜画面、声音、参考绑定、完整提示词和交稿自查。模型格式你别背，让 Agent 按你选中的模型来写。</p>
+              <div class="metaRow"><span class="metaChip"><b>你会得到</b> 条1、条2 两套分镜卡与提示词</span><span class="metaChip"><b>大约</b> 20 分钟</span><span class="metaChip"><b>开始前</b> 镜头稿 v1 已确认；知道视频模型的格式要求</span></div>
+            </header>
+            <div class="pageContent">
+              <h2>分镜稿里必须有什么</h2>
+              <ul>
+                <li><strong>一张条内时间表：</strong>条1 从 0.0 写到 8.0，三镜分别是 0.0–2.0、2.0–5.0、5.0–8.0。条2 一样从 0.0 开始写，不要把整集时间 8.0–16.0 原样当成模型里的起始时间。</li>
+                <li><strong>每一镜的画面、声音与参考用途：</strong>人物、场景、道具分别由哪张图负责；哪些镜有台词、谁说、是画内还是画外。</li>
+                <li><strong>可直接投喂的完整提示词：</strong>按你选中的视频模型规则写；不是“电影感、暖光、很感人”这种万能形容词。</li>
+                <li><strong>交稿自查：</strong>时长、台词、参考、声音、画面边界逐项写明，没核过的写“未核”。</li>
+              </ul>
+              <div class="noteBox"><span class="boxLabel">参考绑定现在只是“人读约定”</span><p>这一课我们先把“图1、图2…”作为卡上的槽位名对齐。真正的参考图连线，要等你把资产图生成并采用之后，到第 8 课在画布上接。到那一刻，卡的用途要与真实入边一一对应。</p></div>
+
+              <h2>第一步：先只写条1，不要一次写完两条</h2>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 让 Agent 写条1 分镜卡</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">整集镜头稿 v1 已确认。现在拆成分镜稿，一次只做条1：
+条1 = 镜01–镜03，整集时间 0.0–8.0 秒；条2 等我看过条1 再说。
+
+请按我当前选中的视频模型的格式规则，写出条1 可直接投喂的完整提示词，并在提示词之外附一张人读镜头卡：条内时间码、逐镜景别与运镜、画面动作、台词与声音、参考用途、入出口状态。参考用途用本手册的图槽名：图1 林晚定妆、图2 陈默定妆、图3 便利店雨夜外景、图4 收银台内景、图5 银白色硬币；本条不需要图6 纸杯。写明的参考只能引用真实存在的素材，不准虚构编号。
+
+写之前先读本模型对应的格式规则；写完附上该规则要求的逐项交稿自查。先给我看条1，不要写条2，不要生成视频或图片。</pre>
+              </div>
+              <div class="seeBox"><span class="boxLabel">你应该看到</span><p>条1 的镜头卡（三个镜头的条内时间、动作与声音）、每条参考图负责什么、以及一段按模型规则写的完整提示词。提示词之后还有“交稿自查”。它不应该写完条2，也不应该已触发生成。</p></div>
+
+              <h2>第二步：对照条1 参考卡</h2>
+              <div class="artifact">
+                <div class="artifactHead"><span class="artifactTitle">参考产物 · 条1 分镜卡（节选） <span class="tag blue">3 镜 · 8.0 秒</span></span><span class="refLink"><a href="referenceProject/workDrafts/03分镜稿_条1_v1.md" target="_blank" rel="noopener">打开完整参考答案 →</a></span></div>
+                <div class="artifactBody">
+                  <div class="tableWrap">
+                    <table>
+                      <thead><tr><th scope="col">条内时间</th><th scope="col">镜号 / 运镜</th><th scope="col">画面、动作与状态</th><th scope="col">台词 / 声音</th></tr></thead>
+                      <tbody>
+                        <tr><td>0.0–2.0</td><td>镜01<br>全景 · 缓慢前推</td><td>雨夜街角便利店暖灯。林晚从左后方跑入檐下收步，望向门内热气，推门；陈默在门内背景右侧擦杯。出口：手扶玻璃门，门半开。</td><td>无台词；雨声、檐滴、门铃一声。</td></tr>
+                        <tr><td>2.0–5.0</td><td>镜02<br>中近景 · 固定</td><td>林晚在画左柜外，把硬币按在台面中央；陈默画右柜内抬头，先看硬币，再看她。出口：硬币在台面，两人对视。</td><td>林晚：「只要汤，不要萝卜。」硬币轻响；雨声不断。</td></tr>
+                        <tr><td>5.0–8.0</td><td>镜03<br>特写 · 缓推</td><td>陈默的手把硬币推到右侧空价牌旁，指尖转向冒热气的锅；林晚手指在台面左下边缘。出口：硬币停在价牌旁，陈默转身。</td><td>无台词；锅盖轻响、汤水微响、雨声。</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <p><strong>条1 参考用途：</strong>图1 林晚（脸、发型、服装）；图2 陈默（脸、服装、镜03 的手部来源）；图3 外景（镜01 的灯光与空间）；图4 收银台内景（柜台、锅、暖光）；图5 硬币（外观与比例）。<strong>图6 不在本条。</strong></p>
+                  <p class="small muted">参考答案里还有一段“通用制作意图版”视频提示词草稿，以及一份按示范口径写的交稿自查。通用草稿不是任何模型专用格式；Agent 给你的正式提示词可能更细、格式不同，但时间、事实、参考用途、台词与自查应一致。</p>
+                </div>
+              </div>
+              <div class="tipBox"><span class="boxLabel">读到 @ 或参考标记时，先“记账”而不是猜</span><p>提示词里可能出现模型要求的引用标记。现在只需核对它的用途与图槽对应关系；第 8 课连线时，要按这份“账”逐条确认真实入边。不要因为文字写了“参考图1”就以为素材已经接上了。</p></div>
+
+              <h2>第三步：条1 通过，再用同一把尺子写条2</h2>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 写条2 分镜卡</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">条1 的镜头卡与交稿自查通过。现在按同一模型、同一格式策略写条2：镜04–镜06，整集时间 8.0–16.0 秒，在条内从 0.0 写到 8.0。
+
+参考用途是：图1 林晚定妆（脸、手、服装）、图2 陈默定妆（脸、手、围裙）、图4 收银台内景、图5 银白色硬币、图6 关东煮纸杯与萝卜。本条不需要图3 外景。画面重点：陈默舀汤夹一块白萝卜、把杯子推给林晚说「这碗算我的」；陈默把硬币推回并说画外音「找你的，明天再来」；林晚握住硬币、抬头点头。保留已确认的空间关系和入出口状态。
+
+请照条1 的格式交出条2 的完整镜头卡、按本模型规则写的完整提示词，以及逐项交稿自查。先给我看，不要写第三条（本集只有两条），也不要生成视频。</pre>
+              </div>
+              <p>条2 的参考用途和条1 不同：<strong>不需要外景图3，新增图6 纸杯与萝卜</strong>；台词在镜05 是画内、在镜06 是画外。Agent 如果照抄条1 的参考集合，或者把镜06 的画外音写成画内同期，要让它在条2 里改掉。</p>
+
+              <h2>第四步：两条都确认后落盘</h2>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 分镜稿落盘</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">条1、条2 的分镜卡与提示词都确认，定为 v1。请把条1 完整内容写入 workDrafts/03分镜稿_条1_v1.md，把条2 完整内容写入 workDrafts/03分镜稿_条2_v1.md；同时在画布建立对应的两个文本节点。每份都要包含完整镜头卡、提示词全文、参考用途与交稿自查，不要只写摘要。
+
+写完分别回读文件和节点，确认两处一致，再告诉我实际路径和节点名。现在不要创建视频生成任务，也不要生成任何媒体。</pre>
+              </div>
+              <div class="moreReading"><b>想再深入：</b><a href="../zeroPointManual/index.html#boards" target="_blank" rel="noopener">系统手册 · 分镜稿与提示词</a><span>｜参考答案：[<a href="referenceProject/workDrafts/03分镜稿_条1_v1.md" target="_blank" rel="noopener">条1</a>] [<a href="referenceProject/workDrafts/03分镜稿_条2_v1.md" target="_blank" rel="noopener">条2</a>]</span></div>
+
+              <h2>本课验收：勾选即打卡</h2>
+              <div class="taskCard">
+                <div class="taskHead"><div><span class="taskKicker">第 4 课任务</span><h3 class="taskTitle">两张卡能直接开工吗</h3></div><span class="taskCount">0 / 5 项</span></div>
+                <div class="taskList">
+                  <label class="taskItem"><input type="checkbox" data-task="l4-1"><span class="taskText">条1 分镜卡已交出：有 0.0–8.0 的条内时间、逐镜画面与声音、参考用途、完整提示词和逐项交稿自查。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l4-2"><span class="taskText">条1 的参考用途只包含图1–图5（外加可能虚化的图6），没有把图6 硬写成必需参考，也没有虚构不存在的素材。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l4-3"><span class="taskText">条2 与条1 使用同一视频模型格式和同一套已确认设定；参考为图1、图2、图4、图5、图6；镜06 标明画外音。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l4-4"><span class="taskText">两份分镜稿已在工作稿和对应画布文本节点落盘，回读一致；我知道参考的“真实连线”要到第 8 课核对。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l4-5"><span class="taskText">我明白：提示词全文由 Agent 按我选的模型规则写；确认分镜卡不等于同意生成视频，目前还没有触发任何视频生成。</span></label>
+                </div>
+                <div class="taskFoot"></div>
+              </div>
+
+              <h2>卡住了？</h2>
+              <div class="accordion">
+                <details>
+                  <summary>Agent 只给了“镜头卡摘要”，没给完整提示词？</summary>
+                  <div class="accBody"><p>它可能把摘要当成了交付。明确说：“这张只是人读卡。我还需要你按当前视频模型的格式规则写出的完整提示词全文，以及该规则要求的逐项交稿自查；请一起补齐，再给我确认。”没有完整提示词，不要授权生成。</p></div>
+                </details>
+                <details>
+                  <summary>提示词的格式和我朋友的不一样，是不是错了？</summary>
+                  <div class="accBody"><p>格式跟着模型走，不同模型本来就不一样。你只需确认三件事：它按你当前选中的模型规则写；时间码、动作、台词、参考用途与镜头稿一致；末尾有完整自查。换模型时提示词可能需要重写，这也是要重新确认生成方案的原因。</p></div>
+                </details>
+                <details>
+                  <summary>为什么现在还不能开始生成视频？</summary>
+                  <div class="accBody"><p>因为还没有真实的资产图可作参考，也还没有在画布上把参考接好。下一课先登记资产库、再生成并采用图1–图6；没有真实图片，模型只能凭文字猜人物长相，你会白白花一次生成额度。先完成文字关，再出图、再出片。</p></div>
+                </details>
+              </div>
+            </div>
+          </article>
+
+          <!-- 第 5 课 ───────────────────────────────────── -->
+          <article class="unit" id="l5" data-title="第 5 课：登记资产库，固定六个图槽" data-nav="05 资产库与图槽" data-group="实战关卡" data-num="05" data-kind="required" data-time="约 15 分钟" data-outcome="资产库 v1：6 个固定图槽" data-road-title="资产库" hidden>
+            <header class="unitHero">
+              <span class="heroNum" aria-hidden="true">05</span>
+              <div class="unitKicker"><span class="stepBadge">第 5 课</span><span>Step 05 · 先登记再出图</span><span>· 资产库</span></div>
+              <h1 class="unitTitle">登记资产库，固定六个图槽</h1>
+              <p class="unitLede">资产库不是把画面里的每样东西都拍照存起来，而是一张“谁要长成什么样、出现在哪几镜、现在是什么状态”的登记表。把六个图槽定下来，后面出图、连线、验收才不会互相叫错名字。</p>
+              <div class="metaRow"><span class="metaChip"><b>你会得到</b> 资产库 v1 + 固定图槽</span><span class="metaChip"><b>大约</b> 15 分钟</span><span class="metaChip"><b>开始前</b> 剧本、镜头稿、分镜卡已确认；知道图像模型能否使用</span></div>
+            </header>
+            <div class="pageContent">
+              <h2>这次只登记六个东西</h2>
+              <p>好的资产库不是越多越好。覆盖剧情动作和关键特写的，必须有稳定外观来源；只作背景的货架商品、路人、雨，不单独占一个图槽。</p>
+              <div class="outcomeGrid">
+                <div class="outcomeCard"><span class="outcomeTag">角色 · 2 个</span><h3>图1 林晚 / 图2 陈默</h3><p>需要三视图锁定脸、发型、服装与手部；镜01 的背景陈默也用同一张，不另做一套。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">场景 · 2 个</span><h3>图3 便利店雨夜外景 / 图4 收银台内景</h3><p>外景只管镜01，内景负责镜02–06；画面要干净，不带人物和可读品牌字。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">道具 · 2 个</span><h3>图5 银白色硬币 / 图6 关东煮纸杯与萝卜</h3><p>硬币三视角；纸杯要有热气和一块白萝卜。道具图不出现手指当参照。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">例外 · 不单列</span><h3>路人、货架商品、雨与光</h3><p>写进场景母版或环境描述即可；若 Agent 多列了，不是什么大错，但说明它没按“少而够用”盘点。</p></div>
+              </div>
+
+              <h2>第一步：让 Agent 整理资产表（仍不出图）</h2>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 请 Agent 做资产盘点</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">现在进入资产盘点，只交文字资产表，不要写图片提示词，不要生成图片，也不要改已确认的镜头稿。
+
+本演练固定六个图槽，请按此整理并检查有没有漏项或不该单独出图的对象：
+图1 林晚（角色母版）、图2 陈默（角色母版）、图3 便利店雨夜外景（场景母版）、图4 收银台内景（场景母版）、图5 银白色硬币（道具母版）、图6 关东煮纸杯与萝卜（道具母版）。
+
+请分角色、场景、道具列出：图槽、名称、类型/处理、出现镜号、必须锁定的外观锚点（年龄、发型、服装、材质、光线等）、需要哪些视图、当前状态（待出图 / 待确认 / 已采用）。外观锚点以剧本、镜头稿和已确认画风为依据，不要自行加新设定。先交表让我确认。</pre>
+              </div>
+              <div class="seeBox"><span class="boxLabel">你应该看到</span><p>一张正好包含图1–图6 的表，分三类，每项都有“待出图”状态与锚点。例如陈默要写“短寸头、方脸、青胡茬、灰 T 恤、深蓝围裙”；林晚写“湿的齐耳黑短发、米白卫衣外罩墨绿旧工装外套”；场景要写清冷暖光关系。</p></div>
+
+              <h2>第二步：对照资产表，把外观说死</h2>
+              <div class="artifact">
+                <div class="artifactHead"><span class="artifactTitle">参考产物 · 资产库 v1 <span class="tag blue">6 个图槽</span></span><span class="refLink"><a href="referenceProject/workDrafts/04资产库_最后一碗汤_v1.md" target="_blank" rel="noopener">打开完整参考答案 →</a></span></div>
+                <div class="artifactBody">
+                  <div class="tableWrap">
+                    <table>
+                      <thead><tr><th scope="col">图槽</th><th scope="col">资产 / 类型</th><th scope="col">出现镜</th><th scope="col">必须锁定的外观锚点（节选）</th><th scope="col">需要视图</th><th scope="col">状态</th></tr></thead>
+                      <tbody>
+                        <tr><td>图1</td><td>林晚 · 角色母版</td><td>01、02、05、06</td><td>22 岁女性，偏瘦；齐耳黑色短发，发尾被雨打湿贴脸；圆眼，鼻尖颧骨微红，疲惫但倔强；米白连帽卫衣 + 墨绿旧工装外套 + 褪色帆布包 + 深色牛仔裤 + 沾泥白帆布鞋。</td><td>定妆三视图：正、3/4 侧、背；优先 3:4 或 1:1</td><td>待出图</td></tr>
+                        <tr><td>图2</td><td>陈默 · 角色母版</td><td>01（背景）、02–06</td><td>35 岁男性，短寸头，方脸，下颌青胡茬，眉眼沉稳；灰圆领 T 恤外系深蓝围裙，袖口到肘；手部关节清楚，指甲修短。</td><td>定妆三视图：正、3/4 侧、背；可加手部锁定</td><td>待出图</td></tr>
+                        <tr><td>图3</td><td>便利店雨夜外景 · 场景母版</td><td>01</td><td>街角玻璃门便利店，暖黄灯箱与门内灯光，白色卷帘门半降；湿人行道有积水反光与冷蓝夜色；玻璃有水痕，门内隐约见热气；无人物、无可读招牌字。</td><td>环境母版（9:16 或可用档）；需要反打再补角度</td><td>待出图</td></tr>
+                        <tr><td>图4</td><td>收银台内景 · 场景母版</td><td>02–06</td><td>旧木纹收银台，台面左旧收银机、右不锈钢关东煮锅（热气、白萝卜、鱼丸、海带结），锅前叠牛皮纸杯；背景暖黄货架与空白价签，窗外冷蓝雨夜；台面中央留给硬币。</td><td>环境母版（9:16）+ 台面近景局部</td><td>待出图</td></tr>
+                        <tr><td>图5</td><td>银白色硬币 · 道具母版</td><td>02、03、06</td><td>银白色圆硬币，边缘细密齿纹，表面轻微氧化与划痕，中央纹样磨损略淡；用虚构简洁纹样，不出现真实货币文字或图案。</td><td>正、背、侧边厚度三视角并列（1:1）</td><td>待出图</td></tr>
+                        <tr><td>图6</td><td>关东煮纸杯与萝卜 · 道具母版</td><td>03（可虚化）、04、05</td><td>牛皮色纸杯，无品牌字，杯口冒白色热气；汤面一块竹签串住的白萝卜与少量清汤；杯侧一枚无字红色圆点；适合双手捧杯比例。</td><td>略俯主视角 + 侧面（看杯身与热气）</td><td>待出图</td></tr>
+                      </tbody>
+                    </table>
+                  </div>
+                  <p class="small muted">完整版参考还写明了哪些背景物不入表、以及第 6 课采用后怎么回填图槽。角色的手部来自同一角色图，不要为“手”另造一个无来源的角色。</p>
+                </div>
+              </div>
+
+              <h2>第三步：固定图槽，确认落盘</h2>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 确认资产库并落盘</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">资产表 v1 确认。六个图槽固定为：图1 林晚、图2 陈默、图3 便利店雨夜外景、图4 收银台内景、图5 银白色硬币、图6 关东煮纸杯与萝卜。后续不要再重排编号，也不要临时把背景物加进来。
+
+请把完整资产表实际写入 workDrafts/04资产库_最后一碗汤_v1.md，并在画布建立「资产库 · 最后一碗汤 v1」文本节点，内容一致。写完回读，告诉我实际路径和节点名。先到这里：下一篇只准备图1 的出图方案，等我明确同意后再真正生成。</pre>
+              </div>
+              <div class="noteBox"><span class="boxLabel">资产库 ≠ 全局素材库</span><p>此刻你登记的是一张<strong>项目文字登记表</strong>（在 <code>workDrafts/</code> 和画布文本节点里）。下一步生成的真实图片，先存在当前项目工作区的节点输出里；你选中采用的图，再用节点的「添加到素材库」把它复制进全局素材库。三个地方各司其职，不要跳步。</p></div>
+              <div class="moreReading"><b>想再深入：</b><a href="../zeroPointManual/index.html#assets" target="_blank" rel="noopener">系统手册 · 资产库</a><a href="../zeroPointManual/index.html#library" target="_blank" rel="noopener">素材库与文档</a><span>｜参考答案：[<a href="referenceProject/workDrafts/04资产库_最后一碗汤_v1.md" target="_blank" rel="noopener">04资产库_最后一碗汤_v1.md</a>]</span></div>
+
+              <h2>本课验收：勾选即打卡</h2>
+              <div class="taskCard">
+                <div class="taskHead"><div><span class="taskKicker">第 5 课任务</span><h3 class="taskTitle">资产库能指导出图了吗</h3></div><span class="taskCount">0 / 4 项</span></div>
+                <div class="taskList">
+                  <label class="taskItem"><input type="checkbox" data-task="l5-1"><span class="taskText">资产表 v1 正好覆盖图1–图6，分为角色 / 场景 / 道具，每项都有出现镜、锁定锚点、需要视图与当前状态。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l5-2"><span class="taskText">我核对过同一角色的发型、年龄、服装在不同项里不矛盾；背景物没有被误列成独立资产；六个状态都是「待出图 / 待确认」，没有谎称已生成。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l5-3"><span class="taskText">六个图槽的顺序和名称已确认固定，后续不会重排；我知道参考槽位不等于真实画布连线。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l5-4"><span class="taskText">资产库 v1 已落盘到 <code>workDrafts/04资产库_最后一碗汤_v1.md</code> 与画布文本节点，回读一致；还没生成资产图片。</span></label>
+                </div>
+                <div class="taskFoot"></div>
+              </div>
+
+              <h2>卡住了？</h2>
+              <div class="accordion">
+                <details>
+                  <summary>Agent 列了十几个资产，包括货架和路人，要照做吗？</summary>
+                  <div class="accBody"><p>不用。把这次限制说清：“按少而够用来，只保留图1–图6，其余背景物写进场景母版或环境描述。”资产越多，出图成本、一致性和管理成本越高；对新手，六个已经足够。</p></div>
+                </details>
+                <details>
+                  <summary>为什么要给手部、硬币写“参考来源”？</summary>
+                  <div class="accBody"><p>因为特写里出现的手也属于林晚或陈默。如果没有同一角色的定妆图作参考，模型可能给出一只肤色或袖口不同的手。硬币、纸杯这种有近景变化的道具，也需要固定外观与出现镜。</p></div>
+                </details>
+                <details>
+                  <summary>资产表里有我不想要的细节，可以删吗？</summary>
+                  <div class="accBody"><p>可以，但要回到一致性上思考：删掉的是不是剧情需要的？比如围裙、短发、硬币的银白色都会影响镜头识别人。如果只是“背景里的旧收银机品牌名”，删掉是对的。修改后让 Agent 保存为 v2，不要覆盖后不说明。</p></div>
+                </details>
+              </div>
+            </div>
+          </article>
+
+          <!-- 第 6 课 ───────────────────────────────────── -->
+          <article class="unit" id="l6" data-title="第 6 课：先让图1 长对，再生成资产图库" data-nav="06 生成资产图库" data-group="实战关卡" data-num="06" data-kind="required" data-time="约 20 分钟 + 生成等待" data-outcome="图1–图6 采用版本并归集素材库" data-road-title="生成资产图库" hidden>
+            <header class="unitHero">
+              <span class="heroNum" aria-hidden="true">06</span>
+              <div class="unitKicker"><span class="stepBadge">第 6 课</span><span>Step 06 · 第一次真正花额度</span><span>· 先一张，再一批</span></div>
+              <h1 class="unitTitle">先让图1 长对，再生成资产图库</h1>
+              <p class="unitLede">从这一课开始，生成图片会消耗你所配置供应商的算力。别急着一口气出六张：先用图1 林晚测试画风、脸、服装和三视图是否可用；通过了，再让 Agent 分批做其余五张。每批之前，都要先看方案。</p>
+              <div class="metaRow"><span class="metaChip"><b>你会得到</b> 六个图槽的采用版本</span><span class="metaChip"><b>大约</b> 20 分钟 + 等待</span><span class="metaChip"><b>开始前</b> 资产库 v1 已确认；图片模型实际可用</span></div>
+            </header>
+            <div class="pageContent">
+              <h2>开工前：确认图片模型真的可选</h2>
+              <p>先到「设置 → 媒体模型」确认有图片类型模型并已保存；回到画布新建或选中一个「图片生成」节点，底部模型列表能看到它。没有图片模型，就先停在这一课前面：可以让 Agent 先准备好提示词，但不能说已生成资产图。</p>
+              <div class="warnBox"><span class="boxLabel">本课最重要的规则</span><p>每次图片生成前，Agent 要先说明：用哪个模型、什么比例 / 分辨率、完整提示词、是否需要参考、要生成几张、每张用来确认什么、消耗（能查到就给，查不到写未知）。<strong>你看到后明确说“同意”，它才生成。</strong>“画风确认”“剧本确认”“继续”都不是同意这一批图片生成。</p></div>
+
+              <h2>第一步：只要图1 的方案，先不生成</h2>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 向 Agent 要图1 的方案</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">资产库 v1 已确认，画风也已经锁定。现在进入资产图制作，先只准备图1 林晚的定妆三视图。
+
+请先给我一份可审阅的生成方案：用我当前实际可选的哪个图片模型，什么比例和分辨率、完整提示词、需要的参考（没有就写无）、要生成几张、每张用来确认什么、预计消耗是多少（不知道就写未知）。要求画风文字取自 AGENTS.md 的 ## 画风，三视图是同一张脸、同一套衣服，浅灰棚拍背景，全身入画，无文字、水印、额外人物。
+
+先只给方案，等我明确同意后再生成本张；不要顺手生成其他图。</pre>
+              </div>
+              <div class="seeBox"><span class="boxLabel">你应该看到</span><p>一份具体方案，而不是一句“要不要生成林晚？”。至少包括模型名、比例 / 分辨率、整段提示词、张数（本课建议 1 张）和消耗信息。若它没说这些就直接生成，马上要求停止并回到方案确认。</p></div>
+              <p>看完方案后，你可以回答：<strong>“同意按上述方案生成图1，共 1 张。如果失败重试或其他额外候选，请再问我。”</strong> 让 Agent 执行；它应把结果放在画布里的图片生成节点，并告诉你节点名或文件位置。</p>
+
+              <h2>第二步：也可以自己点一次「图片生成」</h2>
+              <p>想更熟悉界面，可以按下面动手；Agent 做的是同一件事。</p>
+              <ol class="doSteps">
+                <li><div class="stepTitle">新建图片生成节点</div><div class="stepBody">到工作区「画布」，在空白处双击，或按 <kbd>Tab</kbd>，或点底部「＋ 添加节点」，选择<strong>「图片生成」</strong>。把节点标题改成容易辨认的名字，例如「林晚-定妆-三视图」。</div></li>
+                <li><div class="stepTitle">选模型、写提示词、设规格</div><div class="stepBody">选中节点，底部出现输入区。选<strong>图片模型</strong>；点「比例 · 分辨率」设置，选模型实际支持的 3:4 或 1:1（选不到时用最接近的，不要硬填）。把下面这张卡片里的完整提示词粘进去。</div></li>
+                <li><div class="stepTitle">点「生成图片」并等结果</div><div class="stepBody">发送箭头变成进度时不要重复点击；完成后节点里会出现图片。节点自带历史，可切换比较不同候选；改提示词后必须重新点生成才会产生新图。</div></li>
+                <li><div class="stepTitle">采用图1，并加入素材库</div><div class="stepBody">确定采用的版本后，选中节点，点顶部<strong>「添加到素材库」</strong>（或右键「保存到素材库」），命名如「林晚-定妆-v1」，放进全局素材库的「最后一碗汤 / 资产」文件夹并保存。图仍留在当前项目节点里，不会被移走。</div></li>
+              </ol>
+
+              <h2>第三步：对照图1 的完整提示词</h2>
+              <p>下面是已合并「画风段 + 角色锚点」的图1 参考提示词，可直接粘进图片生成节点。你的 Agent 可能会按模型格式再整理一遍，只要身份锚点和画风不丢即可。</p>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">参考提示词 · 图1 林晚定妆三视图</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">雨夜实拍电影感。现代街角便利店的真实质感：冷蓝夜色与店内暖黄灯光形成清晰对比，湿润路面与玻璃上的雨水反光真实，人物皮肤保留自然纹理，衣物有被雨打湿的痕迹。镜头语言克制、平稳，真实电影质感，画面无字幕、无品牌、无水印。
+
+角色设定三视图，同一位 22 岁东亚女性林晚的正面、右前 45° 侧面、背面全身像等比例并列。齐耳黑色短发，发尾被雨水打湿贴向脸颊，圆眼，鼻尖和颧骨微微泛红，神情疲惫但倔强，身形偏瘦。她穿米白色连帽卫衣，外罩墨绿色旧工装外套，背一只褪色的帆布包，深色牛仔裤，白色帆布鞋沾着雨水泥点。
+
+浅灰色无缝棚拍背景，柔和均匀顶光，自然皮肤纹理，布料褶皱与湿发质感清晰。三视图中的人物身高、脸、发型、服装完全一致；全身入画，头顶与脚底留白。无 Logo、无边框、无额外人物。</pre>
+              </div>
+              <div class="tipBox"><span class="boxLabel">图2–图6 的提示词在哪？</span><p>参考资料里的 <a href="referenceProject/workDrafts/05出图提示词_最后一碗汤_v1.md" target="_blank" rel="noopener">05出图提示词_最后一碗汤_v1.md</a> 给出了六个图槽的完整参考提示词（陈默三视图、便利店外景、收银台内景、硬币、关东煮纸杯与萝卜）。你可以先读，也可以让 Agent 按资产库和画风给你写方案再对照——但不要未经同意就批量生成。</p></div>
+
+              <h2>第四步：盯着这张图看——它能不能当参考？</h2>
+              <div class="tableWrap">
+                <table>
+                  <thead><tr><th scope="col">检查项</th><th scope="col">通过的样子</th><th scope="col">不通过怎么办</th></tr></thead>
+                  <tbody>
+                    <tr><td>三视图是同一人</td><td>正、侧、背面的发型、脸型、体型与服装对得上，像同一个人物的设定图。</td><td>先减少相互冲突的描述；或先确认一张正面，再补其他角度。不要把三张不同的脸硬说通过。</td></tr>
+                    <tr><td>身份锚点对</td><td>齐耳湿短发、米白卫衣、墨绿旧工装外套、帆布包、牛仔裤、沾泥白鞋都在。</td><td>把缺失的锚点在提示词里写得更明确，重生成或局部重画；不要在后面视频里靠形容词补。</td></tr>
+                    <tr><td>画风对</td><td>与锁定的雨夜实拍电影感一致，不是卡通、广告棚拍或过度美颜。</td><td>检查提示词是否真的带上了 `AGENTS.md` 的画风段；重写后再请方案，不要一批批抽卡。</td></tr>
+                    <tr><td>画面可用</td><td>全身入画、头顶脚底有留白、无乱码字、无水印、无多余人物。</td><td>调整比例 / 构图描述；别用裁手裁脚的图做视频参考。</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="seeBox"><span class="boxLabel">通过后，记下“采用的版本”</span><p>你可以回一句：“图1 这个版本通过，采用为「林晚-定妆-v1」。请把资产库的图1 状态回填为已采用，并告诉我节点 / 文件位置。”这样后续哪怕历史里有很多候选，你也知道该连哪一张。</p></div>
+
+              <h2>第五步：图1 通过后再补图2–图6</h2>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 申请图2–图6 的分批方案</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">图1 已通过并采用为「林晚-定妆-v1」。接下来准备图2–图6，请继续按“先方案、我同意再生成”的方式。
+
+先给我一个分批计划：建议先做哪一张、每批几张、每张用什么模型/规格、完整提示词、参考哪些已采用资产、怎么验收、预计消耗（未知就写未知）。图2 陈默要和图1 属于同一部片的同一种画风；图3 外景与图4 内景的冷暖光要对应成片母版；图5 硬币用虚构纹样；图6 纸杯要有热气与一块白萝卜。
+
+先只给计划让我看，不要生成；等我逐批同意后再执行。**注意：本对话内此前已明确同意并已生成的图1 不需要再次确认；新的批次必须重新同意。**</pre>
+              </div>
+              <ol>
+                <li>每批之前，看 Agent 的方案与提示词；确认是你要的那张再同意。</li>
+                <li>实际看图：人物看一致性，场景看有没有多余人物和可读文字，道具看有没有多余的手或品牌标识。</li>
+                <li>通过的版本按「陈默-定妆-v1」「便利店雨夜外景-母版-v1」「收银台内景-母版-v1」「一元硬币-母版-v1」「关东煮杯-母版-v1」这类名称加入素材库，并回填资产库状态。</li>
+              </ol>
+              <div class="warnBox"><span class="boxLabel">如果图片模型暂时不可用或生成失败</span><p>回到「设置 → 媒体模型」检查图片模型是否真的可用；或让 Agent 先把六张的提示词和方案写好，状态保持「待出图」。<strong>不要拿网图、占位图或未生成的提示词冒充“已采用资产”</strong>，否则第 8 课连线时没有真实参考，后面的视频生成也无从谈起。</p></div>
+              <div class="moreReading"><b>想再深入：</b><a href="../zeroPointManual/index.html#gallery" target="_blank" rel="noopener">系统手册 · 生成资产图库</a><a href="../zeroPointManual/index.html#library" target="_blank" rel="noopener">把图片加入素材库</a><span>｜参考答案：[<a href="referenceProject/workDrafts/05出图提示词_最后一碗汤_v1.md" target="_blank" rel="noopener">05出图提示词_最后一碗汤_v1.md</a>]</span></div>
+
+              <h2>本课验收：勾选即打卡</h2>
+              <div class="taskCard">
+                <div class="taskHead"><div><span class="taskKicker">第 6 课任务</span><h3 class="taskTitle">资产图真的有采用版本了吗</h3></div><span class="taskCount">0 / 5 项</span></div>
+                <div class="taskList">
+                  <label class="taskItem"><input type="checkbox" data-task="l6-1"><span class="taskText">我只先向 Agent 要了图1 的方案，并在明确同意后才生成图1（1 张）；没有让它一上来批量生成六张。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l6-2"><span class="taskText">我实际放大看过图1：三视图是同一张脸、同一套服装，身份锚点与已锁画风一致，没有文字、水印或额外人物。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l6-3"><span class="taskText">图1 已明确采用为某个版本（如「林晚-定妆-v1」）或写下了具体返工点；没有把明显不合格的图硬说通过。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l6-4"><span class="taskText">采用的图已从节点「添加到素材库」放进一个清晰的文件夹（如「最后一碗汤/资产」），并记录了名称与版本。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l6-5"><span class="taskText">图2–图6 已按逐批同意的范围完成并采用，六个图槽都有实际采用版本；若仍有缺项，我如实记录了原因，知道第 8 课不能假装已接参考。</span></label>
+                </div>
+                <div class="taskFoot"></div>
+              </div>
+
+              <h2>卡住了？</h2>
+              <div class="accordion">
+                <details>
+                  <summary>图片生成节点没有模型，或点生成没反应？</summary>
+                  <div class="accBody"><p>先看节点提示：「请先在设置中添加图片模型」表示媒体模型未配好或被供应商校验拒绝。到「设置 → 媒体模型」添加图片类型的可用供应商；保存后回到节点，重新打开模型列表。若模型列表有选项但生成失败，读节点报错（参考图不兼容、额度、比例不支持等），不要原样反复提交。</p></div>
+                </details>
+                <details>
+                  <summary>三视图里人物长得不一样，要不停重抽吗？</summary>
+                  <div class="accBody"><p>先别连续抽。让 Agent 回读你用的提示词和画风，检查是否有互相冲突的描述；必要时先只出一张正面定妆确认，成功后再分别生成侧背视角，接受“一个主角度 + 其他角度参考”的折中。三张不同脸的“三视图”不能用于后续一致性参考。</p></div>
+                </details>
+                <details>
+                  <summary>点了“保存到素材库”，但首页素材库里找不到？</summary>
+                  <div class="accBody"><p>确认你点的是「保存 / 确定」而不是取消；打开对话框时是否选对了文件夹。素材库按你选择的目录组织，回到对应文件夹搜索名称（如「林晚-定妆-v1」）。另外，节点生成结果先保存在项目工作区里；加入全局素材库是一次显式的复制操作。</p></div>
+                </details>
+              </div>
+            </div>
+          </article>
+
+          <!-- 第 7 课（选做） ────────────────────────────── -->
+          <article class="unit" id="l7" data-title="第 7 课（选做）：用白模预演先把戏走一遍" data-nav="07 白模预演（选做）" data-group="实战关卡" data-num="07" data-kind="optional" data-time="约 15 分钟 · 选做" data-outcome="可选：白模场景与预演小样 / 分镜图" data-road-title="白模预演" hidden>
+            <header class="unitHero">
+              <span class="heroNum" aria-hidden="true">07</span>
+              <div class="unitKicker"><span class="stepBadge">第 7 课</span><span class="optionalBadge">选做</span><span>Step 07 · 先在三维里走一遍</span></div>
+              <h1 class="unitTitle">用白模预演，先把这 8 秒走一遍</h1>
+              <p class="unitLede">白模预演（TrumanMap）是用三维简模先看空间、走位、机位和节奏的工具。它不会生成演员级成片，也不是 workflow 的固定必经步骤。这一课是选做：花约 15 分钟体验“开拍前先走戏”的方法；不做也不影响必修进度。</p>
+              <div class="metaRow"><span class="metaChip"><b>你会得到</b> 可选的白模预演小样或分镜图</span><span class="metaChip"><b>大约</b> 15 分钟</span><span class="metaChip"><b>开始前</b> 第 3 课的镜头稿已确认；文本模型支持工具调用</span></div>
+            </header>
+            <div class="pageContent">
+              <h2>什么时候值得做</h2>
+              <div class="outcomeGrid">
+                <div class="outcomeCard"><span class="outcomeTag">空间 · 值得</span><h3>想确认“人在哪、锅在哪、镜头从哪看”</h3><p>16 秒里从门外全景切到柜台，再到手部特写。如果你对左右站位和空间没把握，白模可以帮你在出片前看见。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">取舍 · 选做</span><h3>时间紧或模型不稳定时，可以跳过</h3><p>这一课的成果不进入主线成片的强制依赖。跳过时直接按地图进入第 8 课，必修进度不会少一格。</p></div>
+              </div>
+
+              <h2>第一步：从首页做一段约 8 秒的白模</h2>
+              <ol class="doSteps">
+                <li><div class="stepTitle">进入并写描述</div><div class="stepBody">首页左侧点<strong>「白模预演」</strong>，在输入框写下场景布局、人物走位和镜头运动。可以复制下面这段描述。</div></li>
+                <li><div class="stepTitle">选文件夹、模型与规格</div><div class="stepBody">新预演建议先建一个干净文件夹并在工作目录选中；从首页点「生成预演」会检查目录为空。「我的白模场景」里可以打开做过的场景。模型选一个<strong>支持工具调用</strong>的文本模型；画面比例选 9:16，时长选「自动时长」（或者 10 秒），并在描述里写明约 8 秒。</div></li>
+                <li><div class="stepTitle">参考图可选</div><div class="stepBody">当前首页是通过在输入区<strong>粘贴图片</strong>添加参考的，不是点上传按钮；每轮最多 4 张、单张 ≤10 MB、合计 ≤20 MB，支持 PNG / JPEG / WebP / GIF。不贴也能用文字搭；想让白模空间更接近便利店，可以贴已采用的便利店外景与收银台图。</div></li>
+                <li><div class="stepTitle">点「生成预演」</div><div class="stepBody">首次“新建造型”可能需要联网下载建模引擎（服务端需要 Node.js 22.2+）；用素材库里已有的整套景 / 家具通常不需要。生成过程中尽量等待，不要重复点。</div></li>
+              </ol>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 首页白模预演描述</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">搭一段雨夜便利店的白模预演，约 8 秒，竖屏 9:16。
+空间：便利店玻璃门在画面右侧，门外是湿漉漉的街角；收银台在店内，台面在画面中部，关东煮锅在柜台右后、冒着热气。陈默在柜台内、画面右侧；林晚从画面左后方跑入檐下，走到柜台外左侧停住。
+内容：先门口全景，林晚收步、望向门内、推门；再切柜台中近景，林晚把硬币按在台面中央，陈默在右侧抬头；最后台面特写，陈默的手把硬币推到价牌旁，指尖转向锅。光照用雨夜、室外冷蓝、室内暖黄。先搭场景、人物站姿和三台机位，不要导出。</pre>
+              </div>
+              <div class="seeBox"><span class="boxLabel">你应该看到</span><p>一个全屏的白模场景编辑器：左侧有「世界 / 素材 / 画笔 / 演绎」，右下角有 Agent 输入框；中间是三维场景，底部时间轴会出现你的镜头段。若模型不支持工具调用或工具被停用，它无法搭景——先换模型或启用工具，而非反复发同一句。</p></div>
+
+              <h2>第二步：在编辑器里把戏“跑”起来</h2>
+              <ul>
+                <li><strong>调光与天气：</strong>左侧「世界」→「光照」可一键选「夜戏 / 雨夜」等，再调主光；「世界 → 天气」可叠加降雨。示例要的是室外冷蓝、店内暖黄，不用追求照片级画质。</li>
+                <li><strong>走位与镜头：</strong>左侧「演绎」打开时间轴；可让 Agent 帮你布景、排走位和三台机位，也可以自己拖镜头段、在取景窗里改景别 / 运镜。给内置 Agent 的指令如下。</li>
+                <li><strong>播放检查：</strong>点时间轴播放；有镜头段时看取景窗和成片预览。重点看：林晚是不是从左后方进入、停在柜台外左侧；陈默在柜台内右侧；三镜顺序是不是“门口→柜台→台面”。</li>
+                <li><strong>保存：</strong>按 <kbd>Ctrl</kbd>+<kbd>S</kbd>，再用编辑器关闭按钮退出；关闭时也会请求保存。右上角没有独立“保存”按钮，别直接关浏览器了事。</li>
+              </ul>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 给白模编辑器里的内置 Agent</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">在现有场景上改，不要重搭：
+1. 林晚从门外左侧进入，走到收银台外左侧停住；陈默固定在柜台内右侧，面向林晚。台面上能放一枚硬币。
+2. 共三镜，总长约 8 秒：第1镜门口全景、缓慢推近，约 2 秒；第2镜柜台中近景、固定，约 3 秒；第3镜台面硬币特写、缓推，约 3 秒。
+3. 光照套用雨夜，室外偏冷蓝、店内暖黄。改完列出每镜的镜号、机位、景别、时长；先不要导出，让我播放预演。</pre>
+              </div>
+
+              <h2>第三步：导出并真正打开看一眼</h2>
+              <p>点编辑器右上角<strong>「导出」</strong>，按需勾选。新手体验建议至少选「预演小样」或「分镜图」；如果只做白模、不接真实出片，这些已经足够检查节奏。界面实际支持的导出项共有：</p>
+              <div class="tableWrap">
+                <table>
+                  <thead><tr><th scope="col">分组</th><th scope="col">导出项</th><th scope="col">用途</th></tr></thead>
+                  <tbody>
+                    <tr><td>每镜</td><td>分镜图 / 四视图 / 白模视频</td><td>每镜关键帧、四向空间参考、无字幕的白模运动参考。</td></tr>
+                    <tr><td>整场</td><td>场景微缩图 / 分镜脚本 / 预演小样 / 镜头表 / 剪辑表 EDL</td><td>看全貌、读文字脚本、看带镜号的整片预演、打印镜头表、给剪辑软件用的 EDL。</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <ul>
+                <li>清晰度可选 720p / 1080p（实际为长边约 1280 / 1920）；视频通常优先 H.264 MP4，浏览器不支持时可能回退 WebM；需要记住的是“导出文件在哪、你打开看过”。</li>
+                <li>从<strong>首页白模预演</strong>进入时，主按钮通常是「导出到素材库」或「下载」；在<strong>画布的白模节点</strong>里打开时，主按钮是「导出到画布」或「下载」。不管哪种，导出都<strong>不会自动生成 AI 视频</strong>。</li>
+                <li>只有你后面主动把导出的分镜图或白模视频接进真正的「视频生成 / 图片生成」节点，并提交、确认方案，才会触发真实生成。相机轨迹和走位参考不等于成片。</li>
+              </ul>
+              <div class="warnBox"><span class="boxLabel">别把白模当生成结果</span><p>导出面板没有“接入 AI 生成”按钮，也没有整场 GLB 导出。如果你之后想让真实视频节点使用白模分镜图，记得单张图在“首帧可选”模式下会被当作尾帧；做首帧要用支持首帧的模型和模式，并把首帧图放对位置。具体见 <a href="../zeroPointManual/index.html#trumanMap" target="_blank" rel="noopener">上一版系统手册 · 白模预演</a>。</p></div>
+              <div class="tipBox"><span class="boxLabel">只想先做主线？</span><p>可以完全跳过本课：不勾下面任何任务，直接点「第 8 课」继续。选做卡完成与否都不会影响上方 10 关的必修进度；只有等你真正想验证空间或给真实生成加参考时，再回来体验。</p></div>
+
+              <h2>选做体验打卡（不计入必修进度）</h2>
+              <div class="taskCard">
+                <div class="taskHead"><div><span class="taskKicker">第 7 课 · 选做任务</span><h3 class="taskTitle">白模体验</h3></div><span class="taskCount">0 / 3 项</span></div>
+                <div class="taskList">
+                  <label class="taskItem"><input type="checkbox" data-task="l7-1"><span class="taskText">我搭好了场景、人物走位与约 8 秒的三镜预演，并播放看过；或我明确判断本课不需要做。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l7-2"><span class="taskText">我导出了至少一项（预演小样 / 分镜图 / 白模视频）并实际打开看过，知道文件 / 素材库位置；若跳过则无需此步。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l7-3"><span class="taskText">我知道白模导出不会自动生成 AI 视频，导出内容不是最终成片；若接入真实生成，需手动连线并确认。</span></label>
+                </div>
+                <div class="taskFoot"></div>
+              </div>
+
+              <h2>卡住了？</h2>
+              <div class="accordion">
+                <details>
+                  <summary>它说文件夹不为空，进不去？</summary>
+                  <div class="accBody"><p>从首页描述框点「生成预演」要求选择空文件夹。新建一个干净文件夹再选；已有的白模场景从页面下方「我的白模场景」打开。建议每个预演用独立目录，避免和项目素材混在一起。</p></div>
+                </details>
+                <details>
+                  <summary>内置 Agent 不搭景，或新建造型一直失败？</summary>
+                  <div class="accBody"><p>先确认选中的文本模型支持工具调用，且当前插件市场里相关工具已启用。若它试的是新建一个素材库没有的造型，首次可能需要下载建模引擎、服务端要能使用 Node.js 22.2+；如果是网络问题，按界面提示稍后重试。也可以先让 Agent 用素材库里最接近的店面、柜台和人物搭一个简版。</p></div>
+                </details>
+                <details>
+                  <summary>导出的视频怎么不是写实画面，也没有 AI 生成？</summary>
+                  <div class="accBody"><p>因为白模只负责空间和镜头预演；它的画面就是简模，不会变成 AI 成片。想让真实模型生成，需要你在画布建真正的视频生成节点、连接白模分镜图/视频或已采用资产、选模型、再确认方案后生成。导出本身只负责把白模结果给你。</p></div>
+                </details>
+              </div>
+            </div>
+          </article>
+
+          <!-- 第 8 课 ───────────────────────────────────── -->
+          <article class="unit" id="l8" data-title="第 8 课：搭好出片区，先让条1 动起来" data-nav="08 搭图与条1 样片" data-group="实战关卡" data-num="08" data-kind="required" data-time="约 25 分钟 + 渲染等待" data-outcome="条1 视频输出（已采用）" data-road-title="画布搭图与条1 样片" hidden>
+            <header class="unitHero">
+              <span class="heroNum" aria-hidden="true">08</span>
+              <div class="unitKicker"><span class="stepBadge">第 8 课</span><span>Step 08 · 真实素材 → 真实视频</span><span>· 先跑一条样片</span></div>
+              <h1 class="unitTitle">搭好出片区，先让条1 动起来</h1>
+              <p class="unitLede">现在把前面写好的东西接起来：左边是六个已采用的资产图，中间是两个视频生成节点，右边是结果。先只搭好、核对、生成条1。你要熟悉的不只是“点生成”，而是“节点到底收到了什么、我同意了什么”。</p>
+              <div class="metaRow"><span class="metaChip"><b>你会得到</b> 条1 视频（采用版本）</span><span class="metaChip"><b>大约</b> 25 分钟 + 等待</span><span class="metaChip"><b>开始前</b> 图1–图6 已采用；条1 提示词已确认；视频模型可用</span></div>
+            </header>
+            <div class="pageContent">
+              <h2>先确认：六个图槽都有真实采用版本</h2>
+              <div class="seeBox"><span class="boxLabel">开始前请真的去看一眼</span><p>在画布或素材库里找到图1–图6 的<strong>采用版本</strong>：林晚、陈默、便利店外景、收银台内景、硬币、关东煮纸杯。如果还没有真实图片（第 6 课没完成），请先回到第 6 课或配置图片模型。<strong>不要在没有图的情况下假装接上了参考，也不要跳过这一步硬让视频模型猜人物长相。</strong></p></div>
+              <p>如果资产图已经在这个画布的「图片生成」节点里生成，直接保留原节点当参考，不要删了再重做。如果它们只存在全局素材库，进入「画布」打开底部「素材库」，把对应图片拖到空白处，或右键素材「插入到画布」，它们会成为图片节点（图片会被复制进项目）。</p>
+
+              <h2>这一课的目标结构</h2>
+              <p>下面是拓扑示意图（非产品截图）。每条只接它真正需要的参考，<strong>顺序按分镜卡</strong>。注意：图中的“条2 视频”本课先不生成，只搭结构。</p>
+              <figure class="diagramFigure">
+                <div class="diagramHead"><div class="diagramTitle">《最后一碗汤》画布出片拓扑：资产层 → 两条视频生成 → 拼接 → 成片</div><span class="figTag">示意 · 非截图</span></div>
+                <div class="diagramScroll">
+                  <svg class="svgDiagram" viewbox="0 0 1000 460" role="img" aria-label="示意图：六个资产节点接入两个视频生成节点，两条视频输出接入拼接视频，生成新的成片节点">
+                    <defs>
+                      <marker viewbox="0 0 10 10" refx="8" refy="5" markerwidth="7" markerheight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--diagramLine)"></path></marker>
+                    </defs>
+                    <text x="18" y="30" class="svgSub">① 参考资产层 · 已采用的图片节点 / 图片生成节点</text>
+                    <g>
+                      <rect x="18" y="56" width="180" height="34" rx="9" fill="var(--diagramNode)" stroke="var(--diagramLine)" stroke-width="1.3"></rect>
+                      <circle cx="33" cy="73" r="4" fill="var(--diagramWarm)"></circle><text x="45" y="78" class="svgLabel">图1 林晚-定妆-v1</text>
+                      <rect x="18" y="102" width="180" height="34" rx="9" fill="var(--diagramNode)" stroke="var(--diagramLine)" stroke-width="1.3"></rect>
+                      <circle cx="33" cy="119" r="4" fill="var(--diagramWarm)"></circle><text x="45" y="124" class="svgLabel">图2 陈默-定妆-v1</text>
+                      <rect x="18" y="148" width="180" height="34" rx="9" fill="var(--diagramNode)" stroke="var(--diagramLine)" stroke-width="1.3"></rect>
+                      <circle cx="33" cy="165" r="4" fill="var(--diagramAccent)"></circle><text x="45" y="170" class="svgLabel">图3 便利店雨夜外景</text>
+                      <rect x="18" y="194" width="180" height="34" rx="9" fill="var(--diagramNode)" stroke="var(--diagramLine)" stroke-width="1.3"></rect>
+                      <circle cx="33" cy="211" r="4" fill="var(--diagramAccent)"></circle><text x="45" y="216" class="svgLabel">图4 收银台内景</text>
+                      <rect x="18" y="240" width="180" height="34" rx="9" fill="var(--diagramNode)" stroke="var(--diagramLine)" stroke-width="1.3"></rect>
+                      <circle cx="33" cy="257" r="4" fill="var(--diagramWarm)"></circle><text x="45" y="262" class="svgLabel">图5 银白色硬币</text>
+                      <rect x="18" y="286" width="180" height="34" rx="9" fill="var(--diagramNode)" stroke="var(--diagramLine)" stroke-width="1.3"></rect>
+                      <circle cx="33" cy="303" r="4" fill="var(--diagramWarm)"></circle><text x="45" y="308" class="svgLabel">图6 关东煮纸杯与萝卜</text>
+                    </g>
+                    <g stroke="var(--diagramLine)" stroke-width="1.2" fill="none" opacity=".75">
+                      <path d="M198 73H228M198 119H228M198 165H228M198 211H228M198 257H228M198 303H228"></path>
+                      <path d="M228 73V303"></path>
+                    </g>
+                    <circle cx="228" cy="73" r="3" fill="var(--diagramLine)"></circle><circle cx="228" cy="303" r="3" fill="var(--diagramLine)"></circle>
+                    <text x="208" y="346" class="svgTiny">按每条实际需要接入</text>
+                    <path d="M228 165H277" stroke="var(--diagramLine)" stroke-width="1.5" fill="none" marker-end="url(#flowArrow)"></path>
+                    <path d="M228 340H277" stroke="var(--diagramLine)" stroke-width="1.5" fill="none" marker-end="url(#flowArrow)"></path>
+                    <g>
+                      <rect x="286" y="96" width="210" height="132" rx="14" fill="var(--diagramNode)" stroke="var(--diagramLine)" stroke-width="1.4"></rect>
+                      <path d="M296 96H486" stroke="var(--diagramAccent)" stroke-width="4" stroke-linecap="round"></path>
+                      <text x="302" y="126" class="svgLabel">② 视频生成 · 条1</text>
+                      <text x="302" y="150" class="svgSub">包含 镜01–镜03</text>
+                      <text x="302" y="171" class="svgSub">画幅 9:16 · 时长按 8 秒假设</text>
+                      <text x="302" y="192" class="svgSub">参考：图1、2、3、4、5</text>
+                      <text x="302" y="213" class="svgTiny">先只生成这一条样片</text>
+                    </g>
+                    <g>
+                      <rect x="286" y="274" width="210" height="132" rx="14" fill="var(--diagramNode)" stroke="var(--diagramLine)" stroke-width="1.4"></rect>
+                      <path d="M296 274H486" stroke="var(--diagramAccent)" stroke-width="4" stroke-linecap="round"></path>
+                      <text x="302" y="304" class="svgLabel">② 视频生成 · 条2</text>
+                      <text x="302" y="328" class="svgSub">包含 镜04–镜06</text>
+                      <text x="302" y="349" class="svgSub">画幅 9:16 · 时长按 8 秒假设</text>
+                      <text x="302" y="370" class="svgSub">参考：图1、2、4、5、6</text>
+                      <text x="302" y="391" class="svgTiny">条1 样片通过后再生成</text>
+                    </g>
+                    <g>
+                      <rect x="548" y="132" width="150" height="42" rx="10" fill="var(--diagramSoft)" stroke="var(--diagramLine)" stroke-width="1.3"></rect>
+                      <text x="623" y="158" text-anchor="middle" class="svgLabel">条1 视频输出</text>
+                      <rect x="548" y="312" width="150" height="42" rx="10" fill="var(--diagramSoft)" stroke="var(--diagramLine)" stroke-width="1.3"></rect>
+                      <text x="623" y="338" text-anchor="middle" class="svgLabel">条2 视频输出</text>
+                    </g>
+                    <g stroke="var(--diagramLine)" stroke-width="1.5" fill="none">
+                      <path d="M496 153H542" marker-end="url(#flowArrow)"></path>
+                      <path d="M496 340H542" marker-end="url(#flowArrow)"></path>
+                      <path d="M698 153H716V238H731" marker-end="url(#flowArrow)"></path>
+                      <path d="M698 333H716V274H731" marker-end="url(#flowArrow)"></path>
+                    </g>
+                    <g>
+                      <rect x="736" y="202" width="244" height="108" rx="14" fill="var(--diagramNode)" stroke="var(--diagramWarm)" stroke-width="1.6"></rect>
+                      <path d="M746 202H970" stroke="var(--diagramWarm)" stroke-width="4" stroke-linecap="round"></path>
+                      <text x="858" y="232" text-anchor="middle" class="svgLabel">③ 剪辑 → 拼接视频</text>
+                      <text x="858" y="254" text-anchor="middle" class="svgSub">当前素材固定为第一段</text>
+                      <text x="858" y="273" text-anchor="middle" class="svgSub">其余条按播放顺序从「画布素材」添加</text>
+                      <text x="858" y="294" text-anchor="middle" class="svgTiny">结果放入一个新的视频节点，不改原片</text>
+                    </g>
+                    <path d="M858 310V350" stroke="var(--diagramLine)" stroke-width="1.5" fill="none" marker-end="url(#flowArrow)"></path>
+                    <text x="858" y="374" text-anchor="middle" class="svgLabel">④ 成片预览 → 下载 / 添加到素材库</text>
+                    <text x="858" y="396" text-anchor="middle" class="svgTiny">字幕、配音配乐、淡入淡出：继续用成片节点的「更多」工具</text>
+                    <text x="18" y="440" class="svgTiny">生成结果保存在项目工作区 assets/&lt;节点ID&gt;/，不会自动进入全局素材库；每条视频的规格要尽量一致，第一段决定拼接输出尺寸与帧率。</text>
+                  </svg>
+                </div>
+                <figcaption class="figCaption">示意说明，不是界面截图；参考资产的具体连线以你当前画布为准。拼接只处理已存在的视频输出，不调用新的生成模型。</figcaption>
+              </figure>
+
+              
+
+              <h2>第一步：让 Agent 搭出出片区（推荐）</h2>
+              <p>在 Agent 空闲时，复制下面整段：</p>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 让 Agent 搭建条1、条2 出片区</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">六个图槽的资产图已经按方案采用，条1、条2 的分镜卡与提示词也已确认。现在请在当前画布上搭建本集的出片区：
+
+1. 保留并引用已采用的资产图节点（林晚、陈默、便利店外景、收银台、硬币、关东煮纸杯与萝卜），不要重新生成或复制出第二套同版资产。
+2. 建两个「视频生成」节点，分别命名「条1 视频」「条2 视频」。
+3. 条1 接这些参考：图1 林晚、图2 陈默、图3 便利店外景、图4 收银台内景、图5 银白色硬币；条2 接：图1 林晚、图2 陈默、图4 收银台内景、图5 银白色硬币、图6 关东煮纸杯与萝卜。参考顺序按各条分镜卡。
+4. 把已定稿的条1、条2 提示词放到对应视频生成节点；镜头卡文本留在旁边可审阅。
+5. 先只搭图和核对，不要启动任何视频生成；如果模型还没选定，先保留节点，告诉我需要我确认哪一项。
+
+搭完请回读画布实际结果，向我报告：每个视频节点的名称、参考输入的名称与顺序、还缺什么。不确定的不要猜；如果当前画布工具不可用，直接说明，不要声称已经搭好或接好。</pre>
+              </div>
+              <div class="seeBox"><span class="boxLabel">Agent 搭完后，你亲自看四件事</span><p>① 两个视频生成节点是否真的存在；② 每个节点左侧是否连着自己需要的图片输出（不是空白、不是错图、不是旧版本）；③ 条1 是否 5 张、条2 是否 5 张，顺序与分镜卡一致；④ 提示词是否是完整全文，而不是镜头卡摘要。Agent 只回“已搭好”不够，你要看画布。</p></div>
+
+              <h2>第二步：或者自己动手连一次</h2>
+              <ol class="doSteps">
+                <li><div class="stepTitle">新建两个视频生成节点</div><div class="stepBody">在画布空白处双击、按 <kbd>Tab</kbd> 或点底部「＋ 添加节点」，选择<strong>「视频生成」</strong>，重复两次。双击标题，把它们改名为「条1 视频」「条2 视频」。<strong>不要选普通的「视频」节点</strong>，它只负责导入和展示已有视频，没有生成提示词那一套。</div></li>
+                <li><div class="stepTitle">拖线：从右边的图片输出，拖到左边的输入</div><div class="stepBody">找到已采用的资产图节点（不论它叫「图片生成」还是「图片」），从它<strong>右侧的图片输出小圆点</strong>拖出一条线，连到视频生成节点<strong>左侧的输入小圆点</strong>。条1、条2 各连各的：条1 连图1、2、3、4、5；条2 连图1、2、4、5、6。连错就删线重连。</div></li>
+                <li><div class="stepTitle">在提示词里用 @ 指向已连接的参考</div><div class="stepBody">选中视频生成节点，在底部提示词框输入 <code>@</code>，选择「参考引用」里对应的资产图，就会插入可见的引用标记。若想引用同一画布上尚未连线的素材，可在 @ 里选「素材引用」或「全局素材库」，它会帮你建立连线并插入引用。<strong>手打“@图1”不算真实引用。</strong></div></li>
+                <li><div class="stepTitle">不用给画布按 Ctrl+S</div><div class="stepBody">画布改动会自动保存。按 <kbd>Ctrl</kbd>+<kbd>F</kbd> 打开的是「查找已有节点」，不是添加节点。连错线可先点那条线，出现「断开连接」后再点它。多检查少返工，不用急着点生成。</div></li>
+              </ol>
+              <div class="warnBox"><span class="boxLabel">参考数量和模型能力要对上</span><p>不是所有视频模型都支持多图参考或一次接五张；实际能选什么模式、最多多少张，以你界面里的「视频生成设置」和模型能力为准。如果模型不支持一条接五张，先停下来和 Agent 讨论调整：减少非关键参考、改为更少的镜头，或换一个支持的模型。不要把五张图硬接上去然后指望模型自动处理。</p></div>
+
+              <h2>第三步：只申请条1 样片的生成方案</h2>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 请 Agent 报条1 的生成方案</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">条1、条2 的出片区已经搭好。现在请只为条1 准备一份生成方案，先不要开始：
+
+用当前实际可选的哪个视频模型；哪种生成模式（它支持这些多图参考吗）；时长档、分辨率、画幅 9:16、是否生成声音；完整提示词与各参考图的用途；这次只生成 1 条，用来检查样片；预计算力消耗（查不到就写未知）。
+
+条1 的参考应为：图1 林晚、图2 陈默、图3 便利店外景、图4 收银台内景、图5 银白色硬币，顺序按条1 分镜卡。先只做条1，不生成条2。等我明确同意后，按你列出的同一方案执行一次。</pre>
+              </div>
+              <p>看完方案后，若模型不支持多图参考、没有 8 秒档或五张超出上限，先停下来回到画布或分镜卡调整，不要“先试试看”。都没问题，再明确回复：<strong>“同意按上述方案生成条1，1 条。如果失败或重试，请再问我。”</strong></p>
+              <h3>让 Agent 执行，或自己点一次节点</h3>
+              <ol class="doSteps">
+                <li><div class="stepTitle">选中「条1 视频」节点</div><div class="stepBody">底部能看到模型选择、提示词输入和「视频生成设置」。若你让 Agent 执行，就等它按已同意的方案提交；它应告诉你结果在哪个节点。</div></li>
+                <li><div class="stepTitle">核对模型与设置</div><div class="stepBody">点「选择模型」选实际可用的视频模型；打开设置，选你方案里确认的生成模式、时长、分辨率、画面比例；「生成音频」在可选时按方案保持开启。选择模型后选项可能联动，以实际可见为准。</div></li>
+                <li><div class="stepTitle">再核对一遍参考与提示词</div><div class="stepBody">参考卡应是五张已采用资产图，顺序对；提示词是条1 的完整定稿，不是人读摘要。任何改动（包括重新排序参考、改提示词、换模型）都意味着方案变了，要先重新确认。</div></li>
+                <li><div class="stepTitle">点「生成视频」，等真实输出</div><div class="stepBody">发送箭头在生成中会变成停止；不要连续点。完成后节点里出现播放器。结果保存在本条节点的项目 <code>assets/…</code> 下，不会自动进入全局素材库。提交后 Agent 默认不反复查状态；你看到结果出来了，再继续。</div></li>
+              </ol>
+
+              <h2>第四步：实际看样片——这四层都要过</h2>
+              <div class="tableWrap">
+                <table>
+                  <thead><tr><th scope="col">层次</th><th scope="col">你要亲眼看 / 亲耳听</th><th scope="col">发现问题的第一反应</th></tr></thead>
+                  <tbody>
+                    <tr><td>技术与规格</td><td>是否竖屏 9:16、时长接近方案里的时长；有无黑屏、严重花屏、边缘错位；方案若要求声音，片子里有没有音轨；有无字幕、水印、乱码字。</td><td>先核对节点设置和模型能力，再考虑改提示词；参数错就改参数。</td></tr>
+                    <tr><td>三镜事实</td><td>镜01：林晚跑入檐下→望门内→推门；镜02：硬币按在台面、陈默抬头、林晚说完「只要汤，不要萝卜。」；镜03：陈默的手把硬币推到价牌旁→转向锅。</td><td>指出具体时间码和缺失的动作，只要求改那一处，不要泛泛说“不够好”。</td></tr>
+                    <tr><td>一致性与连续性</td><td>林晚、陈默的脸与服装对应已采用图；便利店外景和收银台对应图3 / 图4；硬币只有一枚；林晚在画左柜外、陈默在画右柜内；雨与暖光统一。</td><td>先检查参考是否真的连对、连的是不是采用版本；再改提示词的指向。不要重新发明角色外观。</td></tr>
+                    <tr><td>声音与表演</td><td>台词能不能听见、是否说全；口型与语速是否大致对；雨声、门铃、硬币声是否在该出现的位置；表演是否克制。</td><td>分清“没有音轨”和“有音轨但不好”。前者是设置 / 后期问题；后者才改声音描述。</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <div class="noteBox"><span class="boxLabel">“生成成功”还不等于“采用”</span><p>节点里出现了视频，只说明模型给了结果。你要明确决定：这个版本我采用为「条1 视频 v1」，还是给出具体问题要求返工。只有你采用或确认可用的版本，才进入下一步。觉得“已经花了钱就凑合用”，往往会把穿帮带进成片。</p></div>
+              <p>如果要返工，不要只喊“重做”。用具体的反馈让 Agent 改：</p>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制后改第一句 → 具体反馈模板</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">条1 样片我看过了。问题在……（写清楚哪一镜或第几秒，发生了什么，你期望它怎样）；其他镜和整体不要动。
+先不要重新生成。请先回读我实际连接的参考和提示词，告诉我最小修改方案：是改提示词、换参考、还是必须重生成？如果要重生成，请说明范围，等我明确同意再执行。</pre>
+              </div>
+              <p>例如：“镜02 林晚的台词说不全，先不要重生成；请把台词缩短为「只要汤。」并重算时长，或把镜02 延长到 3.2 秒并缩短镜03，告诉我哪个方案更好。”把问题缩小到可修改的范围，比反复抽卡有效。</p>
+              <div class="moreReading"><b>想再深入：</b><a href="../zeroPointManual/index.html#canvasVideo" target="_blank" rel="noopener">系统手册 · 画布搭图</a><a href="../zeroPointManual/index.html#videoGenerate" target="_blank" rel="noopener">逐条生成与验收</a><span>｜提示词原文：[<a href="referenceProject/workDrafts/03分镜稿_条1_v1.md" target="_blank" rel="noopener">条1 参考答案</a>]</span></div>
+
+              <h2>本课验收：勾选即打卡</h2>
+              <div class="taskCard">
+                <div class="taskHead"><div><span class="taskKicker">第 8 课任务</span><h3 class="taskTitle">条1 的样片，你真的看过了吗</h3></div><span class="taskCount">0 / 5 项</span></div>
+                <div class="taskList">
+                  <label class="taskItem"><input type="checkbox" data-task="l8-1"><span class="taskText">图1–图6 的采用版本能在画布找到；条1 的五个参考已按条1 分镜卡顺序真正接入（不是只在文字里写了图号）。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l8-2"><span class="taskText">条1 生成前有完整方案（模型、模式、时长、分辨率、参考、提示词、数量与消耗），并得到我的明确同意；没有未经同意生成条2。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l8-3"><span class="taskText">条1 已有真实视频输出，我从头播放并听了声音（或确认了无音轨设置），不是只看封面或只信 Agent 口头报告。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l8-4"><span class="taskText">我已明确采用条1 的某个版本（如「条1 视频 v1」），或按具体问题反馈返工后重新验收；没有把明显穿帮的样片带进下一步。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l8-5"><span class="taskText">我能说清条1 用了什么模型 / 规格 / 提示词版本；旧资产、旧版本与原输出仍然保留。</span></label>
+                </div>
+                <div class="taskFoot"></div>
+              </div>
+
+              <h2>卡住了？</h2>
+              <div class="accordion">
+                <details>
+                  <summary>界面里没有能用的视频模型？</summary>
+                  <div class="accBody"><p>到「设置 → 媒体模型」添加视频类型供应商，保存后回到节点的「选择模型」确认列表。如果模型有可选项但生成报错，把实际报错读给 Agent，让它判断是模式 / 参考图不兼容还是额度问题，不要原样重复提交。</p></div>
+                </details>
+                <details>
+                  <summary>生成一直转圈，可以多点几次吗？</summary>
+                  <div class="accBody"><p>不要。视频渲染可能较慢；生成中的按钮通常会变成停止。等节点出现输出或明确报错再处理，重复提交可能产生多份任务和额度消耗。workflow 的 Agent 默认不轮询；你看到结果后再告诉它继续即可。</p></div>
+                </details>
+                <details>
+                  <summary>不知道视频有没有声音？</summary>
+                  <div class="accBody"><p>播放时听一下，或看你是否开启了生成音频、所用模型是否支持声音。如果方案本来就没要求生声，那就不要期待有；需要的话后续在成片节点用「添加配音或配乐」补声，不代表生成失败。</p></div>
+                </details>
+              </div>
+            </div>
+          </article>
+
+          <!-- 第 9 课 ───────────────────────────────────── -->
+          <article class="unit" id="l9" data-title="第 9 课：补齐条2，拼成一条成片" data-nav="09 条2与拼接" data-group="实战关卡" data-num="09" data-kind="required" data-time="约 20 分钟 + 渲染等待" data-outcome="条2 视频 + 拼接后的新视频节点" data-road-title="条2 与拼接" hidden>
+            <header class="unitHero">
+              <span class="heroNum" aria-hidden="true">09</span>
+              <div class="unitKicker"><span class="stepBadge">第 9 课</span><span>Step 09 · 把两段接起来</span><span>· 一条样片的方法复用</span></div>
+              <h1 class="unitTitle">补齐条2，拼成一条成片</h1>
+              <p class="unitLede">条1 验证过的方法，现在直接复用到条2。两条都采用后，用内置的「拼接视频」把条1 放前、条2 放后，生成一个新的视频节点。记住：拼接是剪辑，不会重新调用生成模型，也不会自动替你加字幕和配乐。</p>
+              <div class="metaRow"><span class="metaChip"><b>你会得到</b> 条2 采用版本 + 拼接成片</span><span class="metaChip"><b>大约</b> 20 分钟 + 等待</span><span class="metaChip"><b>开始前</b> 条1 已采用；条2 的结构与提示词已就绪</span></div>
+            </header>
+            <div class="pageContent">
+              <h2>第一步：用同样的方法生成条2</h2>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">复制 → 请 Agent 申请条2 的生成方案</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">条1 已采用为「条1 视频 v1」。现在准备条2「条2 视频」的生成方案：
+
+参考按条2 分镜卡顺序：图1 林晚、图2 陈默、图4 收银台内景、图5 银白色硬币、图6 关东煮纸杯与萝卜；不使用图3 外景。使用与条1 相同的视频模型、画幅、分辨率档、时长档和声音设置（如果因为条2 内容必须不同，请说明）。提示词用已确认的条2 定稿。
+
+先告诉我这次生成 1 条，用途是接到成片；列出实际参数、完整参考与预计算力消耗。等我明确同意后再执行一次；不要改动条1，也不要提前拼接。</pre>
+              </div>
+              <p>同意之后，像第 8 课一样等它真正出来，然后<strong>完整播放并听声音</strong>。</p>
+              <div class="seeBox"><span class="boxLabel">条2 特别看这三处</span><p>① 镜04：陈默是否舀汤、夹起一块白萝卜？热气是否自然？② 镜05：纸杯有没有推给画左的林晚？林晚接杯后抬眼，「这碗算我的。」说全了吗？③ 镜06：硬币是不是从陈默一侧被推回？林晚的手指有没有握住？「找你的，明天再来。」听起来是画外音吗？还有，林晚/陈默/收银台/硬币必须与条1 是同一版，不能悄悄换了脸或围裙颜色。</p></div>
+              <p>条2 也可能需要返工：用第 8 课同样的反馈模板，只描述具体时间码与问题，先让 Agent 给最小修改方案，再决定是否重生成。最终明确采用，例如「条2 视频 v1」。</p>
+
+              <h2>第二步：用「拼接视频」把条1、条2 接起来</h2>
+              <ol class="doSteps">
+                <li><div class="stepTitle">选中「条1 视频」节点，打开「更多」</div><div class="stepBody">确认条1、条2 都已生成完成、采用版本都已确定。选中「条1 视频」节点，在顶部工具条点<strong>「更多」</strong>，展开<strong>「剪辑」</strong>，选<strong>「拼接视频」</strong>。</div></li>
+                <li><div class="stepTitle">当前素材固定为第一段，再添加条2</div><div class="stepBody">弹出的「拼接视频」对话框里，当前节点的视频自动作为<strong>第 1 段</strong>。在「按播放顺序添加视频」区域点<strong>「画布素材」</strong>，选择<strong>条2 的视频输出</strong>，确认「使用素材」。顺序应为：当前素材 / 条1 → 条2。<strong>不要再把条1 或当前视频添加一遍。</strong></div></li>
+                <li><div class="stepTitle">检查顺序，再点底部「拼接视频」</div><div class="stepBody">若顺序不对，拖动已选素材调整（也可以 Alt+←/→ 移动，或移除后重加）。确认无误，点底部主按钮<strong>「拼接视频」</strong>。处理完成后，画布上会出现一个<strong>新的视频节点</strong>，原来的条1、条2 保持不变。</div></li>
+                <li><div class="stepTitle">实际播放新节点</div><div class="stepBody">从 0 秒播放到结束，确认：先条1 再条2、每个镜头完整、没有黑屏、声音在（如果源片段本来就有音轨）、总时长接近两条之和。这个新节点就是你现在的“粗剪成片”。</div></li>
+              </ol>
+              <div class="noteBox"><span class="boxLabel">拼接的小知识（够用就好）</span><p>按当前源码，拼接以<strong>第一段</strong>的宽高与帧率为规格基准，输出 H.264 / yuv420p 的 MP4；如果任一段带音频，会为没有音轨的片段补静音，并把声音统一为 AAC；如果两段都没声，成片也无音轨。它只拼已有媒体，不会重新生成内容，也<strong>不会自动加 BGM、字幕或转场</strong>。</p></div>
+              <p>如果内置拼接不可用，备选是让 Agent 用已启用的 <code>ffmpeg</code> 工具按顺序输出新 MP4，或把两段分别下载后用电脑上的剪辑软件拼。对新手，先把内置「更多 → 剪辑 → 拼接视频」走通即可。</p>
+              <div class="moreReading"><b>想再深入：</b><a href="../zeroPointManual/index.html#videoGenerate" target="_blank" rel="noopener">逐条生成与返工</a><a href="../zeroPointManual/index.html#post" target="_blank" rel="noopener">系统手册 · 拼接与后期</a><span>｜条2 参考答案：[<a href="referenceProject/workDrafts/03分镜稿_条2_v1.md" target="_blank" rel="noopener">条2 分镜稿</a>]</span></div>
+
+              <h2>本课验收：勾选即打卡</h2>
+              <div class="taskCard">
+                <div class="taskHead"><div><span class="taskKicker">第 9 课任务</span><h3 class="taskTitle">两条都采用，成片能连续播放吗</h3></div><span class="taskCount">0 / 4 项</span></div>
+                <div class="taskList">
+                  <label class="taskItem"><input type="checkbox" data-task="l9-1"><span class="taskText">条2 的生成方案经过我明确同意；用了与条1 同一版已采用资产与同一模型规格（若有差异，我清楚原因）。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l9-2"><span class="taskText">条2 已真实生成，我播放并检查了镜04–镜06 的人物、动作、台词、画外音与连续性，决定采用或按具体反馈返工后采用。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l9-3"><span class="taskText">我已按「条1 在前、条2 在后」拼出新的视频节点，没有重复加入当前片段，且原始条1、条2 仍然保留。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l9-4"><span class="taskText">我实际播放了拼接后的新视频：两段齐全、顺序正确、无黑屏/缺失/错位，已记录这个节点为粗剪成片。</span></label>
+                </div>
+                <div class="taskFoot"></div>
+              </div>
+
+              <h2>卡住了？</h2>
+              <div class="accordion">
+                <details>
+                  <summary>「拼接视频」在哪？我找不到顶栏的导出成片按钮。</summary>
+                  <div class="accBody"><p>没有独立的顶栏“导出成片”按钮。它藏在视频生成节点或视频节点的顶部「更多 → 剪辑 → 拼接视频」里。请确认选中的是有视频输出的节点，不是图片或文本节点，且生成已经结束，不是处理中。</p></div>
+                </details>
+                <details>
+                  <summary>拼出来顺序反了，或成片只有一段？</summary>
+                  <div class="accBody"><p>重新打开「拼接视频」，查看已选素材的顺序。当前源片段固定为第一段，后面才是你添加的附件；发现重复的当前片段先移除。若还不对，检查你添加的“条2”是不是从另一个节点或旧版本选错了。必要时删掉这次结果，重新从条1 发起一次拼接。</p></div>
+                </details>
+                <details>
+                  <summary>拼接后没有声音？</summary>
+                  <div class="accBody"><p>先看两条源视频有没有声音：如果两条都没音轨，拼接输出也不会有；只有一段有声音，工具会给另一段补静音。字幕也不等于声音。需要配音、环境声或 BGM 的话，在下一课用声音工具补上。</p></div>
+                </details>
+              </div>
+            </div>
+          </article>
+
+          <!-- 第 10 课 ──────────────────────────────────── -->
+          <article class="unit" id="l10" data-title="第 10 课：声音、字幕、验收与交付" data-nav="10 声音、字幕与交付" data-group="实战关卡" data-num="10" data-kind="required" data-time="约 20 分钟" data-outcome="可播放成片 + 验收记录 + 归档" data-road-title="声音、字幕与交付" hidden>
+            <header class="unitHero">
+              <span class="heroNum" aria-hidden="true">10</span>
+              <div class="unitKicker"><span class="stepBadge">第 10 课</span><span>Step 10 · 从“有视频”到“可交付”</span><span>· 最后一公里</span></div>
+              <h1 class="unitTitle">声音、字幕、验收与交付</h1>
+              <p class="unitLede">拼好的粗剪还不等于交付。先看它缺什么，再决定要不要加配音配乐、字幕或淡入淡出——能不加就不硬加。最后，从头到尾真实播放、填好验收记录、下载成品并归档，才算真的完成。</p>
+              <div class="metaRow"><span class="metaChip"><b>你会得到</b> 最终成片与归档</span><span class="metaChip"><b>大约</b> 20 分钟</span><span class="metaChip"><b>开始前</b> 条1、条2 已采用，并已拼出粗剪成片</span></div>
+            </header>
+            <div class="pageContent">
+              <h2>先决定：这三样要不要加</h2>
+              <div class="outcomeGrid">
+                <div class="outcomeCard"><span class="outcomeTag">声音 · 按需</span><h3>配音 / 配乐 / 环境声</h3><p>如果视频模型已经生成了可用的台词与环境声，就不必重复加。缺声音或想要氛围，可用「添加配音或配乐」在原声基础上混合或替换。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">字幕 · 按需</span><h3>三句台词的字幕</h3><p>示例只有三句短台词。竖屏投放需要字幕时可以加，但必须逐句校对；不需要字幕也是合理选择，不要为了“看起来专业”硬塞。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">转场 · 可选</span><h3>淡入淡出 / 片头标题</h3><p>可选 0.3 秒淡入淡出，或加一个简洁的字卡。示例 16 秒单场戏不加也成立；不要用花哨转场掩盖镜头衔接问题。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">原则 · 别过度</span><h3>后期是加分，不是遮羞布</h3><p>人物崩坏、台词没说出来、镜头错序这些内容问题，后期补不回来。请先回到第 8 / 9 课返工，不要靠滤镜、BGM 或字幕硬盖。</p></div>
+              </div>
+
+              <h2>如果要加声音：在成片节点上继续加工</h2>
+              <ol class="doSteps">
+                <li><div class="stepTitle">准备声音素材</div><div class="stepBody">选中拼接出来的成片节点。要加配音或音乐，先确定音频文件在哪里：可以是已有音频节点，或在画布用「音频」节点上传/导入。不要用未经授权的音乐或音色。</div></li>
+                <li><div class="stepTitle">打开声音工具</div><div class="stepBody">在成片节点顶部点<strong>「更多」→「声音」→「添加配音或配乐」</strong>。选择声音模式：「与原声混合」或「替换原声」。原声里有台词时不要轻易替换掉原声；缺环境声时再混入一条轻声的雨或音乐。</div></li>
+                <li><div class="stepTitle">处理并回听新版本</div><div class="stepBody">添加音频后提交处理，等待生成新的视频节点（原粗剪保留）。完整听一遍：台词能听清吗？BGM 有没有盖住对白？有没有在错误的位置突然出现声音？不行就回去改，不要保留不满意版本当最终版。</div></li>
+                <li><div class="stepTitle">其他可选声音工具</div><div class="stepBody">需要时可继续用「更多 → 声音」里的「调整音量」「对齐声音和画面」「剪掉无声片段」等。所有处理都会生成新节点；改完要重新看、重新听。</div></li>
+              </ol>
+              <div class="noteBox"><span class="boxLabel">字幕不是音轨，BGM 不是台词</span><p>给视频加上一条音乐或字幕，不会自动补出林晚和陈默的台词。缺对白时，回到第 8 / 9 课检查视频模型是否按方案生成了声音，或另配角色配音。本演练不强制做独立配音；如果当前成片已有可接受的对白与雨声，可以先在验收记录里如实记录“采用模型原生声音”。</p></div>
+
+              <h2>如果要加字幕</h2>
+              <ol class="doSteps">
+                <li><div class="stepTitle">准备字幕文件</div><div class="stepBody">「添加字幕」接受 SRT、VTT、ASS、SSA 这类字幕文件。可以用音频节点的「语音转字幕」先生成草稿，再逐句修改；或按实际播放时间手写三句台词的字幕文件（时间要跟着成片，不是跟着条内时间）。</div></li>
+                <li><div class="stepTitle">添加并检查</div><div class="stepBody">选中最终成片节点 →「更多」→「字幕」→「添加字幕」→ 选择字幕文件并调整字体 / 位置（具体选项以界面为准）。提交后会产生新的视频节点。</div></li>
+                <li><div class="stepTitle">逐句校对</div><div class="stepBody">把新版本从 0 秒播放到底，确认三句字幕「只要汤，不要萝卜。」「这碗算我的。」「找你的，明天再来。」错字、标点、出现时间、位置都能接受；不挡嘴、不挡硬币与纸杯，不出安全区。语音识别草稿一定会有误，不能直接交付。</div></li>
+              </ol>
+              <div class="tipBox"><span class="boxLabel">想要一点收束感？</span><p>可在成片节点点「更多 → 剪辑 → 淡入淡出」，选「淡入与淡出」，时长输入 0.3 秒，再生成一个新版本。它会保留原来的粗剪。若不喜欢，直接用之前的版本即可，不要反复折腾。</p></div>
+
+              <h2>最后四件事：播放、记录、下载、归档</h2>
+              <ol class="doSteps">
+                <li><div class="stepTitle">从头到尾播放最终版本</div><div class="stepBody">选中最满意的那个成片节点，从 0 秒播放到结束。看画面、听声音、看字幕（如有）。检查：总时长、两段顺序、六镜都在、没有黑屏或缺段、人物一致、无字幕错位或意外水印。<strong>没播放过，就不能写“已验片”。</strong></div></li>
+                <li><div class="stepTitle">把真实观察写进验收记录</div><div class="stepBody">打开项目里的 <code>workDrafts/06验收记录_v1.md</code>（若没有，可从参考资料复制一份到项目），按你实际看到和听到的填写；没核实的写「未核」。记录采用的版本：条1、条2、成片分别是什么。你可以在「文档」里直接编辑。</div></li>
+                <li><div class="stepTitle">下载成片</div><div class="stepBody">选中最终成片节点，点顶部<strong>「下载」</strong>保存到电脑。建议命名「最后一碗汤_v1.mp4」。下载按钮只保存到你的电脑，不会自动上传或发布。</div></li>
+                <li><div class="stepTitle">归档与备份</div><div class="stepBody">再点节点顶部<strong>「添加到素材库」</strong>，把采用的成片放到全局素材库的「最后一碗汤 / 成片」；回 ZeroPoint「项目」页，可对项目使用「打包导出 ZIP」做整体备份。保留原始条1、条2、资产生成节点和工作稿，别为了“干净”删掉过程。</div></li>
+              </ol>
+              <p>也可以让 Agent 帮你把已确认的实测结果填进验收记录，但<strong>“没核过”的内容要明确告诉它写未核</strong>：</p>
+              <div class="promptCard">
+                <div class="promptHead"><span class="promptLabel">可选 · 复制后用你的实测结果替换省略号</span><button class="copyBtn" type="button" data-copy><svg class="icon" style="width:13px;height:13px" aria-hidden="true"><use href="#iCopy"/></svg><span class="copyLabel">复制</span></button></div>
+                <pre class="promptText copyText">最终成片我已实际播放。请按我下面的实测结果，填写项目里的 workDrafts/06验收记录_v1.md 中“条2 / 合成与成片验收”的实际内容；没听清或没核过的写“未核”，不要替我写“通过”。
+
+成片节点 / 采用版本：……；实际时长：…… 秒；实际分辨率 / 帧率（如看到）：……；台词与环境声：……（我实际听到的）；字幕：未加 / 已加并校对 / 未核；BGM：未加 / 已加，是否盖台词：……；成片下载位置：……；添加素材库的位置：……。条1 采用版本：……；条2 采用版本：……。
+
+填完请回读给我确认，并在最后帮我写 1 条“下次可以复用的规则”。</pre>
+              </div>
+              <div class="seeBox"><span class="boxLabel">做完了，是什么样子</span><p>你手上有：可播放的最终成片（已下载，素材库或项目里也有归档）；六镜的采用资产与两条视频原节点；<code>workDrafts/</code> 中的剧本、镜头稿、两份分镜稿、资产库和验收记录；以及清楚记下的采用版本。少一样，都可能在未来返工时找不到依据。</p></div>
+              <div class="moreReading"><b>想再深入：</b><a href="../zeroPointManual/index.html#post" target="_blank" rel="noopener">系统手册 · 合成与交付</a><a href="../zeroPointManual/index.html#quality" target="_blank" rel="noopener">验收清单</a><span>｜验收记录模板：[<a href="referenceProject/workDrafts/06验收记录_v1.md" target="_blank" rel="noopener">06验收记录_v1.md</a>]</span></div>
+
+              <h2>本课验收：勾选即打卡</h2>
+              <div class="taskCard">
+                <div class="taskHead"><div><span class="taskKicker">第 10 课任务</span><h3 class="taskTitle">可以交付了吗</h3></div><span class="taskCount">0 / 5 项</span></div>
+                <div class="taskList">
+                  <label class="taskItem"><input type="checkbox" data-task="l10-1"><span class="taskText">我对声音、字幕和淡入淡出分别做了明确决定：需要做的已做并回看；决定不做的也已写清，不是“忘了做”。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l10-2"><span class="taskText">我已从 0 秒播放最终版本到结尾，核对了两段顺序、时长、画面、台词、声音与字幕（如有），不是只信 Agent 的总结。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l10-3"><span class="taskText">最终成片已下载到明确路径，并显式「添加到素材库」或归档到清楚位置；原始条1、条2 与资产仍可找到。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l10-4"><span class="taskText">项目里的 <code>workDrafts/06验收记录_v1.md</code> 已按真实观察填写，包含采用的版本号；未核实的项目如实写「未核」。</span></label>
+                  <label class="taskItem"><input type="checkbox" data-task="l10-5"><span class="taskText">我已决定用于后续复用的版本名，并知道哪些是“生成成功”、哪些是“我看过”、哪些是“我采用”、哪些是“最终交付”。</span></label>
+                </div>
+                <div class="taskFoot"></div>
+              </div>
+
+              <h2>卡住了？</h2>
+              <div class="accordion">
+                <details>
+                  <summary>加了 BGM 后听不清台词？</summary>
+                  <div class="accBody"><p>重新处理一遍：不要替换原声，选「与原声混合」，把音乐音量压低，并确认音乐不是在错误的位置突然开始。最省事的做法是这版先不加 BGM，保留台词与雨声，等以后需要再另做混音版本。</p></div>
+                </details>
+                <details>
+                  <summary>「添加字幕」菜单怎么是灰的 / 找不到？</summary>
+                  <div class="accBody"><p>先确认选中的是已经生成完成的视频节点，不是仍在处理中的节点；「更多」在卡片顶部工具条。工具依赖浏览器里可用的 FFmpeg / 编码能力，插件市场里的 FFmpeg 状态也要就绪。若实在不可用，可以下载成片后在外部剪辑软件加字幕；本演练不强制加字幕。</p></div>
+                </details>
+                <details>
+                  <summary>版本太多了，我不知道哪个是最终版？</summary>
+                  <div class="accBody"><p>现在就在验收记录里写清楚“最终成片采用节点名 / 版本号”，并在成片节点上重命名为易认的名字（如「最后一碗汤 · 成片 v1」）。不要用 final / 最新 / 改好的这种名字；版本号比“最新”更可靠。下载文件也用同一版本名。</p></div>
+                </details>
+                <details>
+                  <summary>我到底要保留哪些文件？项目文件夹删东西可以吗？</summary>
+                  <div class="accBody"><p>保留项目文件夹里的 <code>AGENTS.md</code>、<code>workDrafts/</code>、画布 JSON、<code>assets/</code>、<code>.agent/</code>；成片和采用素材另外归档到素材库。不确定时直接整目录备份，而不是在项目里删除文件；备份前不要把含 API Key 的全局配置文件发给别人。</p></div>
+                </details>
+              </div>
+            </div>
+          </article>
+
+          <!-- 结营 ─────────────────────────────────────── -->
+          <article class="unit" id="review" data-title="结营：把方法带走，再做下一支" data-nav="结营：复盘与下一步" data-group="收尾" data-num="11" data-kind="closing" hidden>
+            <header class="unitHero">
+              <span class="heroNum" aria-hidden="true">11</span>
+              <div class="unitKicker"><span class="stepBadge">结营</span><span>Keep the method</span><span>· 不是终点</span></div>
+              <h1 class="unitTitle">把方法带走，再做下一支</h1>
+              <p class="unitLede">如果你已经把 10 个必修关卡的任务全部勾完，恭喜：你亲身走通的不只是“生成按钮”，而是一条从文字到成片的真实生产链。有没有哪一关还没完成？侧栏和右上角的“继续”会带你回去。下面把这些经验收拾成你下次还能用的东西。</p>
+              <div class="metaRow"><span class="metaChip">读完约 5 分钟</span><span class="metaChip">可选：把手册打印成自己的检查表</span><span class="metaChip">下一步：再练一支更长的</span></div>
+            </header>
+            <div class="pageContent">
+              <h2>你完成的是一条什么链路</h2>
+              <div class="outcomeGrid">
+                <div class="outcomeCard"><span class="outcomeTag">01 · 把想法变清楚</span><h3>偏好与画风 → 剧本 → 整集分镜</h3><p>没有先定规矩就不写正文；没有整集时间账就不写视频提示词。每一步都可以在文件里核对。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">02 · 把画面变稳定</span><h3>资产表 → 六张采用资产图</h3><p>先用图1 测试，通过后才批量；每张图有固定用途、版本和素材库位置。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">03 · 把文字变画面</span><h3>分镜卡 → 条1 样片 → 条2 → 拼接</h3><p>参考真的连上才生成；先看一条，再补齐另一条；合成用新节点，不覆盖原片。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">04 · 把结果变交付</span><h3>声音 / 字幕 → 真实播放 → 归档</h3><p>记录采用的版本、做了和没做什么后期；成片下载且归档，原始素材可追溯。</p></div>
+              </div>
+
+              <h2>带走 6 个工作习惯</h2>
+              <ol class="doSteps">
+                <li><div class="stepTitle">先定规矩，再写内容</div><div class="stepBody">偏好、画幅、模型与画风先确认，写在 <code>AGENTS.md</code>。后面换人、换对话、继续制作，都先读它，不凭记忆。</div></li>
+                <li><div class="stepTitle">文件、节点比聊天可靠</div><div class="stepBody">定稿必须落盘并回读。聊天记录会被压缩、会丢失；工作稿与画布节点是项目现场。你手动改了一处，就同步另一处。</div></li>
+                <li><div class="stepTitle">先一张、先一条，再批量</div><div class="stepBody">先做最重要的图1、最有信息量的条1 样片。方法通过了，再复用去补齐其余；一把梭只会放大错误。</div></li>
+                <li><div class="stepTitle">参考要“真”，不是写在提示词里就算</div><div class="stepBody">图槽、参考用途、真实入边是三件事。每次生成前检查连的到底是不是那张采用版本的图，顺序对不对。</div></li>
+                <li><div class="stepTitle">生成前看方案，生成后亲眼看</div><div class="stepBody">每次都让 Agent 讲清对象、数量、模型、规格、参考与消耗；你同意的是具体这一批。出来后要你自己播放、听、看，再决定采用还是返工。</div></li>
+                <li><div class="stepTitle">区分“生成成功 / 看过 / 采用 / 交付”</div><div class="stepBody">它们不是同一个状态。把采用版本写进资产表、验收记录与成片命名；交付前能回答“我看过什么、核过什么、没核什么”。</div></li>
+              </ol>
+
+              <h2>下一支练什么</h2>
+              <div class="outcomeGrid">
+                <div class="outcomeCard"><span class="outcomeTag">练习 A · 改一处</span><h3>只改一句台词或一个镜头</h3><p>让林晚改说「我只要汤。」或把镜03 改成林晚的反应特写。要求 Agent 从受影响的最小处改：镜头稿、分镜卡、提示词、受影响的视频节点；体验“改动会波及哪些下游”。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">练习 B · 延长到 30 秒</span><h3>加一场“第二天再来”</h3><p>保留林晚和陈默同一套资产，再画一个新场景。先处理脚本、时间账、资产复用与新增图槽，再考虑出图。不要一开始就让 Agent 写 30 秒提示词。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">练习 C · 白模</span><h3>回到第 7 课做白模预演</h3><p>用同一个空间把 6 镜都排一遍，导出预演小样；体会白模帮助的是空间与节奏，而不是替代真实质感。</p></div>
+                <div class="outcomeCard"><span class="outcomeTag">练习 D · 变体</span><h3>用同一角色做另一个雨夜故事</h3><p>复用已采用的林晚、陈默与场景参考，只新建缺少的资产图槽；感受资产库跨项目复用的价值。</p></div>
+              </div>
+
+              <h2>继续深入</h2>
+              <ul>
+                <li><strong>上一版系统手册</strong>（<a href="../zeroPointManual/index.html" target="_blank" rel="noopener">打开</a>）：<a href="../zeroPointManual/index.html#agent" target="_blank" rel="noopener">Agent 对话</a>、<a href="../zeroPointManual/index.html#skills" target="_blank" rel="noopener">技能路线</a>、<a href="../zeroPointManual/index.html#canvasVideo" target="_blank" rel="noopener">画布节点</a>、<a href="../zeroPointManual/index.html#trumanMap" target="_blank" rel="noopener">白模预演</a>、<a href="../zeroPointManual/index.html#faq" target="_blank" rel="noopener">常见问题</a>。等你做完这一遍再看，会容易很多。</li>
+                <li><strong>本手册的参考答案</strong>（<a href="referenceProject/README.md" target="_blank" rel="noopener">referenceProject/README.md</a>）：里面是完整文字版本，不含图片与视频。你可以在自己的练手项目里对照每课产物。</li>
+                <li><strong>你的项目</strong>：保留你写的 <code>workDrafts/</code>、<code>AGENTS.md</code>、画布与素材；下一次做新项目时，从这些文件开始，而不是从空白聊天开始。</li>
+              </ul>
+              <div class="noteBox"><span class="boxLabel">最后再提醒一次</span><p>本手册是教学实例，不是生成质量保证书。你的模型可能在某些镜头上失败、可能需要重试、可能在费用或时长上有限制——这都正常。按流程：如实记录，先定位是哪一层（文字、资产、连线、模型能力还是后期），再做最小修改，并在每次消耗算力前继续问清楚。能把失败说清楚、把版本留下来，也是制作能力的一部分。</p></div>
+              <div class="moreReading"><b>继续学习：</b><a href="../zeroPointManual/index.html#appendix" target="_blank" rel="noopener">系统手册附录 · 技能地图与源码依据</a><a href="readme.md" target="_blank" rel="noopener">本手册使用说明</a></div>
+            </div>
+          </article>
+
+        </main>
+        <aside class="toc" id="toc" aria-label="本课目录"></aside>
+      </div>
+
+      <footer class="siteFoot">
+        <div class="siteFootInner">
+          <span><b>ZeroPoint AI Studio · 新手实操手册</b> · 跟着《最后一碗汤》完成第一支短剧</span>
+          <span>实例为原创演练；图片 / 视频须用自己的模型实际生成 · 2026-12 实操版</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <button class="toTop" id="toTop" type="button" aria-label="回到顶部" title="回到顶部">
+    <svg class="icon" aria-hidden="true"><use href="#iArrowUp"/></svg>
+  </button>
+
+  <div class="searchOverlay" id="searchOverlay" hidden>
+    <div class="searchPanel" role="dialog" aria-modal="true" aria-label="搜索手册">
+      <div class="searchTop">
+        <svg class="icon" aria-hidden="true"><use href="#iSearch"/></svg>
+        <input class="searchInput" id="searchInput" type="search" autocomplete="off" spellcheck="false" placeholder="搜索课程、步骤或参考答案…" aria-label="搜索手册">
+        <button class="searchClose" id="searchClose" type="button" aria-label="关闭搜索"><span>Esc</span> 关闭</button>
+      </div>
+      <p class="searchMeta" id="searchMeta" aria-live="polite">搜索课程、步骤、参考答案与提示词</p>
+      <div class="searchResults" id="searchResults" role="listbox" aria-label="搜索结果"></div>
+      <div class="searchFoot" id="searchFoot">
+        <span><kbd>↑</kbd> <kbd>↓</kbd> 选择</span><span><kbd>Enter</kbd> 打开</span><span><kbd>Esc</kbd> 关闭</span>
+        <span style="margin-left:auto">只在本地页面检索，不会联网</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

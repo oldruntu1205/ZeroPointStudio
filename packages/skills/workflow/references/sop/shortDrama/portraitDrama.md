@@ -67,7 +67,7 @@
 |---|---|---|
 | S1 | [故事与剧作](../../methods/storyDevelopment.md) 一、二或三（想法读二，小说读三）、四、五、六、八、十一、十二；[结构规则/剧本](../../methods/formatRules/script.md) | 按变化单元与付费卡点切集，一集只解决一件事；集尾按 六 的追问与六种钩型轮换；单集 ≤ 3 场 |
 | S2–S3 | [资产设计](../../methods/assetDesign.md) 一至六 | 立资产三条件严格执行，单集新出场的人不进资产；主角、对手、主场景三张板先过十次测试 |
-| S4 | [分段与装配](../../methods/segmentationAndAssembly.md) 二、四、七、八；[镜头设计](../../methods/shotDesign.md) 二、六；[表演与动作](../../methods/actingAndMovement.md)；[声音](../../methods/sound.md) 五 | 一条装 3–5 镜、每镜 4–8 秒；一句台词一镜方便改口型；默认中近景与特写，主体在画面中间六成宽度内 |
+| S4 | [分段与装配](../../methods/segmentationAndAssembly.md) 二、四、七、八；[镜头设计](../../methods/shotDesign.md) 二、六；[导演机位](../../methods/directorCamera.md)；[表演与动作](../../methods/actingAndMovement.md)；[声音](../../methods/sound.md) 五 | 每场先做机位表（定场/关系/细节三种看法）；一条装 3–5 镜、每镜 4–8 秒；一句台词一镜方便改口型；默认中近景与特写，主体在画面中间六成宽度内 |
 | S5 | [分段与装配](../../methods/segmentationAndAssembly.md) 九；[生成与返修](../../methods/generationAndRevision.md) | 先跑通第 1 集全流程再批量；集末镜单独一条，方便重跑 |
 | S6 | [声音](../../methods/sound.md) 九；[脚本与口播](../../methods/scriptsAndNarration.md) 六 | 配音先于口型；冲击点给音效；字幕避开画面底部与右侧边缘 |
 

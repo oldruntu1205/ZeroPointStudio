@@ -68,7 +68,7 @@
 |---|---|---|
 | S1 | [故事与剧作](../../methods/storyDevelopment.md) 二、五、八（笑点）、十二；[结构规则/剧本](../../methods/formatRules/script.md) | 先写 5 个单元的一句话，每句必须是"只能发生在这组人身上"；单集 ≤ 3 场，比剧本自检默认的 6 场更严 |
 | S2–S3 | [资产设计](../../methods/assetDesign.md) 一至七 | 只立反复出现的三样；空间母版要读得出体积 |
-| S4 | [分段与装配](../../methods/segmentationAndAssembly.md) 二、八至十；[镜头设计](../../methods/shotDesign.md) 五、六；[表演与动作](../../methods/actingAndMovement.md) 二、八；[声音](../../methods/sound.md) 二、三 | 空间地图做成全季常量，每集逐字粘贴，只改陈设；喜剧节奏靠一拍静默（停手、对视、低头）；群戏一两人主争，其余人站队 |
+| S4 | [分段与装配](../../methods/segmentationAndAssembly.md) 二、八至十；[镜头设计](../../methods/shotDesign.md) 五、六；[导演机位](../../methods/directorCamera.md)；[表演与动作](../../methods/actingAndMovement.md) 二、八；[声音](../../methods/sound.md) 二、三 | 每场先做机位表，空间地图与机位表做成全季常量，每集逐字粘贴，只改陈设；喜剧节奏靠一拍静默（停手、对视、低头）；群戏一两人主争，其余人站队 |
 | S5 | [分段与装配](../../methods/segmentationAndAssembly.md) 九；[生成与返修](../../methods/generationAndRevision.md) | 先跑满一个单元再批量；跨集核对陈设、光向、人物轮廓 |
 | S6 | [声音](../../methods/sound.md) | 一季一套环境声底；笑点处留半拍静默；不用罐头笑声 |
 

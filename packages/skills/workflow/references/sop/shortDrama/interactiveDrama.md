@@ -78,7 +78,7 @@
 |---|---|---|
 | S1 | [故事与剧作](../../methods/storyDevelopment.md) 一、四至七、九、十一；[结构规则/剧本](../../methods/formatRules/script.md) | 先画节点树再写剧本；分支段当"独立一场"写：进场带着代价，离场留下后果；选项文案单独写一稿 |
 | S2–S3 | [资产设计](../../methods/assetDesign.md) 一至七；[结构规则/资产](../../methods/formatRules/assets.md) 六 | 分支变体从母版改，未变项写进保留项 |
-| S4 | [分段与装配](../../methods/segmentationAndAssembly.md) 八至十；[镜头设计](../../methods/shotDesign.md) 五、六；[提示词写法](../../methods/promptWriting.md) 二 | 分支镜先抄主干镜的空间地图、照明、参考，再改那一处变量；分支第一镜与主干最后一镜同机位或同景别 |
+| S4 | [分段与装配](../../methods/segmentationAndAssembly.md) 八至十；[镜头设计](../../methods/shotDesign.md) 五、六；[导演机位](../../methods/directorCamera.md)；[提示词写法](../../methods/promptWriting.md) 二 | 每场先做机位表；分支镜先抄主干镜的空间地图、机位表、照明、参考，再改那一处变量；分支第一镜与主干最后一镜同机位或同景别 |
 | S5 | [分段与装配](../../methods/segmentationAndAssembly.md) 九；[生成与返修](../../methods/generationAndRevision.md) | 顺序：主干 → 最贵的那条分支 → 其余；先验证汇合点接得上 |
 | S6 | [声音](../../methods/sound.md) | 一次选择要有听得出的反馈（一拍静默、一个低频、一声点击）；分支结尾音乐能回主菜单 |
 
