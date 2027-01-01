@@ -392,9 +392,10 @@ import performancePointEditor from "./performancePointEditor.vue";
 import cameraViewfinder, { type ViewfinderDelta } from "./cameraViewfinder.vue";
 import cameraAnchorEditor from "./cameraAnchorEditor.vue";
 import cameraKeyEditor from "./cameraKeyEditor.vue";
-import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, sampleCameraTake, setCameraTakePath, updateCameraTake, zoomCamera, saveShotTake, switchShotTake, deleteShotTake, setShotTakeName, cameraSensors, type CameraFraming, type CameraSensor, type SceneCamera } from "./cameraDocument";
+import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getCameraCrop, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, sampleCameraTake, setCameraTakePath, updateCameraTake, zoomCamera, saveShotTake, switchShotTake, deleteShotTake, setShotTakeName, cameraSensors, type CameraFraming, type CameraSensor, type SceneCamera } from "./cameraDocument";
 import type { TimelineFolder } from "./sceneDocument";
 import { agentTouchedObjectIds, mergeSceneEdits } from "./sceneMerge";
+import { parallelMove, planReveal } from "./revealMotion";
 import DepthStudio from "./depthStudio.vue";
 import performanceTimeline, { type TimelineItem } from "./performanceTimeline.vue";
 import { getPerformanceDefaultSpeed, getPerformanceEventDuration, getPerformanceObjectIds, getPerformancePointArrival, getPerformanceSegmentLength, getPerformanceSegmentDuration, getPerformanceTracks, insertPerformancePoint, mergePerformanceTracks, type PerformancePoint, type PerformanceTrack } from "./performanceDocument";
@@ -2565,7 +2566,8 @@ async function prepareDepthShot(number: number, firstFrame: boolean) {
     const { row, blob, depth } = await captureProgramShot(index, segment, plan.cameras, plan.range.start, 1024, false, true, firstFrame);
     if (!depth || disposed) throw Error("无法读取当前镜头深度图");
     const size = getFilmSize(1024, filmAspect);
-    return { frame: blob, depth, angle: row.angle ?? "平视", wide: isCoverageWide(row.camera.name) && row.start === 0, prompt: describeShotPrompt(row, sceneInfo().label),
+    const motion = firstFrame && row.shot && !row.camera.track ? parallelMove(row.shot) : undefined;
+    return { frame: blob, depth, motion: motion ? "【白模运镜】" + motion.prompt : "", angle: row.angle ?? "平视", wide: isCoverageWide(row.camera.name) && row.start === 0, prompt: describeShotPrompt(row, sceneInfo().label),
       width: Math.round(size.width / 8) * 8, height: Math.round(size.height / 8) * 8 };
   } finally {
     busy.value = "";
@@ -2576,11 +2578,11 @@ async function prepareDepthShot(number: number, firstFrame: boolean) {
     }
   }
 }
-async function deliverDepthShot(file: File, number: number, signal: AbortSignal) {
+async function deliverDepthShot(file: File, number: number, signal: AbortSignal, motion?: string) {
   signal.throwIfAborted();
   if (disposed || locked.value || fileSink) throw Error("请等待场景就绪");
   if (!props.exportCanvas) { deliverFile(file); return; }
-  await props.exportCanvas.deliver({ shots: [{ frame: { file, label: `第${number}镜 · 深度生图` } }] },
+  await props.exportCanvas.deliver({ ...(motion ? { script: motion } : {}), shots: [{ frame: { file, label: `第${number}镜 · 深度生图` } }] },
     AbortSignal.any([operationController.signal, signal]));
 }
 
@@ -2827,6 +2829,25 @@ function setShotFocusObject(id: string) {
 function applyCameraMove(kind: string) {
   const camera = monitorCamera.value && getStoredCamera(monitorCamera.value.id);
   const shotId = editShotId.value;
+  if (kind === "revealLeft" || kind === "revealRight") {
+    const world = viewport;
+    if (!camera || cameraLocked.value || !world) return;
+    const shot = getCameraShot(camera, shotId);
+    if (!shot) { notice.value = "请先选中一个镜头段"; return; }
+    if (shot.track || camera.track || shot.keys?.length || shot.shake || shot.aimEnd || (shot.path?.length ?? 0) > 2) {
+      notice.value = "揭示运镜需要静态机位。请先保存备选 take，再清除跟踪、手持、关键帧或复杂路径。"; return;
+    }
+    const frame = shot.frame;
+    const limit = getWorldHalf(props.modelValue) - 1;
+    const plan = planReveal({ frame, seconds: shot.end - shot.start, sign: kind === "revealLeft" ? -1 : 1,
+      sensorWidth: getFilmFrameHeight() * filmAspect / getCameraCrop(frame.sensor),
+      hit: (from,to) => world.sightBlocked(from,to),
+      safe: p => Math.max(Math.abs(p.x),Math.abs(p.z)) < limit && p.y > getTerrainHeight(props.modelValue.terrain,p.x,p.z) + 0.15 });
+    if (!plan) { notice.value = "未找到安全的揭示路径。请在移动方向的反侧画缘放置立柱等前景，留出横移空间。原镜头已保留。"; return; }
+    changeCameraLive(updateCameraTake(camera, shotId, take => ({ ...take, path: plan.path, aimEnd: plan.aimEnd, easing: "smooth" })), false);
+    notice.value = `横移 ${plan.travel.toFixed(2)} 米 · 预计前景移动画宽 ${Math.round(plan.foregroundShift*100)}%，主体平面 ${Math.round(plan.subjectShift*100)}%。请预演确认。`;
+    return;
+  }
   if (!camera || !shotId || cameraLocked.value || !(cameraMoveKinds as readonly string[]).includes(kind)) return;
   changeCameraLive(updateCameraTake(camera, shotId, take => applyTakeMove(take, kind as (typeof cameraMoveKinds)[number], () => crypto.randomUUID())), false);
 }

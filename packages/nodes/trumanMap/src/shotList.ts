@@ -1,3 +1,4 @@
+import { parallelMove } from "./revealMotion";
 import { isCoverageWide } from "./establishing";
 import { cameraSensors, filmAspect, getCameraCrop, getFilmFrameHeight, type CameraSensor, type CameraShot, type SceneCamera } from "./cameraDocument";
 import { estimateLineSeconds } from "./shotCoverage";
@@ -87,10 +88,11 @@ export function describeShotSize(camera: SceneCamera, focalLength: number, senso
 export function describeMovement(camera: SceneCamera, shot?: CameraShot) {
   const parts: string[] = [];
   const track = shot?.track ?? camera.track;
-  if (shot?.path) parts.push("移动/推拉");
+  const move = shot && !track ? parallelMove(shot) : undefined;
+  if (shot?.path) parts.push(move ? `向${move.direction}横移${move.metres}米（定焦平移）` : "移动/推拉");
   if (track) parts.push(track.mode === "follow" ? "跟拍" : "摇镜跟踪");
   if (shot?.keys?.some(key => Math.abs(key.focal - shot.frame.focalLength) > 0.5)) parts.push("变焦");
-  if (shot?.keys?.some(key => key.pan || key.tilt) || shot?.aimEnd) parts.push("摇");
+  if (shot?.keys?.some(key => key.pan || key.tilt) || (shot?.aimEnd && !move)) parts.push("摇");
   if (shot?.keys?.some(key => key.roll)) parts.push("斜角");
   if (shot?.shake) parts.push("手持");
   return parts.length ? parts.join(" + ") : "固定";
@@ -171,6 +173,10 @@ export function createShotManifest(
       distortion: row.distortion ?? 0,
       shutter: row.shutter ?? 180,
       movement: describeMovement(row.camera, row.shot),
+      ...(row.shot && !row.camera.track && parallelMove(row.shot) ? {
+        translation: { path: row.shot.path, target: row.shot.frame.target, aimEnd: row.shot.aimEnd,
+          easing: row.shot.easing ?? "smooth", ...parallelMove(row.shot) },
+      } : {}),
       cameraHeight: row.cameraHeight ?? null,
       subjectDistance: row.subjectDistance ?? null,
       subject: row.subject ?? null,

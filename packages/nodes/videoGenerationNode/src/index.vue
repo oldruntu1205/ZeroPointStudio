@@ -77,6 +77,7 @@
           v-model="shownReferences"
           @preview="setReferencePreview"
           @remove="removeReference" />
+        <div v-if="motionGuide" class="referenceHint" role="status">{{ motionGuide.hint }}</div>
         <div v-if="frameMode" class="referenceHint">
           {{ selectedMode === "startFrameOptional" ? "仅一张图片时作为尾帧；两张图片按顺序作为首帧、尾帧" : "图片引用按顺序作为首帧、尾帧" }}
         </div>
@@ -137,6 +138,7 @@
 </template>
 
 <script setup lang="ts">
+import { inspectMotionReference } from "./motionReference";
 import mediaNodePreview from "@toonflow/node-shared/mediaNodePreview";
 import { computed, nextTick, onMounted, onScopeDispose, ref, shallowRef, watch } from "vue";
 import { ElButton, ElCard, ElOption, ElOptionGroup, ElDropdown, ElDropdownMenu, ElDropdownItem } from "element-plus";
@@ -523,6 +525,8 @@ function resolvePrompt(section: Pick<RetakeClip, "prompt" | "promptModel">, clip
   return valid ? prompt : undefined;
 }
 const resolvedPrompt = computed(() => resolvePrompt(data.value));
+const motionGuide = computed(() => data.value.retake ? undefined : inspectMotionReference(
+  generationPrompt.value, selectedMode.value, mediaCounts.value.image, mediaCounts.value.video));
 const generationInput = computed(() => resolvedPrompt.value === undefined ? undefined : getGenerationInput(resolvedPrompt.value));
 // 参考片段与生成结果都按四舍五入后的整秒计时，提示词的时间标签同样改写。
 const retakeInputs = computed(() => trackClips.value.map((clip, index) => {
@@ -731,6 +735,7 @@ async function startGeneration() {
     const reference = refList.value[Number(match[1]) - 1];
     if (reference?.dataType === "STRING" && !reference.value?.trim()) throw new Error(`参考 ${match[1]} 的文本为空，请补充内容或移除提示词中的引用`);
   }
+  if (motionGuide.value?.blocked) throw new Error(motionGuide.value.hint);
   if (choice.mode?.length && !matchingModes.value.length) throw new Error("当前模型没有适合这些参考素材的生成模式，请更换模型或调整引用");
   const controller = new AbortController();
   const retake = data.value.retake ? { source: sourceFile.value!.url, clips: trackClips.value.map(clip => ({ start: clip.start, end: clip.start + clip.length })) } : undefined;

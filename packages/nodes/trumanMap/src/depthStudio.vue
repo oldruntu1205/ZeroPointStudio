@@ -14,6 +14,9 @@
         <div class="depthLine">
           <figure v-for="(url,index) in urls" :key="url"><img :src="url" :alt="titles[index]" /><figcaption>{{ titles[index] }}</figcaption></figure>
         </div>
+        <label v-if="sample.motion">视频运镜提示（通过后可随首帧添加到画布，或复制使用）
+          <textarea readonly rows="3" :value="sample.motion" />
+        </label>
         <FrameReview v-if="result" :key="jobId" :pictures="urls.filter((_, i) => i !== 1)" :depth="sample.depth" :image="result" :wide="sample.wide" :angle="sample.angle" :phase="phase" :task="jobId" :shot="shot" @approved="approved = $event" />
       </template>
       <template v-if="sample && models">
@@ -41,11 +44,11 @@ import { onBeforeUnmount, ref, shallowRef } from "vue";
 import { ElButton, ElDialog } from "element-plus";
 import FrameReview from "./frameReview.vue";
 import { generateLocal, inspectLocal } from "./comfyDepth";
-type Sample = { angle: string; wide: boolean; frame: Blob; depth: Blob; prompt: string; width: number; height: number };
+type Sample = { motion?: string; angle: string; wide: boolean; frame: Blob; depth: Blob; prompt: string; width: number; height: number };
 const props = defineProps<{
   count: number; canvas: boolean;
   capture: (shot: number, firstFrame: boolean) => Promise<Sample>;
-  deliver: (file: File, shot: number, signal: AbortSignal) => Promise<void>;
+  deliver: (file: File, shot: number, signal: AbortSignal, motion?: string) => Promise<void>;
 }>();
 const phase = ref("首帧"), approved = ref(false);
 const visible = ref(false), shot = ref(1), seed = ref(42), strength = ref(0.8);
@@ -131,7 +134,7 @@ function generate() {
 function save() {
   return run(async signal => {
     if (!result.value || !approved.value) return;
-    await props.deliver(new File([result.value], "shot-" + shot.value + "-" + jobId.value + ".png", { type: "image/png" }), shot.value, signal);
+    await props.deliver(new File([result.value], "shot-" + shot.value + "-" + jobId.value + ".png", { type: "image/png" }), shot.value, signal, sample.value?.motion);
     message.value = props.canvas ? "已添加到画布" : "已导出";
   });
 }

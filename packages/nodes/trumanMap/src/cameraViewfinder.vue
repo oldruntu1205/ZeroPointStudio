@@ -151,6 +151,8 @@ const props = withDefaults(defineProps<{
 // ACT: 一键运镜：给这段镜头写入轨迹或关键点（不是开关），写完可在时间轴、取景窗里继续改。
 const cameraMoves = markMessages([
   { kind: "push", name: "推近", title: "推：机位沿视线向前移，画面逐渐变紧" }, { kind: "pull", name: "拉远", title: "拉：机位沿视线后退，逐渐交代环境" },
+  { kind: "revealLeft", name: "左移揭示", title: "向左横移，让右侧前景滑出画面。将替换原直线路径，可撤销。" },
+  { kind: "revealRight", name: "右移揭示", title: "向右横移，让左侧前景滑出画面。将替换原直线路径，可撤销。" },
   { kind: "truckLeft", name: "左移", title: "移：机位横向向左平移" }, { kind: "truckRight", name: "右移", title: "移：机位横向向右平移" },
   { kind: "craneUp", name: "升", title: "升：机位上升（升降臂）" }, { kind: "craneDown", name: "降", title: "降：机位下降" },
   { kind: "panLeft", name: "左摇", title: "摇：机位不动，镜头向左摇约35°" }, { kind: "panRight", name: "右摇", title: "摇：机位不动，镜头向右摇约35°" },
