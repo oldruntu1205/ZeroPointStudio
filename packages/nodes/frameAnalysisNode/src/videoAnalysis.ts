@@ -1,4 +1,5 @@
 import type { BrowserFfmpegCommand, BrowserFfmpegFactory, FfprobeData, WorkspaceFiles } from "@toonflow/nodes-scaffold/runtime";
+import { createMotionSampler, type MotionQuality } from "./motionQuality";
 import { createSceneDetector } from "./sceneDetector";
 
 export type AnalysisScene = {
@@ -8,6 +9,7 @@ export type AnalysisScene = {
   image?: string;
   video?: string;
   sampleTimes?: number[];
+  motion?: MotionQuality;
   annotation?: {
     shotSize: string;
     cameraAngle: string;
@@ -92,6 +94,8 @@ async function detectScenes(options: AnalysisOptions, videoIndex: number, estima
   const temporary = `${directory}/decodedFrames`;
   await workspace.mkdir(temporary);
   const detector = createSceneDetector(options);
+  const motion = createMotionSampler();
+  let frameWidth = 0, frameHeight = 0;
   const timestamps: number[] = [];
   const cuts: number[] = [];
   let frameBytes = 0;
@@ -131,7 +135,9 @@ async function detectScenes(options: AnalysisOptions, videoIndex: number, estima
       for (let offset = 0; offset < content.byteLength; offset += frameBytes) {
         const time = timestamps[frameCount];
         if (time === undefined) throw new Error("视频帧与时间戳无法对应，已停止分析");
-        cuts.push(...detector.processFrame(content.subarray(offset, offset + frameBytes), time));
+        const rgb = content.subarray(offset, offset + frameBytes);
+        motion.add(rgb, frameWidth, frameHeight, time);
+        cuts.push(...detector.processFrame(rgb, time));
         frameCount++;
         // ACT: 每 12 帧让出主线程，保证长视频处理中仍能响应取消和画布操作。
         if (frameCount % 12 === 0) {
@@ -156,6 +162,7 @@ async function detectScenes(options: AnalysisOptions, videoIndex: number, estima
         if (index !== decodedCount || !Number.isFinite(time) || time < 0 || (index && time < lastTime)
           || !bytes || (frameBytes && bytes !== frameBytes)) throw new Error("视频时间戳或画面尺寸发生异常，无法可靠切分");
         frameBytes = bytes;
+        frameWidth = Number(size?.[1]); frameHeight = Number(size?.[2]);
         if (index && time > lastTime) lastDelta = time - lastTime;
         lastTime = time;
         lastDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
@@ -203,7 +210,7 @@ async function detectScenes(options: AnalysisOptions, videoIndex: number, estima
     : Number.isFinite(streamDuration) && streamDuration > lastTime ? streamDuration
       : lastTime + lastDelta;
   if (!Number.isFinite(duration) || duration <= 0) throw new Error("无法确定视频的结束时间");
-  return { cuts, duration, timestamps };
+  return { cuts, duration, timestamps, motion };
 }
 
 /** 文件创建在调用方的独立目录中；未提交时由调用方清理整次操作。 */
@@ -232,17 +239,19 @@ export async function analyzeVideo(options: AnalysisOptions): Promise<AnalysisRe
   let duration = estimatedDuration;
   let boundaries = [0, duration];
   let frameTimes: number[] = [];
+  let quality: MotionQuality[] = [];
   if (options.frames || options.clips) {
     const detected = await detectScenes({ ...options, source, directory }, video.index, estimatedDuration, fallbackFrameDuration, videoDuration);
     duration = detected.duration;
     frameTimes = detected.timestamps;
     boundaries = [0, ...[...new Set(detected.cuts)].filter(time => time > 0 && time < duration).sort((a, b) => a - b), duration];
+    quality = detected.motion.finish(boundaries);
   }
   const rotationData = video as typeof video & { side_data_list?: { rotation?: number }[] };
   const rotation = Number(rotationData.side_data_list?.find(data => data.rotation !== undefined)?.rotation ?? video.tags?.rotate ?? 0);
   const swapped = Math.abs(rotation % 180) === 90;
   const result: AnalysisResult = {
-    scenes: boundaries.slice(0, -1).map((start, index) => ({ index: index + 1, start, end: boundaries[index + 1] })),
+    scenes: boundaries.slice(0, -1).map((start, index) => ({ index: index + 1, start, end: boundaries[index + 1], ...(quality[index] ? { motion: quality[index] } : {}) })),
     duration,
     width: swapped ? video.height : video.width,
     height: swapped ? video.width : video.height,

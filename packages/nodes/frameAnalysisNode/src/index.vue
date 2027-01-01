@@ -628,6 +628,7 @@ nodeTools.register({
       image: scene.image ?? null,
       video: scene.video ?? null,
       annotation: scene.annotation ?? null,
+      motion: scene.motion ?? null,
     }));
     return {
       source: resultSource.value,

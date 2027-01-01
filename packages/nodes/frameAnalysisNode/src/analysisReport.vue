@@ -12,7 +12,7 @@
       </div>
       <el-alert v-if="manifestError" :title="manifestError" type="error" :closable="false" showIcon />
       <el-alert v-if="result.ai?.overviewError" :title="`全片总结失败：${result.ai.overviewError}`" type="warning" :closable="false" showIcon />
-      <el-tabs v-model="activeTab" class="reportTabs" :class="{ singleView: !result.overview }">
+      <el-tabs v-model="activeTab" class="reportTabs" :class="{ singleView: !result.overview && !result.scenes[0]?.motion }">
         <el-tab-pane label="镜头明细" name="scenes">
           <div class="sceneLayout">
             <el-scrollbar class="sceneNavigation" height="var(--sceneListHeight, min(56vh, 540px))">
@@ -67,6 +67,9 @@
             </el-scrollbar>
           </div>
         </el-tab-pane>
+        <el-tab-pane v-if="result.scenes[0]?.motion" name="quality" label="成片质检">
+          <QualityPanel :key="result.manifest" :result="result" @inspect="inspectQualityShot" />
+        </el-tab-pane>
         <el-tab-pane v-if="result.overview" label="整段分析" name="overview">
           <el-scrollbar height="min(56vh, 540px)">
             <div class="overviewBody">
@@ -96,6 +99,7 @@ import { IconClock, IconDownload, IconMovie, IconSparkles, IconWaveSine } from "
 import { useNodeFiles } from "@toonflow/nodes-scaffold/workspaceFiles";
 import type { NodeMediaValue } from "@toonflow/nodes-scaffold/values";
 import type { AnalysisResult } from "./videoAnalysis";
+import QualityPanel from "./qualityPanel.vue";
 import { formatSceneTime } from "./resultNodes";
 
 const props = defineProps<{ result: AnalysisResult }>();
@@ -104,6 +108,11 @@ const files = useNodeFiles();
 const activeTab = ref("scenes");
 const selectedIndex = ref(0);
 const previewKind = ref("image");
+function inspectQualityShot(index: number) {
+  selectedIndex.value = index;
+  previewKind.value = props.result.scenes.find(scene => scene.index === index)?.video ? "video" : "image";
+  activeTab.value = "scenes";
+}
 const previewVideo = ref<HTMLVideoElement>();
 const detailScroll = ref<InstanceType<typeof ElScrollbar>>();
 const selectedScene = computed(() => props.result.scenes.find(scene => scene.index === selectedIndex.value) ?? props.result.scenes[0]);
