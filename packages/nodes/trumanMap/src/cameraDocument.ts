@@ -449,24 +449,26 @@ export function getTopShotFront(cameras: readonly SceneCamera[]) {
   return cameras.reduce((top, camera) => Math.max(top, ...(camera.shots ?? []).map(shot => shot.front ?? 0)), 0);
 }
 
-/** 成片按机位分成的段（相邻同一机位合并），时间轴顶部“成片”行显示它。 */
+/** 成片按上画镜头和可切换机位分段，同一机位的相邻镜头也保留切点。 */
 export function getProgramSegments(cameras: readonly SceneCamera[], duration: number): { start: number; end: number; cameraId: string; choices: string[] }[] {
   const end = Math.max(duration, 0.000001);
   const times = new Set([0]);
   for (const camera of cameras) for (const shot of camera.shots ?? []) { times.add(shot.start); times.add(shot.end); }
   // choices：这一段时间里同时有镜头段的机位（多于一个就是重叠，可在成片行里选播哪个）。
   const segments: { start: number; end: number; cameraId: string; choices: string[] }[] = [];
-  let open = false;
+  let activeShot: CameraShot | undefined;
   for (const time of [...times].filter(time => time >= 0 && time < end).sort((a, b) => a - b)) {
-    const camera = getProgramCamera(cameras, time);
+    const covering = getCoveringCameras(cameras, time);
+    const current = covering[0];
     const last = segments.at(-1);
     // 没有镜头段的空档不出现在成片行里。
-    if (!camera) { if (open && last) last.end = time; open = false; continue; }
-    const choices = getCoveringCameras(cameras, time).map(item => item.camera.id);
-    if (open && last && last.cameraId === camera.id && last.choices.join() === choices.join()) continue;
-    if (open && last) last.end = time;
-    segments.push({ start: time, end, cameraId: camera.id, choices });
-    open = true;
+    if (!current) { if (activeShot && last) last.end = time; activeShot = undefined; continue; }
+    const choices = covering.map(item => item.camera.id);
+    if (last && activeShot === current.shot && last.cameraId === current.camera.id &&
+      last.choices.length === choices.length && choices.every((id, i) => id === last.choices[i])) continue;
+    if (activeShot && last) last.end = time;
+    segments.push({ start: time, end, cameraId: current.camera.id, choices });
+    activeShot = current.shot;
   }
   return segments;
 }

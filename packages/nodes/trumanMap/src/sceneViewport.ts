@@ -1284,30 +1284,44 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   }
 
   let cameraOptics: ReturnType<typeof createCameraOptics> | undefined;
-  let opticsUnavailable = false;
+  let opticsFailed = false;
+  let previewOpticsDegraded = false;
   let opticsUsedFrame = false;
   let opticsSlowFrames = 0;
   let opticsLastFrameTime: number | undefined;
-  function disableOptics(reason: "unavailable" | "performance", error?: unknown) {
-    if (opticsUnavailable) return;
-    opticsUnavailable = true;
+  let captureOptics = 0;
+  function resetOpticsFrameMeasure() {
+    opticsUsedFrame = false;
+    opticsSlowFrames = 0;
+    opticsLastFrameTime = undefined;
+  }
+  function failOptics(error: unknown) {
+    if (opticsFailed) return;
+    opticsFailed = true;
     cameraOptics?.dispose();
     cameraOptics = undefined;
-    opticsSlowFrames = 0;
-    if (reason === "performance") console.warn("白模镜头后处理连续慢帧，已自动降级为普通渲染");
-    else console.warn("白模镜头后处理不可用，已降级为普通渲染", error);
-    options.onOpticsFallback?.(reason);
+    resetOpticsFrameMeasure();
+    console.warn("白模镜头后处理不可用，已降级为普通渲染", error);
+    options.onOpticsFallback?.("unavailable");
+  }
+  function degradePreviewOptics() {
+    if (previewOpticsDegraded || opticsFailed) return;
+    previewOpticsDegraded = true;
+    resetOpticsFrameMeasure();
+    console.warn("白模镜头后处理连续慢帧，已自动降级预览（正式导出仍保留后处理）");
+    options.onOpticsFallback?.("performance");
   }
   function renderViewScene(view: PerspectiveCamera) {
     const settings = view.userData.optics as CameraOpticsSettings | undefined;
-    if (!settings || opticsUnavailable) { renderer.render(scene, view); return; }
+    const preview = captureOptics === 0;
+    if (!settings || opticsFailed || (preview && previewOpticsDegraded)) { renderer.render(scene, view); return; }
     try {
       cameraOptics ??= createCameraOptics(renderer, scene);
       cameraOptics.render(view, settings);
-      opticsUsedFrame = true;
+      if (preview) opticsUsedFrame = true;
     } catch (error) {
-      // ACT: 后处理不可用（驱动/上下文异常等）时，本视口后续直接渲染，画面保留但不带景深/畸变。
-      disableOptics("unavailable", error);
+      // ACT: 后处理真实故障（驱动/上下文异常等）时关闭并降级；预览性能慢帧只暂停预览，不影响正式导出。
+      failOptics(error);
       renderer.setRenderTarget(null);
       renderer.render(scene, view);
     }
@@ -4811,6 +4825,8 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     captureCamera.aspect = output.width / output.height;
     captureCamera.updateProjectionMatrix();
     let showOverlays: (() => void) | undefined;
+    resetOpticsFrameMeasure();
+    captureOptics += 1;
     try {
       if (!batch) { showOverlays = hideCaptureOverlays(); renderer.setPixelRatio(1); }
       const current = renderer.getSize(captureSize);
@@ -4830,13 +4846,14 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
         if (!ctx) throw new Error("无法创建深度图画布");
         const optics = captureCamera.userData.optics as CameraOpticsSettings | undefined;
         delete captureCamera.userData.optics;
-        drawDepth(renderer, captureCamera, map.width, map.height, anchor, opticsUnavailable ? 0 : optics?.distortion ?? 0, () => renderScene(captureCamera));
+        drawDepth(renderer, captureCamera, map.width, map.height, anchor, opticsFailed ? 0 : optics?.distortion ?? 0, () => renderScene(captureCamera));
         ctx.drawImage(canvas, 0, 0);
         const pixels = ctx.getImageData(0, 0, map.width, map.height).data;
         validateDepthPixels(pixels);
         depth(encodeCanvas(map, "image/png"));
       }
     } finally {
+      captureOptics -= 1;
       worldLife.restore(lifeState);
       worldLifeClockJump = savedLifeClockJump;
       if (!batch) {
@@ -4945,7 +4962,8 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   ownerWindow?.addEventListener("blur", handleWindowBlur);
   if (options.autoRender !== false) renderer.setAnimationLoop(time => {
     // 批量截图期间画布停在截图尺寸，主循环不画也不推进动画，结束时统一补画。
-    if (disposed || captureBatch) return;
+    if (disposed) return;
+    if (captureBatch) { resetOpticsFrameMeasure(); return; }
     const gravitySeconds = gravityTime ? Math.min(0.05, Math.max(0, (time - gravityTime) / 1000)) : 0;
     gravityTime = time;
     if (navigationEnabled && !ownerDocument.hidden && updateGravity(gravitySeconds)) dirty = true;
@@ -4970,20 +4988,21 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     // ACT: 只有环境动画（世界时钟、演绎、天气）要画时，最多约 13ms 推进并画一帧：120/240Hz 高刷屏上不再每个刷新周期都整场重画，
     // 主线程留出余量给界面和输入（实测 240Hz 笔记本上原来每帧都在画，主线程被占满）。镜头/物体交互、视角过渡等置了 dirty 的照常逐帧画。
     const interactive = dirty;
-    if (!interactive && time - ambientFrameTime < 13) return;
+    if (!interactive && time - ambientFrameTime < 13) { resetOpticsFrameMeasure(); return; }
     animationTime = time / 1000;
     if (animateWorld(animationTime)) dirty = true;
-    if (!dirty) return;
+    if (!dirty) { resetOpticsFrameMeasure(); return; }
     if (!interactive) ambientFrameTime = time;
+    opticsUsedFrame = false;
     renderFrame();
     dirty = false;
-    if (opticsUsedFrame && !ownerDocument.hidden) {
+    if (opticsUsedFrame && captureOptics === 0 && !ownerDocument.hidden) {
       if (opticsLastFrameTime !== undefined) {
         const delta = time - opticsLastFrameTime;
         opticsSlowFrames = delta > 1000 / 30 ? opticsSlowFrames + 1 : 0;
       }
       opticsLastFrameTime = time;
-      if (opticsSlowFrames >= 10) disableOptics("performance");
+      if (opticsSlowFrames >= 10) degradePreviewOptics();
     } else {
       opticsSlowFrames = 0;
       opticsLastFrameTime = undefined;

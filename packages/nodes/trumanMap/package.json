@@ -13,7 +13,7 @@
     "dev": "bun --bun vite build --watch",
     "build": "bun --bun vite build",
     "extractI18n": "bun extractI18n.ts",
-    "typecheck": "vue-tsc --noEmit"
+    "typecheck": "node -e \"const { run } = require('vue-tsc'); process.argv = [process.argv[0], 'vue-tsc', '--noEmit']; run(require.resolve('typescript/lib/tsc'));\""
   },
   "peerDependencies": {
     "vue": "3.5.42",

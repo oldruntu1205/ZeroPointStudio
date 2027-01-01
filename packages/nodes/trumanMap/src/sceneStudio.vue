@@ -634,7 +634,7 @@ const exportPicks = ref<ExportPicks>((() => {
 })());
 function setExportPick(key: ExportItem, value: boolean) { exportPicks.value = { ...exportPicks.value, [key]: value }; try { localStorage.setItem("trumanMap.exportPicks", JSON.stringify(exportPicks.value)); } catch { /* 存不下就只在本次生效 */ } }
 const exportPickCount = computed(() => exportItemKeys.filter(key => exportPicks.value[key]).length);
-const exportShotCount = computed(() => Math.min(120, new Set(programCuts.value.map(cut => cut.number)).size));
+const exportShotCount = computed(() => new Set(programCuts.value.map(cut => cut.number)).size);
 // 导出面板的主按钮：画布里建节点，白模预演里存素材库，独立预览只能下载。
 const exportTarget = computed(() => props.exportCanvas ? "canvas" : props.exportAssets ? "assets" : "files");
 function startExport(destination: ExportDestination) { exportMenuOpen.value = false; void runExport(exportItemKeys.filter(key => exportPicks.value[key]), destination, videoEdge.value); }
@@ -2033,7 +2033,7 @@ function programShots() {
     if (last && numbers[index] === numbers[index - 1]) last.end = segment.end;
     else list.push({ start: segment.start, end: segment.end, cameraId: segment.cameraId });
     return list;
-  }, []).slice(0, 120);
+  }, []);
   if (!segments.length) { fail(new Error("成片里没有镜头段，先排好镜头再导出")); return; }
   return { cameras, range, segments };
 }
@@ -2566,7 +2566,7 @@ async function prepareDepthShot(number: number, firstFrame: boolean) {
     const { row, blob, depth } = await captureProgramShot(index, segment, plan.cameras, plan.range.start, 1024, false, true, firstFrame);
     if (!depth || disposed) throw Error("无法读取当前镜头深度图");
     const size = getFilmSize(1024, filmAspect);
-    const motion = firstFrame && row.shot && !row.camera.track ? parallelMove(row.shot) : undefined;
+    const motion = firstFrame && row.shot && !row.camera.track ? parallelMove(row.shot, row) : undefined;
     return { frame: blob, depth, motion: motion ? "【白模运镜】" + motion.prompt : "", angle: row.angle ?? "平视", wide: isCoverageWide(row.camera.name) && row.start === 0, prompt: describeShotPrompt(row, sceneInfo().label),
       width: Math.round(size.width / 8) * 8, height: Math.round(size.height / 8) * 8 };
   } finally {
@@ -5323,7 +5323,7 @@ function mountViewport() {
       onLifeStatus: status => { if (!disposed) lifeStatus.value = status; },
       onCameraSelect: pickCamera, onCameraTransform: transformCamera, onCameraPathDraw: drawCameraPath, onCameraPathEdit: editCameraPath, onCameraAnchorSelect: anchor => { cameraAnchor.value = anchor ?? undefined; }, onCameraAnchorScreen: screen => { cameraAnchorScreen.value = screen; },
       onFilmPreviewChange: active => { if (!disposed) filmPreview.value = active; },
-      onOpticsFallback: reason => { if (!disposed) notice.value = translate(reason === "performance" ? "景深/畸变预览较慢，已自动降级为普通渲染" : "景深/畸变后处理不可用，已降级为普通渲染"); },
+      onOpticsFallback: reason => { if (!disposed) notice.value = translate(reason === "performance" ? "景深/畸变预览较慢，已自动降级预览，正式导出仍保留后处理" : "景深/畸变后处理不可用，已降级为普通渲染"); },
       onPerformanceSelect: selectPerformance,
       onPerformanceMove: movePerformancePoint,
       onPerformanceInsert: insertPerformanceRoutePoint,

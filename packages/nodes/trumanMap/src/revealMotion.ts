@@ -1,3 +1,5 @@
+import { sampleCameraTake, type CameraShot } from "./cameraDocument";
+
 type Point = { x:number; y:number; z:number };
 type Frame = { position:Point; target:Point; focalLength:number; roll?:number };
 type Probe = (from:Point,to:Point)=>number|undefined;
@@ -51,8 +53,7 @@ export function planReveal({frame,sensorWidth,seconds,sign,hit,safe}:Setup) {
   }
 }
 
-type Take = {frame:Frame;path?:Point[];aimEnd?:Point;keys?:unknown[];shake?:number;track?:unknown;easing?:string};
-export function parallelMove(take:Take) {
+export function parallelMove(take: CameraShot, range: { start: number; end: number }) {
   if(take.path?.length!==2 || !take.aimEnd || take.keys?.length || take.shake || take.track) return;
   const axes=basis(take.frame);
   if(!axes || norm(diff(take.path[0]!,take.frame.position))>0.001) return;
@@ -61,7 +62,18 @@ export function parallelMove(take:Take) {
   if(Math.abs(lateral)<0.049 || norm(diff(step,shifted({x:0,y:0,z:0},axes.right,lateral)))>0.001 ||
      norm(diff(step,diff(take.aimEnd,take.frame.target)))>0.001) return;
   const direction=lateral>0?"右":"左", trailing=lateral>0?"左":"右";
-  const metres=Number(Math.abs(lateral).toFixed(3));
-  const timing=take.easing==="linear"?"匀速":"平滑起步并减速停稳";
-  return {direction,metres,prompt:`摄影机向${direction}平移约${metres}米，${timing}。保持焦距和朝向不变，${trailing}侧近景遮挡向${trailing}侧画外滑出，逐渐露出后方空间。近景移动快，远景移动慢，避免变焦或整幅平移。`};
+  // 切走再切回时，按原镜头的时间曲线取样，不能从头播放整条轨迹。
+  const duration = take.end - take.start;
+  const start = Math.max(0, (range.start - take.start) / duration);
+  const end = Math.min(1, (range.end - take.start) / duration);
+  if (end <= start) return;
+  const from = sampleCameraTake(take, start);
+  const to = sampleCameraTake(take, end);
+  const metres = Number(norm(diff(to.position, from.position)).toFixed(3));
+  if (!metres) return;
+  const easing = take.easing ?? "smooth";
+  const partial = start > 0 || end < 1;
+  const timing = easing === "linear" ? "匀速" : partial ? "沿原缓动曲线横移" : "平滑起步并减速停稳";
+  return { path: [from.position, to.position], target: from.target, aimEnd: to.target, easing,
+    ...(partial ? { sourceProgress: [start, end] } : {}), direction, metres, prompt:`摄影机向${direction}平移约${metres}米，${timing}。保持焦距和朝向不变，${trailing}侧近景遮挡向${trailing}侧画外滑出，逐渐露出后方空间。近景移动快，远景移动慢，避免变焦或整幅平移。`};
 }
