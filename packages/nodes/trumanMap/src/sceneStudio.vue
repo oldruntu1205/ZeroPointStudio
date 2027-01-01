@@ -357,6 +357,7 @@ import { IconTableExport, IconCut, IconX, IconSparkles, IconPackage, IconArrowUp
 import { IconMountain, IconRipple, IconSun, IconDiamond, IconSnowflake, IconBrush, IconCloud, IconCloudRain, IconMist, IconWind, IconWorld, IconClock, IconBolt, IconRainbow, IconMeteor } from "@tabler/icons-vue";
 import { IconPaperclip, IconPencil, IconCornerDownRight, IconListDetails, IconPlayerStopFilled } from "@tabler/icons-vue";
 import { IconMicrophone, IconPlayerStop, IconCheck, IconHeartbeat, IconRoute, IconMinimize, IconTarget, IconBuildingPavilion, IconBuildingSkyscraper, IconBuildingArch, IconWand, IconUserStar, IconReplace, IconMovie } from "@tabler/icons-vue";
+import { chooseOrbit, orbit } from "./spatialComposition";
 import { clearsPush, isCoverageWide, wideDistance, widePushFraction } from "./establishing";
 import { applySceneCoverage, extractSpeakers, findAxisCrossings, getRouteAxes, routeAxis, splitScenes, withStageMoves, withTalkClips } from "./shotCoverage";
 import { stagePoseAt } from "./stageShots";
@@ -1444,6 +1445,31 @@ function subjectSamples(objectId: string, shots: readonly { start: number; end: 
   viewport.seekPerformance(original, "start"); viewport.seekPerformance(original, "end");
   return samples;
 }
+// 仅在自动定场且主体静止时选角。走位、手摆机位与镜头关键帧保留原调度。
+function composeStaticWide(camera: SceneCamera, ids: string[]): SceneCamera {
+  const world = viewport;
+  if (!world || !ids.length || !isCoverageWide(camera.name) || camera.track || camera.frame.sensor || camera.frame.roll) return camera;
+  if (camera.shots?.some(shot => shot.keys?.length || shot.track || shot.aimEnd || (shot.path && camera.name !== "分镜·全景"))) return camera;
+  const routes = getRouteAxes(props.modelValue);
+  const faces: Vector3Value[] = [];
+  for (const objectId of ids) {
+    if ((routes.get(objectId)?.length ?? 0) > 1) return camera;
+    const face = world.getSubjectPosition({ objectId, mode: "aim" });
+    if (!face) return camera;
+    faces.push(face);
+  }
+  const frame = camera.frame;
+  const angle = chooseOrbit({ ...frame, faces, sensorWidth: getFilmFrameHeight() * filmAspect,
+    limit: getWorldHalf(props.modelValue) - 1, push: camera.shots?.some(shot => shot.path) ? widePushFraction : 0,
+    blocked: (from, to) => world.sightBlocked(from, to, ids) !== undefined });
+  if (!angle) return camera;
+  const rotate = (point: Vector3Value) => orbit(point, frame.target, angle);
+  const moved = { ...frame, position: rotate(frame.position) };
+  return { ...camera, frame: moved, shots: camera.shots?.map(shot => ({
+    ...shot, frame: moved, ...(shot.path ? { path: shot.path.map(rotate) } : {}),
+  })) };
+}
+
 function clearCoverageCamera(camera: SceneCamera, ignore: string[], partners: readonly string[] = []): SceneCamera {
   // 单人分镜的全景按主体高度求解（fitCoverageWide单独处理）；双人、群戏全景是按人算出来的，窄走廊、小房间里会顶到墙，也要避让（转±80°以内仍在轴线同侧，不越轴）。
   if (!viewport || camera.name === "分镜·全景") return camera;
@@ -1789,12 +1815,13 @@ function addShotCoverage(script?: string, pace?: number) {
     const mood = script ? moodFromHeading(script) : undefined;
     if (mood) { base = { ...base, ...moodPatch(base, mood, true) }; castNote = [castNote, `按场次标题换成${mood.name}`].filter(Boolean).join("；"); viewport?.markWorldTimeJump(); }
     const { cameras: all, created: raw } = applySceneCoverage(base, { view: editorFraming(), subjectIds, duration: filmDuration.value, script, pace, createId: () => crypto.randomUUID() });
-    // 中景、近景、过肩被墙、柱子、别的人挡住时，沿视线把机位推到遮挡物前面（全景沿用当前视角，不动）。
+    // 中景、近景、过肩被墙、柱子、别的人挡住时，沿视线把机位推到遮挡物前面（全景先避障，再按空间层次选角）。
     const subjects = [...new Set([...subjectIds, ...raw.flatMap(camera => camera.track?.objectId ? [camera.track.objectId] : [])])];
     // 过肩机位排除两个人（前景肩膀本来就要入画）；其他机位只排除自己拍的那个人，别的主体挡脸也算遮挡。
     const single = subjectIds.length === 1 ? subjectIds[0] : subjectIds.length ? undefined : raw.find(camera => camera.track?.objectId)?.track?.objectId;
     const mediumAt = raw.find(camera => camera.name.includes("中景"))?.frame.position;
-    const created = raw.map(camera => single ? fitCoverageWide(camera, single, mediumAt) : camera).map(camera => clearCoverageCamera(camera, /过肩|全景|双人/.test(camera.name) ? subjects : camera.track?.objectId ? [camera.track.objectId] : [], subjects));
+    const created = raw.map(camera => single ? fitCoverageWide(camera, single, mediumAt) : camera).map(camera => clearCoverageCamera(camera, /过肩|全景|双人/.test(camera.name) ? subjects : camera.track?.objectId ? [camera.track.objectId] : [], subjects))
+      .map(camera => composeStaticWide(camera, subjects));
     const cameras = [...all.filter(camera => !raw.includes(camera)), ...created];
     const walls = addWildWalls(base, created);
     if (walls.count) castNote = [castNote, `反打对着三壁景敞开的一面，在主体身后推了${walls.count}块活动墙`].filter(Boolean).join("；");
@@ -1892,7 +1919,8 @@ function refineCoverageCameras(ids: readonly string[]) {
   const cameras = document.cameras ?? [];
   const coverage = cameras.filter(camera => camera.name.startsWith("分镜·"));
   const subjects = [...new Set(coverage.flatMap(camera => camera.track?.objectId ? [camera.track.objectId] : []))];
-  const refined = coverage.filter(camera => ids.includes(camera.id)).map(camera => clearCoverageCamera(camera, /过肩|全景|双人/.test(camera.name) ? subjects : camera.track?.objectId ? [camera.track.objectId] : [], subjects));
+  const refined = coverage.filter(camera => ids.includes(camera.id)).map(camera => clearCoverageCamera(camera, /过肩|全景|双人/.test(camera.name) ? subjects : camera.track?.objectId ? [camera.track.objectId] : [], subjects))
+      .map(camera => composeStaticWide(camera, subjects));
   if (!refined.length) return;
   const walls = addWildWalls(document, coverage.map(camera => refined.find(item => item.id === camera.id) ?? camera));
   const moved = refined.some(camera => camera !== cameras.find(item => item.id === camera.id));
