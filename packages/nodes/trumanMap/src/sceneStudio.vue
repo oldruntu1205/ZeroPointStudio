@@ -32,6 +32,7 @@
               <button type="button" class="videoQuality" :title="filmMotionBlur ? '运动模糊已开启：导出预演小样/白模视频按各镜快门角度做子帧累积（更慢）；编辑器实时预览不计算' : '运动模糊关闭：点击开启，导出预演小样/白模视频时按各镜快门角度做子帧累积（更慢）'" @click="toggleMotionBlur">运动模糊{{ filmMotionBlur ? ' 开' : ' 关' }}</button>
               <button type="button" class="videoQuality" :title="audioTracks.length ? '已选音轨：' + audioTracks.map(track => track.path.split('/').pop()).join('、') + '（导出预演小样时混入，编辑器内不实时播放）' : '为预演小样导出选择音轨（导出时混入，编辑器内不实时播放）'" @click="addAudioTrack">{{ audioTracks.length ? `音轨 ${audioTracks.length}` : '添加音轨' }}</button>
               <button v-if="audioTracks.length" type="button" class="videoQuality" title="清空预演音轨（不改磁盘音频文件）" @click="clearAudioTracks">清空音轨</button>
+              <el-button size="small" :disabled="!exportShotCount || locked" @click="exportMenuOpen = false; depthPanel?.open()">深度生图</el-button>
               <el-button v-if="exportTarget !== 'files'" size="small" text :disabled="!exportPickCount" :title="exportTarget === 'canvas' ? '不建节点，打成一个ZIP下载' : '不存素材库，打成一个ZIP下载'" @click="startExport('files')">下载</el-button>
               <el-button type="primary" size="small" :disabled="!exportPickCount" @click="startExport(exportTarget)">{{ { canvas: '导出到画布', assets: '导出到素材库', files: '下载' }[exportTarget] }}</el-button>
             </footer>
@@ -337,6 +338,7 @@
     <transition v-bind="panelTransition">
       <div v-if="dragOver" class="dropDirection">{{ assetDragMessage }}</div>
     </transition>
+    <DepthStudio ref="depthPanel" :count="exportShotCount" :canvas="!!exportCanvas" :capture="prepareDepthShot" :deliver="deliverDepthShot" />
     <el-dialog v-model="compareVisible" class="takeCompareDialog" title="镜头 take 对比" width="min(1100px, calc(100vw - 32px))" appendToBody destroy-on-close @closed="clearCompareFrames">
       <p v-if="compareLoading" class="takeCompareHint">正在按当前播放位置渲染各 take 画面…</p>
       <div v-else class="takeCompareGrid">
@@ -393,6 +395,7 @@ import cameraKeyEditor from "./cameraKeyEditor.vue";
 import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, toFraming, type ShotKeyValues, type CameraTake, type CameraTracking, getTopShotFront, toPathAnchors, trackingDefaults, type PathPoint, createSceneCamera, flyCamera, getCameraBasis, getCameraFocalLength, getCameraFov, getCameraGap, getCameraShot, getCameraShotAt, getPathLength, getProgramCamera, getProgramSegments, numberProgramSegments, filmAspect, getFilmFrameHeight, getFilmSize, setFilmFormat, filmFormats, filmFormatNames, type FilmFormat, insertCameraShot, applyTakeMove, applyTakeSize, applyTakeAngle, cameraAngleKinds, describeCameraAngle, cameraMoveKinds, shotSizeKinds, lookCamera, minFilmSeconds, minShotSeconds, moveCamera, reframeCameraTake, removeCameraShot as withoutCameraShot, rollCamera, sampleSceneCamera, sampleCameraTake, setCameraTakePath, updateCameraTake, zoomCamera, saveShotTake, switchShotTake, deleteShotTake, setShotTakeName, cameraSensors, type CameraFraming, type CameraSensor, type SceneCamera } from "./cameraDocument";
 import type { TimelineFolder } from "./sceneDocument";
 import { agentTouchedObjectIds, mergeSceneEdits } from "./sceneMerge";
+import DepthStudio from "./depthStudio.vue";
 import performanceTimeline, { type TimelineItem } from "./performanceTimeline.vue";
 import { getPerformanceDefaultSpeed, getPerformanceEventDuration, getPerformanceObjectIds, getPerformancePointArrival, getPerformanceSegmentLength, getPerformanceSegmentDuration, getPerformanceTracks, insertPerformancePoint, mergePerformanceTracks, type PerformancePoint, type PerformanceTrack } from "./performanceDocument";
 import { disableDependentPerformanceClips, findClipRoutePoint, getClipRoute, getClipRouteEventText, getClipRouteSpeed, getClipRouteTiming, getPerformanceClips, insertClipRouteSegmentPoint, materializePerformanceTrack, moveClipRoutePoint, removeClipRoutePoint, setClipRouteArrival, setClipRouteDwell, setClipRouteEventText, setClipRouteFollowLine, setClipRouteSpeed, splitPerformanceClip, type PerformanceClip } from "./performanceClips";
@@ -2547,6 +2550,40 @@ function setCurrentShotTakeName(name: string) {
   if (!camera || !editTake.value) return;
   updateShotTake(camera.id, shot => setShotTakeName(shot, name));
 }
+const depthPanel = ref<InstanceType<typeof DepthStudio>>();
+async function prepareDepthShot(number: number) {
+  if (locked.value || !viewport || disposed) throw Error("请等待场景就绪");
+  const plan = programShots();
+  const index = number - 1;
+  const segment = plan?.segments[index];
+  if (!plan || !segment) throw Error("镜头不存在，请重新选择");
+  const view = viewport, original = view.getWorldSeconds();
+  busy.value = translate("分镜图");
+  try {
+    setFilmFormat(filmFormat.value);
+    view.beginCaptureBatch();
+    const { row, blob, depth } = await captureProgramShot(index, segment, plan.cameras, plan.range.start, 1024, false, true);
+    if (!depth || disposed) throw Error("无法读取当前镜头深度图");
+    const size = getFilmSize(1024, filmAspect);
+    return { frame: blob, depth, prompt: describeShotPrompt(row, sceneInfo().label),
+      width: Math.round(size.width / 8) * 8, height: Math.round(size.height / 8) * 8 };
+  } finally {
+    busy.value = "";
+    if (!disposed) {
+      view.endCaptureBatch();
+      view.seekPerformance(original, "start");
+      view.seekPerformance(original, "end");
+    }
+  }
+}
+async function deliverDepthShot(file: File, number: number, signal: AbortSignal) {
+  signal.throwIfAborted();
+  if (disposed || locked.value || fileSink) throw Error("请等待场景就绪");
+  if (!props.exportCanvas) { deliverFile(file); return; }
+  await props.exportCanvas.deliver({ shots: [{ frame: { file, label: `第${number}镜 · 深度生图` } }] },
+    AbortSignal.any([operationController.signal, signal]));
+}
+
 const compareVisible = ref(false);
 const compareLoading = ref(false);
 const compareFrames = ref<{ label: string; url: string }[]>([]);
