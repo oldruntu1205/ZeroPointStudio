@@ -82,12 +82,14 @@ jobs:
       - name: 生成下载说明
         env:
           releaseVersion: ${{ needs.build.outputs.version }}
+          macSigned: ${{ needs.build.outputs.macSigning }}
         run: |
           node --input-type=module <<'JS'
           import { readdirSync, writeFileSync } from "node:fs";
 
           const files = readdirSync("artifacts");
           const version = process.env.releaseVersion;
+          const macSigned = process.env.macSigned === "true";
           const findInstaller = (label, matches) => {
             const names = files.filter(matches);
             if (names.length !== 1) throw new Error(`${label} 安装包数量应为 1，实际为 ${names.length}`);
@@ -126,7 +128,11 @@ jobs:
             "- 🐧 **Linux（Debian / Ubuntu）**：选择对应架构的 DEB，在下载目录执行 `sudo apt install ./toonflow-版本号-linux-架构.deb`。安装后可在「设置 → 关于」更新；使用 2.0.10 的用户需先手动覆盖安装一次。",
             "- 📱 **Android**：在手机上打开 APK，按系统提示允许此来源安装应用。后续版本可直接覆盖安装。",
             "",
-            "两种 Mac 应用使用 Developer ID Application 签名，PKG 安装包使用 Developer ID Installer 签名，并完成 Apple 公证。首次打开时，macOS 仍可能提示确认打开从互联网下载的应用。",
+            ...(macSigned ? [
+              "两种 Mac 应用使用 Developer ID Application 签名，PKG 安装包使用 Developer ID Installer 签名，并完成 Apple 公证。首次打开时，macOS 仍可能提示确认打开从互联网下载的应用。",
+            ] : [
+              "⚠️ 本次 macOS 安装包未配置 Apple 签名与公证凭据，属于未签名包；首次打开可能需要在“系统设置 → 隐私与安全性”中手动允许。",
+            ]),
             "旧版 Intel Mac 客户端首次迁移到统一 SDK 版本时，请下载完整 PKG 覆盖安装；旧版增量更新不能直接迁移。安装前请退出应用并备份原数据目录。",
             "",
             "---",
@@ -147,7 +153,22 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
+      - name: 检测更新托管上传凭据
+        id: updateHost
+        env:
+          TFROUTER_UPLOAD_KEY: ${{ secrets.TFROUTER_UPLOAD_KEY }}
+          TFROUTER_UPLOAD_PUT_URL: ${{ secrets.TFROUTER_UPLOAD_PUT_URL }}
+          TFROUTER_UPLOAD_GET_PUT_URL: ${{ secrets.TFROUTER_UPLOAD_GET_PUT_URL }}
+        run: |
+          if [ -n "$TFROUTER_UPLOAD_KEY" ] && [ -n "$TFROUTER_UPLOAD_PUT_URL" ] && [ -n "$TFROUTER_UPLOAD_GET_PUT_URL" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "更新托管上传凭据完整。"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::未配置完整 TFROUTER 上传凭据，跳过更新托管上传；GitHub Release 仍会发布。"
+          fi
       - name: 上传到更新托管网站
+        if: steps.updateHost.outputs.enabled == 'true'
         timeout-minutes: 60
         env:
           releaseVersion: ${{ needs.build.outputs.version }}

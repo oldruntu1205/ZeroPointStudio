@@ -68,6 +68,9 @@ on:
       commit:
         description: 实际构建的提交
         value: ${{ jobs.prepare.outputs.commit }}
+      macSigning:
+        description: macOS 是否具备完整签名与公证凭据
+        value: ${{ jobs.prepare.outputs.macSigning }}
 
 permissions:
   contents: read
@@ -84,6 +87,7 @@ jobs:
       version: ${{ steps.config.outputs.version }}
       matrix: ${{ steps.config.outputs.matrix }}
       commit: ${{ steps.checkout.outputs.commit }}
+      macSigning: ${{ steps.signingCreds.outputs.enabled }}
     steps:
       - uses: actions/checkout@v7
         id: checkout
@@ -93,6 +97,28 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
+      - name: 检测 macOS 签名凭据
+        id: signingCreds
+        env:
+          MACOS_CERTIFICATE_BASE64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
+          MACOS_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          MACOS_INSTALLER_CERTIFICATE_BASE64: ${{ secrets.MACOS_INSTALLER_CERTIFICATE_BASE64 }}
+          MACOS_INSTALLER_CERTIFICATE_PASSWORD: ${{ secrets.MACOS_INSTALLER_CERTIFICATE_PASSWORD }}
+          MACOS_NOTARIZATION_KEY_ID: ${{ secrets.MACOS_NOTARIZATION_KEY_ID }}
+          MACOS_NOTARIZATION_ISSUER_ID: ${{ secrets.MACOS_NOTARIZATION_ISSUER_ID }}
+          MACOS_NOTARIZATION_KEY_BASE64: ${{ secrets.MACOS_NOTARIZATION_KEY_BASE64 }}
+        run: |
+          missing=()
+          for name in MACOS_CERTIFICATE_BASE64 MACOS_CERTIFICATE_PASSWORD MACOS_INSTALLER_CERTIFICATE_BASE64 MACOS_INSTALLER_CERTIFICATE_PASSWORD MACOS_NOTARIZATION_KEY_ID MACOS_NOTARIZATION_ISSUER_ID MACOS_NOTARIZATION_KEY_BASE64; do
+            if [ -z "${!name:-}" ]; then missing+=("$name"); fi
+          done
+          if [ "${#missing[@]}" -eq 0 ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+            echo "macOS 签名与公证凭据完整。"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::未配置完整 macOS 签名与公证凭据（${missing[*]}），将构建未签名 macOS 安装包。"
+          fi
       - name: 校验构建参数
         id: config
         env:
@@ -133,15 +159,15 @@ jobs:
     env:
       appVersion: ${{ needs.prepare.outputs.version }}
       releaseMode: ${{ inputs.generatePatch && '--auto' || '--initial' }}
-      macCodesign: ${{ matrix.platform == 'darwin' && '1' || '0' }}
+      macCodesign: ${{ matrix.platform == 'darwin' && needs.prepare.outputs.macSigning == 'true' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v7
         with:
           # ACT: 签名只使用触发工作流的代码，避免额外 ref 引入未审查的 PR 代码。
-          ref: ${{ matrix.platform == 'darwin' && github.sha || needs.prepare.outputs.commit }}
+          ref: ${{ matrix.platform == 'darwin' && needs.prepare.outputs.macSigning == 'true' && github.sha || needs.prepare.outputs.commit }}
           persist-credentials: false
       - name: 校验签名来源
-        if: matrix.platform == 'darwin'
+        if: matrix.platform == 'darwin' && needs.prepare.outputs.macSigning == 'true'
         env:
           buildCommit: ${{ needs.prepare.outputs.commit }}
         run: |
@@ -210,7 +236,7 @@ jobs:
           androidRelease: ${{ inputs.androidRelease && '1' || '0' }}
         run: bun run --cwd apps/mobile build
       - name: 准备 macOS 签名与公证凭据
-        if: matrix.platform == 'darwin'
+        if: matrix.platform == 'darwin' && needs.prepare.outputs.macSigning == 'true'
         id: signing
         env:
           certificateBase64: ${{ secrets.MACOS_CERTIFICATE_BASE64 }}
@@ -283,7 +309,7 @@ jobs:
           printf 'keychainPath=%s\n' "$keychainPath" >> "$GITHUB_OUTPUT"
           printf 'notarizationKeyPath=%s\n' "$notarizationKeyPath" >> "$GITHUB_OUTPUT"
       - name: 为 Apple 公证票据网络错误启用有限重试
-        if: matrix.platform == 'darwin'
+        if: matrix.platform == 'darwin' && needs.prepare.outputs.macSigning == 'true'
         run: |
           bun -e '
           import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "@toonflow/file";
@@ -296,7 +322,7 @@ jobs:
           chmodSync(target, 0o755);
           writeFileSync(process.env.GITHUB_PATH, `${directory}\n`, { flag: "a" });
           '
-      - name: 构建 macOS 安装包及更新文件（自动签名与公证）
+      - name: 构建 macOS 安装包及更新文件（凭据完整时签名并公证，否则未签名）
         if: runner.os == 'macOS'
         env:
           TOONFLOW_EXTERNAL_RUNTIME: "1"
@@ -308,7 +334,7 @@ jobs:
           ELECTROBUN_APPLEAPIKEYPATH: ${{ steps.signing.outputs.notarizationKeyPath }}
         run: bun run release:desktop "$appVersion" "$releaseMode"
       - name: 清理 macOS 签名与公证凭据
-        if: always() && matrix.platform == 'darwin'
+        if: always() && matrix.platform == 'darwin' && needs.prepare.outputs.macSigning == 'true'
         run: |
           rm -f "$RUNNER_TEMP/toonflowSigning.p12" "$RUNNER_TEMP/toonflowInstallerSigning.p12" "$RUNNER_TEMP/developerIdG2.cer" "$RUNNER_TEMP/toonflowNotarization.p8"
           keychainPath="$RUNNER_TEMP/toonflowSigning.keychain-db"
