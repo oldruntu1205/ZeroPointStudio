@@ -2036,15 +2036,15 @@ function programShots() {
   if (!segments.length) { fail(new Error("成片里没有镜头段，先排好镜头再导出")); return; }
   return { cameras, range, segments };
 }
-/** 定位到这一镜的中间时刻，按这台机位此刻的真实画面（含跟拍）截图，并算出入画人物。批量导出时（settle=false）不等主循环跑帧（批量期间主循环本来就停着），只让出一下主线程。 */
-async function captureProgramShot(index: number, segment: { start: number; end: number; cameraId: string }, cameras: SceneCamera[], rangeStart: number, width: number, settle = true, withDepth = false) {
-  const middle = (segment.start + segment.end) / 2;
-  viewport!.seekPerformance(rangeStart + middle, "start");
-  viewport!.seekPerformance(rangeStart + middle, "end");
+/** 默认定位到镜头中点，首帧审片取镜头起点，按这台机位此刻的真实画面（含跟拍）截图，并算出入画人物。批量导出时（settle=false）不等主循环跑帧（批量期间主循环本来就停着），只让出一下主线程。 */
+async function captureProgramShot(index: number, segment: { start: number; end: number; cameraId: string }, cameras: SceneCamera[], rangeStart: number, width: number, settle = true, withDepth = false, firstFrame = false) {
+  const sampleTime = firstFrame ? segment.start : (segment.start + segment.end) / 2;
+  viewport!.seekPerformance(rangeStart + sampleTime, "start");
+  viewport!.seekPerformance(rangeStart + sampleTime, "end");
   await viewport!.whenReady();
   await (settle ? new Promise(resolve => setTimeout(resolve, 120)) : yieldToBrowser());
   const camera = cameras.find(item => item.id === segment.cameraId)!;
-  const shot = getCameraShotAt(camera, middle);
+  const shot = getCameraShotAt(camera, sampleTime);
   const pose = viewport!.getCameraPose(camera.id) ?? shot?.frame ?? camera.frame;
   const tracked = (shot?.track ?? camera.track)?.objectId;
   // 入画人物按此刻的真实位置（走动中的人取演绎位置）算，脸部约1.5米高。
@@ -2551,7 +2551,7 @@ function setCurrentShotTakeName(name: string) {
   updateShotTake(camera.id, shot => setShotTakeName(shot, name));
 }
 const depthPanel = ref<InstanceType<typeof DepthStudio>>();
-async function prepareDepthShot(number: number) {
+async function prepareDepthShot(number: number, firstFrame: boolean) {
   if (locked.value || !viewport || disposed) throw Error("请等待场景就绪");
   const plan = programShots();
   const index = number - 1;
@@ -2562,10 +2562,10 @@ async function prepareDepthShot(number: number) {
   try {
     setFilmFormat(filmFormat.value);
     view.beginCaptureBatch();
-    const { row, blob, depth } = await captureProgramShot(index, segment, plan.cameras, plan.range.start, 1024, false, true);
+    const { row, blob, depth } = await captureProgramShot(index, segment, plan.cameras, plan.range.start, 1024, false, true, firstFrame);
     if (!depth || disposed) throw Error("无法读取当前镜头深度图");
     const size = getFilmSize(1024, filmAspect);
-    return { frame: blob, depth, prompt: describeShotPrompt(row, sceneInfo().label),
+    return { frame: blob, depth, angle: row.angle ?? "平视", wide: isCoverageWide(row.camera.name) && row.start === 0, prompt: describeShotPrompt(row, sceneInfo().label),
       width: Math.round(size.width / 8) * 8, height: Math.round(size.height / 8) * 8 };
   } finally {
     busy.value = "";
