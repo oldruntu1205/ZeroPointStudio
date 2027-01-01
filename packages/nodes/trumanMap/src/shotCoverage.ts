@@ -1,4 +1,5 @@
-import { cameraTrackSchema, filmAspect, focalLimits, getTopShotFront, type CameraFraming, type SceneCamera } from "./cameraDocument";
+import { establishingFrame, widePushFraction } from "./establishing";
+import { getFilmFrameHeight, cameraTrackSchema, filmAspect, focalLimits, getTopShotFront, type CameraFraming, type SceneCamera } from "./cameraDocument";
 import { getPerformanceEventDuration, getPerformanceSegmentDuration, getPerformanceTracks } from "./performanceDocument";
 import { createOccupancy, faceRotation, measureAssetFootprint, rectFor, rectsOverlap } from "./setDressing";
 import { createSceneObject, type SceneAsset, type SceneDocument, type SceneObject } from "./sceneDocument";
@@ -15,7 +16,7 @@ type Vector = { x: number; y: number; z: number };
 /** facing：人站着时脸朝的水平方向（按素材正面和物体转角算），近景放在脸前面，不拍后脑勺。 */
 export type CoverageSubject = { objectId: string; position: Vector; height: number; heading?: { x: number; z: number }; facing?: { x: number; z: number } };
 export type CoverageInput = {
-  /** 当前编辑视角：全景机位沿用它（模板会切好合适的观察视角）。 */
+  /** 当前编辑视角：有主体时只参考机位方向和高度。 */
   view: CameraFraming;
   /** 主体：一般是正在走动线的人；没有时三台机位都对着视角中心。 */
   subject?: CoverageSubject;
@@ -47,8 +48,8 @@ function sideDirection(from: Vector, toward: Vector, degrees: number) {
 export function createShotCoverage(input: CoverageInput): SceneCamera[] {
   // 每台机位最多64段，按15秒一轮约够400秒。
   const duration = Math.max(10, Math.min(400, input.duration));
-  const wide = input.view;
   const subject = input.subject;
+  const wide = subject ? establishingFrame(input.view, [subject], filmAspect, getFilmFrameHeight(), widePushFraction) : input.view;
   const focus = subject ? { ...subject.position, y: subject.position.y + subject.height * 0.85 } : wide.target;
   // 中景：主体行进方向斜前方约5米、比人头高一些略俯拍（人群里不被前排挡住）；近景：前方约2.6米、略高于眼平、中长焦。
   // 两台都follow，带着机位跟人走（引导跟拍），走多远都拍得到正脸；主体不走时就是固定机位。
@@ -75,7 +76,7 @@ export function createShotCoverage(input: CoverageInput): SceneCamera[] {
   const close: CameraFraming = { position: point({ x: focus.x + closeSide.x * closeDistance, y: subject ? eye + 0.25 : eye, z: focus.z + closeSide.z * closeDistance }), target: point(focus), focalLength: 60 };
   const track = (mode: "follow") => subject ? { objectId: subject.objectId, mode, smooth: 0.6 } : undefined;
   // 全景一段缓慢推近（机位沿视线前移约12%），交代环境又有运动感。
-  const push = (frame: CameraFraming) => [point(frame.position), point({ x: frame.position.x + (frame.target.x - frame.position.x) * 0.12, y: frame.position.y + (frame.target.y - frame.position.y) * 0.12, z: frame.position.z + (frame.target.z - frame.position.z) * 0.12 })];
+  const push = (frame: CameraFraming) => [point(frame.position), point({ x: frame.position.x + (frame.target.x - frame.position.x) * widePushFraction, y: frame.position.y + (frame.target.y - frame.position.y) * widePushFraction, z: frame.position.z + (frame.target.z - frame.position.z) * widePushFraction })];
   const frames = [wide, medium, close];
   const shots: { camera: number; start: number; end: number }[] = [];
   // 15秒以内的短片按比例切一轮：全景→中景→近景→全景，三台机位都用上。
@@ -236,6 +237,7 @@ export function createDialogueCoverage(input: Omit<CoverageInput, "subject"> & {
     const overA = over(fb, fa, -1); // 在B肩后拍A
     frames = [two, overA, overB];
   }
+  frames[0] = establishingFrame(frames[0]!, [a, b], filmAspect, getFilmFrameHeight());
   const pattern: { camera: number; seconds: number }[] = [{ camera: 0, seconds: 4 }, { camera: 1, seconds: 3 }, { camera: 2, seconds: 3 }, { camera: 1, seconds: 3 }, { camera: 2, seconds: 3 }];
   const shots: { camera: number; start: number; end: number; note?: string; frame?: CameraFraming }[] = [];
   // 同一组的过肩镜头在标准/收紧两档景别间交替，避免连续两镜同景别；切回双人镜头（全景）时重置。
@@ -425,7 +427,7 @@ export function createGroupCoverage(input: Omit<CoverageInput, "subject"> & { su
     if (last.camera !== 0 && last.end - last.start >= 4) { const split = round(last.end - 2.5); shots.push({ camera: 0, start: split, end: last.end }); last.end = split; }
     else last.camera = 0;
   }
-  const frames = [input.view, ...singles];
+  const frames = [establishingFrame(input.view, subjects, filmAspect, getFilmFrameHeight()), ...singles];
   return frames.map((frame, index) => cameraTrackSchema.parse({
     id: input.createId(), name: coveragePrefix + (index === 0 ? "群戏全景" : `近景${subjects[index - 1]!.name}`).slice(0, 40), frame,
     ...(index > 0 ? { track: { objectId: subjects[index - 1]!.objectId, mode: "aim", smooth: 0.6 } } : {}),

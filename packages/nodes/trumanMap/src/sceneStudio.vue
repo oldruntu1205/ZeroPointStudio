@@ -357,6 +357,7 @@ import { IconTableExport, IconCut, IconX, IconSparkles, IconPackage, IconArrowUp
 import { IconMountain, IconRipple, IconSun, IconDiamond, IconSnowflake, IconBrush, IconCloud, IconCloudRain, IconMist, IconWind, IconWorld, IconClock, IconBolt, IconRainbow, IconMeteor } from "@tabler/icons-vue";
 import { IconPaperclip, IconPencil, IconCornerDownRight, IconListDetails, IconPlayerStopFilled } from "@tabler/icons-vue";
 import { IconMicrophone, IconPlayerStop, IconCheck, IconHeartbeat, IconRoute, IconMinimize, IconTarget, IconBuildingPavilion, IconBuildingSkyscraper, IconBuildingArch, IconWand, IconUserStar, IconReplace, IconMovie } from "@tabler/icons-vue";
+import { clearsPush, isCoverageWide, wideDistance, widePushFraction } from "./establishing";
 import { applySceneCoverage, extractSpeakers, findAxisCrossings, getRouteAxes, routeAxis, splitScenes, withStageMoves, withTalkClips } from "./shotCoverage";
 import { stagePoseAt } from "./stageShots";
 import { IconPhoto, IconLayoutGrid, IconMap, IconFileText, IconVideo } from "@tabler/icons-vue";
@@ -1444,11 +1445,12 @@ function subjectSamples(objectId: string, shots: readonly { start: number; end: 
   return samples;
 }
 function clearCoverageCamera(camera: SceneCamera, ignore: string[], partners: readonly string[] = []): SceneCamera {
-  // 单人分镜的全景沿用当前视角（fitCoverageWide单独处理）；双人、群戏全景是按人算出来的，窄走廊、小房间里会顶到墙，也要避让（转±80°以内仍在轴线同侧，不越轴）。
+  // 单人分镜的全景按主体高度求解（fitCoverageWide单独处理）；双人、群戏全景是按人算出来的，窄走廊、小房间里会顶到墙，也要避让（转±80°以内仍在轴线同侧，不越轴）。
   if (!viewport || camera.name === "分镜·全景") return camera;
   const frame = camera.frame, target = frame.target;
   const dx = frame.position.x - target.x, dz = frame.position.z - target.z;
   // 候选机位：原位，再绕主体水平转±40°、±80°（过肩机位只能原方向往前推，转了就不是过肩、还可能越轴）。
+  const wideShot = isCoverageWide(camera.name);
   const angles = camera.name.includes("过肩") ? [0] : [0, -40, 40, -80, 80];
   // 跟拍机位和人保持同样的相对位置一起走：在每段镜头开头、中间、结尾人的真实位置上检查（人走到墙边时机位别钻进墙里），挑所有时刻都看得见的方向。
   const followId = camera.track?.mode === "follow" ? camera.track.objectId : undefined;
@@ -1460,7 +1462,7 @@ function clearCoverageCamera(camera: SceneCamera, ignore: string[], partners: re
     const lineSide = (x: number, z: number) => Math.hypot(line.x, line.z) > 1 ? Math.sign(line.x * z - line.z * x) : 0;
     const originalSide = lineSide(dx, dz);
     // 窄走廊、小巷里转方向也躲不开时，再把机位往人跟前收（0.75倍、0.55倍距离），焦段不变，景别略紧。
-    search: for (const scale of [1, 0.75, 0.55]) for (const degrees of angles) {
+    search: for (const scale of wideShot ? [1] : [1, 0.75, 0.55]) for (const degrees of angles) {
       const a = degrees * Math.PI / 180;
       const ox = (dx * Math.cos(a) + dz * Math.sin(a)) * scale, oz = (-dx * Math.sin(a) + dz * Math.cos(a)) * scale, oy = frame.position.y - target.y;
       if (originalSide && lineSide(ox, oz) !== originalSide) continue;
@@ -1505,7 +1507,9 @@ function clearCoverageCamera(camera: SceneCamera, ignore: string[], partners: re
   let best: { position: Vector3Value; hit?: number; penalty?: number; chest?: boolean } | undefined;
   // 平着每个方向都被挡（坐在公案、柜台、讲台后面的人）：像现场一样把机位升高0.45米、0.9米从上面越过去。
   // 先原方向往人跟前推（0.75倍、0.55倍距离，构图不变、景别略紧），再绕主体转方向：被前排的人、桌案挡住时推近比转成侧面好。
-  const candidates = [[0, 1], [0, 0.75], [0, 0.55], ...angles.filter(degrees => degrees).map(degrees => [degrees, 1])] as [number, number][];
+  // 定场机位只绕行或抬高。保留遮挡供审片，不能以人物特写替代定场。
+  const candidates: [number, number][] = wideShot ? angles.map(degrees => [degrees, 1] as [number, number])
+    : [[0, 1], [0, 0.75], [0, 0.55], ...angles.filter(degrees => degrees).map(degrees => [degrees, 1] as [number, number])];
   search: for (const lift of [0, 0.45, 0.9]) {
     if (best && best.hit === undefined && !best.chest) break;
     for (const [degrees, scale] of candidates) {
@@ -1523,7 +1527,7 @@ function clearCoverageCamera(camera: SceneCamera, ignore: string[], partners: re
       if (!best || (best.hit !== undefined && !lift && best.hit < hit)) best = { position, hit };
     }
   }
-  if (!best) return camera;
+  if (!best || (wideShot && best.hit !== undefined)) return camera;
   let position = best.position;
   if (best.hit !== undefined) {
     // 每个方向都被挡：取遮挡最远的方向，把机位推到遮挡物前面0.35米（太近就不动）。
@@ -1537,7 +1541,7 @@ function clearCoverageCamera(camera: SceneCamera, ignore: string[], partners: re
   const moved = { ...frame, position: { x: Math.round(position.x * 100) / 100, y: Math.round(position.y * 100) / 100, z: Math.round(position.z * 100) / 100 } };
   return { ...camera, frame: moved, shots: camera.shots?.map(shot => ({ ...shot, frame: moved })) };
 }
-// ACT: 单人分镜的全景沿用当前视角，但当前视角看不到这个人（被楼挡住、人不在画面里）时，在他周围找一个看得见的全景机位：
+// ACT: 单人分镜的全景已按人物占比求解，但初始机位看不到这个人（被楼挡住、人不在画面里）时，在他周围找一个看得见的全景机位：
 // 从当前视角的方向开始每30°试一圈，14米、9米、6米由远到近，略高于头顶俯拍24mm；都被挡就保留原样（总比乱放好）。
 function fitCoverageWide(camera: SceneCamera, subjectId: string, keepSide?: Vector3Value): SceneCamera {
   if (!viewport || camera.name !== "分镜·全景") return camera;
@@ -1555,31 +1559,37 @@ function fitCoverageWide(camera: SceneCamera, subjectId: string, keepSide?: Vect
   const sideOf = (point: Vector3Value) => Math.sign((last.x - first.x) * (point.z - first.z) - (last.z - first.z) * (point.x - first.x));
   const requiredSide = keepSide && lineLength > 1 ? sideOf(keepSide) : 0;
   const wrongSide = (position: Vector3Value) => !!requiredSide && sideOf(position) !== requiredSide;
-  const seen = (position: Vector3Value) => samples.filter(sample => viewport!.sightBlocked(sample, position, [subject.id]) === undefined).length - (wrongSide(position) ? 0.5 : 0);
   const frame = camera.frame;
+  const required = wideDistance(height, frame.focalLength, getFilmFrameHeight(), 0);
+  const seen = (position: Vector3Value, aim = focus) => {
+    if (samples.some(sample => !clearsPush(position, aim, sample, required - 0.01))) return -1;
+    return samples.filter(sample => viewport!.sightBlocked(sample, position, [subject.id]) === undefined).length - (wrongSide(position) ? 0.5 : 0);
+  };
   const view = { x: frame.target.x - frame.position.x, y: frame.target.y - frame.position.y, z: frame.target.z - frame.position.z };
   const toSubject = { x: focus.x - frame.position.x, y: focus.y - frame.position.y, z: focus.z - frame.position.z };
   const cos = (view.x * toSubject.x + view.y * toSubject.y + view.z * toSubject.z) / Math.max(1e-6, Math.hypot(view.x, view.y, view.z) * Math.hypot(toSubject.x, toSubject.y, toSubject.z));
   // 横向半视场按当前画幅和焦段算，留两成边；走动的主体全景会摇着跟（aim），不要求起点就在画面里。
   const halfWidth = Math.atan(getFilmFrameHeight() * filmAspect / 2 / frame.focalLength) * 0.8;
   const tracked = !!camera.track;
-  if ((tracked || cos > Math.cos(halfWidth)) && seen(frame.position) === samples.length) return camera;
+  if ((tracked || cos > Math.cos(halfWidth)) && seen(frame.position, frame.target) === samples.length) return camera;
   const half = getWorldHalf(props.modelValue) - 1;
   const center = { x: samples.reduce((sum, sample) => sum + sample.x, 0) / samples.length, z: samples.reduce((sum, sample) => sum + sample.z, 0) / samples.length };
   const base = Math.atan2(frame.position.z - center.z, frame.position.x - center.x);
-  let best: { position: Vector3Value; seen: number } = { position: frame.position, seen: seen(frame.position) };
-  for (const distance of [14, 9, 6]) for (let step = 0; step < 12 && best.seen < samples.length; step++) {
+  let best: { position: Vector3Value; seen: number } = { position: frame.position, seen: seen(frame.position, frame.target) };
+  const radius = Math.max(...samples.map(sample => Math.hypot(sample.x - center.x, sample.z - center.z)));
+  const minimum = (required + radius * (1 + widePushFraction)) / (1 - widePushFraction);
+  for (const distance of [...new Set([14, 9, 6].map(d => Math.max(d, minimum)))]) for (let step = 0; step < 12 && best.seen < samples.length; step++) {
     const angle = base + Math.ceil(step / 2) * (step % 2 ? 1 : -1) * Math.PI / 6;
     const position = { x: center.x + Math.cos(angle) * distance, y: subject.position.y + height + distance * 0.3, z: center.z + Math.sin(angle) * distance };
     if (Math.abs(position.x) > half || Math.abs(position.z) > half) continue;
     const count = seen(position);
     if (count > best.seen) best = { position, seen: count };
   }
-  if (best.position === frame.position) return camera;
+  if (best.seen < 0 || best.position === frame.position) return camera;
   const round = (point: Vector3Value) => ({ x: Math.round(point.x * 100) / 100, y: Math.round(point.y * 100) / 100, z: Math.round(point.z * 100) / 100 });
   const position = best.position;
-  const moved: CameraFraming = { position: round(position), target: round(focus), focalLength: 24 };
-  const pushed = round({ x: position.x + (focus.x - position.x) * 0.12, y: position.y + (focus.y - position.y) * 0.12, z: position.z + (focus.z - position.z) * 0.12 });
+  const moved: CameraFraming = { position: round(position), target: round(focus), focalLength: frame.focalLength };
+  const pushed = round({ x: position.x + (focus.x - position.x) * widePushFraction, y: position.y + (focus.y - position.y) * widePushFraction, z: position.z + (focus.z - position.z) * widePushFraction });
   return { ...camera, frame: moved, shots: camera.shots?.map(shot => ({ ...shot, frame: moved, ...(shot.path ? { path: [moved.position, pushed] } : {}) })) };
 }
 /**

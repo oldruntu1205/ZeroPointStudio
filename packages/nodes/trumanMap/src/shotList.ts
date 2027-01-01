@@ -1,3 +1,4 @@
+import { isCoverageWide } from "./establishing";
 import { cameraSensors, filmAspect, getCameraCrop, getFilmFrameHeight, type CameraSensor, type CameraShot, type SceneCamera } from "./cameraDocument";
 import { estimateLineSeconds } from "./shotCoverage";
 
@@ -107,7 +108,9 @@ export function describeShotPrompt(row: ShotListRow, scene = "") {
   const cast = castText(row.cast);
   const sensor = row.sensor && row.sensor !== "fullFrame" ? `·${cameraSensors[row.sensor].name}` : "";
   const optics = [row.aperture !== undefined ? `f/${row.aperture.toFixed(1)}` : "", row.aperture !== undefined ? `对焦 ${focusText(row)}` : "", distortionText(row), row.shutter !== undefined ? `快门 ${Math.round(row.shutter)}°` : ""].filter(Boolean);
-  return [scene, `${describeShotSize(row.camera, row.focalLength, row.sensor)}（${Math.round(row.focalLength)}mm${sensor}${optics.length ? "，" + optics.join("，") : ""}）`, row.angle ?? "", describeMovement(row.camera, row.shot), cast ? `画面里：${cast}` : "", row.shot?.note ?? ""].filter(Boolean).join("，");
+  const framing = isCoverageWide(row.camera.name) && row.shot?.start === 0
+    ? "远景定场，人物全身高度不超过画面三分之一，保留地面与远处环境，利用已有前景形成纵深，不切人脸特写" : "";
+  return [scene, framing, `${describeShotSize(row.camera, row.focalLength, row.sensor)}（${Math.round(row.focalLength)}mm${sensor}${optics.length ? "，" + optics.join("，") : ""}）`, row.angle ?? "", describeMovement(row.camera, row.shot), cast ? `画面里：${cast}` : "", row.shot?.note ?? ""].filter(Boolean).join("，");
 }
 
 const subtitlePad = (value: number, length = 2) => String(value).padStart(length, "0");
