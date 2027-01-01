@@ -1,3 +1,4 @@
+import { actorAngle, directedFrame, type DirectorMode } from "./directorIntent";
 import { establishingFrame, widePushFraction } from "./establishing";
 import { getFilmFrameHeight, cameraTrackSchema, filmAspect, focalLimits, getTopShotFront, type CameraFraming, type SceneCamera } from "./cameraDocument";
 import { getPerformanceEventDuration, getPerformanceSegmentDuration, getPerformanceTracks } from "./performanceDocument";
@@ -16,6 +17,7 @@ type Vector = { x: number; y: number; z: number };
 /** facing：人站着时脸朝的水平方向（按素材正面和物体转角算），近景放在脸前面，不拍后脑勺。 */
 export type CoverageSubject = { objectId: string; position: Vector; height: number; heading?: { x: number; z: number }; facing?: { x: number; z: number } };
 export type CoverageInput = {
+  director?: DirectorMode;
   /** 当前编辑视角：有主体时只参考机位方向和高度。 */
   view: CameraFraming;
   /** 主体：一般是正在走动线的人；没有时三台机位都对着视角中心。 */
@@ -77,7 +79,8 @@ export function createShotCoverage(input: CoverageInput): SceneCamera[] {
   const track = (mode: "follow") => subject ? { objectId: subject.objectId, mode, smooth: 0.6 } : undefined;
   // 全景一段缓慢推近（机位沿视线前移约12%），交代环境又有运动感。
   const push = (frame: CameraFraming) => [point(frame.position), point({ x: frame.position.x + (frame.target.x - frame.position.x) * widePushFraction, y: frame.position.y + (frame.target.y - frame.position.y) * widePushFraction, z: frame.position.z + (frame.target.z - frame.position.z) * widePushFraction })];
-  const frames = [wide, medium, close];
+  const angle = actorAngle(input.director, 0);
+  const frames = subject ? [wide, directedFrame(medium, angle, subject.position.y), directedFrame(close, angle, subject.position.y)] : [wide, medium, close];
   const shots: { camera: number; start: number; end: number }[] = [];
   // 15秒以内的短片按比例切一轮：全景→中景→近景→全景，三台机位都用上。
   if (duration < 15) {
@@ -238,6 +241,9 @@ export function createDialogueCoverage(input: Omit<CoverageInput, "subject"> & {
     frames = [two, overA, overB];
   }
   frames[0] = establishingFrame(frames[0]!, [a, b], filmAspect, getFilmFrameHeight());
+  for (const [actor, subject] of input.subjects.entries()) {
+    frames[actor + 1] = directedFrame(frames[actor + 1]!, actorAngle(input.director, actor, input.lines), subject.position.y);
+  }
   const pattern: { camera: number; seconds: number }[] = [{ camera: 0, seconds: 4 }, { camera: 1, seconds: 3 }, { camera: 2, seconds: 3 }, { camera: 1, seconds: 3 }, { camera: 2, seconds: 3 }];
   const shots: { camera: number; start: number; end: number; note?: string; frame?: CameraFraming }[] = [];
   // 同一组的过肩镜头在标准/收紧两档景别间交替，避免连续两镜同景别；切回双人镜头（全景）时重置。
@@ -341,12 +347,12 @@ function autoSubject(document: SceneDocument, focus?: { x: number; z: number }) 
  * 给整个场景排分镜（界面“分镜”按钮和Agent共用）：subjectIds两个时排对话戏正反打，一个时围绕他排全景/中景跟拍/近景，
  * 没给时自动挑主体。之前生成的“分镜·”机位整组替换，其他机位保留；返回新的机位列表。
  */
-export function applySceneCoverage(document: SceneDocument, options: { view: CameraFraming; subjectIds?: string[]; duration?: number; script?: string; pace?: number; createId: () => string }) {
+export function applySceneCoverage(document: SceneDocument, options: { director?: DirectorMode; view: CameraFraming; subjectIds?: string[]; duration?: number; script?: string; pace?: number; createId: () => string }) {
   const kept = (document.cameras ?? []).filter(camera => !camera.name.startsWith(coveragePrefix));
   if (kept.length + Math.max(3, Math.min(6, options.subjectIds?.length ?? 0) + 1) > 24) throw new Error("最多放置24个机位，请先删掉几个机位再生成分镜");
   const objects = (options.subjectIds ?? []).map(id => { const object = document.objects.find(item => item.id === id); if (!object) throw new Error("分镜主体不存在：" + id); return object; });
   const duration = Math.max(options.duration ?? 0, estimatePerformanceSeconds(document));
-  const base = { view: options.view, duration, front: getTopShotFront(kept) + 1, createId: options.createId, ...(options.pace ? { pace: options.pace } : {}) };
+  const base = { director: options.director ?? "auto", view: options.view, duration, front: getTopShotFront(kept) + 1, createId: options.createId, ...(options.pace ? { pace: options.pace } : {}) };
   const automatic = !objects.length ? autoSubject(document, options.view.target) : undefined;
   const script = options.script?.trim();
   if (objects.length > 6) throw new Error("群戏分镜最多6个人，请少选几个");
@@ -392,6 +398,9 @@ export function createGroupCoverage(input: Omit<CoverageInput, "subject"> & { su
     const dir = facing ? unit({ x: facing.x * 1.6 + a.x * 0.5, z: facing.z * 1.6 + a.z * 0.5 }) : unit({ x: a.x + b.x, z: a.z + b.z });
     return { position: point({ x: face.x + dir.x * 2.2, y: face.y + 0.1, z: face.z + dir.z * 2.2 }), target: point(face), focalLength: 50 };
   });
+  for (const [actor, subject] of subjects.entries()) {
+    singles[actor] = directedFrame(singles[actor]!, actorAngle(input.director, actor, input.lines), subject.position.y);
+  }
   const shots: { camera: number; start: number; end: number; note?: string }[] = [];
   if (input.lines?.length) {
     let time = round(2.5 * (input.pace ?? 1));

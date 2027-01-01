@@ -10,17 +10,19 @@
         <div class="editTools" role="group" aria-label="编辑">
           <button type="button" :disabled="disabled || interacting || cameraCount >= maxCameras" aria-label="添加机位" title="添加机位" @click="emit('addCamera')"><icon-camera-plus :size="16" /><span class="toolLabel">机位</span></button>
           <button v-if="overrunCount" type="button" class="lineFix" :disabled="disabled || interacting" :title="`有${overrunCount}个镜头太短、台词说不完：把它们拉长到台词需要的时长，后面的镜头整体往后推`" @click="emit('fixLineTiming')">⚠ 台词太长 {{ overrunCount }} 处 · 拉长</button>
-          <button type="button" :disabled="disabled || interacting || cameraCount + 3 > maxCameras" aria-label="一键分镜" title="一键分镜：给主体（选中的人；没选时挑走动线最长的人，没人走动就挑画面中心最近的人）排全景、中景跟拍、近景三台机位，镜头按全景→中景→近景交替切好；选中两个人时排对话戏正反打（双人全景+两个过肩，不越轴），选中3到6人排群戏（全景+每人近景轮切）。再点一次重新生成，每段都可再拖、再切" @click="emit('autoCoverage', undefined, coveragePace)"><icon-movie :size="16" /><span class="primaryLabel">分镜</span></button>
+          <button type="button" :disabled="disabled || interacting || cameraCount + 3 > maxCameras" aria-label="一键分镜" title="一键分镜：给主体（选中的人；没选时挑走动线最长的人，没人走动就挑画面中心最近的人）排全景、中景跟拍、近景三台机位，镜头按全景→中景→近景交替切好；选中两个人时排对话戏正反打（双人全景+两个过肩，不越轴），选中3到6人排群戏（全景+每人近景轮切）。再点一次重新生成，每段都可再拖、再切" @click="emit('autoCoverage', undefined, coveragePace, directorMode)"><icon-movie :size="16" /><span class="primaryLabel">分镜</span></button>
           <el-popover trigger="click" placement="top-start" :width="300" popperClass="dialogueCoveragePopover" :disabled="disabled || interacting">
             <template #reference><button type="button" class="coverageMore" :disabled="disabled || interacting || cameraCount + 3 > maxCameras" aria-label="按对白分镜" title="按对白分镜：粘贴“角色：台词”（两人正反打，3到6人群戏），按每句台词切到说话的人并配字幕；场景里没有的角色自动新建站位"><icon-chevron-down :size="12" /></button></template>
             <div class="dialogueCoverage" @keydown.stop>
               <div class="coveragePace" role="radiogroup" aria-label="剪辑节奏"><span>节奏</span><button v-for="item in paceOptions" :key="item.value" type="button" role="radio" :aria-checked="coveragePace === item.value" :class="{ active: coveragePace === item.value }" :title="item.title" @click="coveragePace = item.value">{{ translate(item.name) }}</button></div>
+              <label class="coveragePace"><span>导演</span><select v-model="directorMode" aria-label="导演机位" style="min-width:0;flex:1;color:inherit;background:var(--el-fill-color-light);padding:4px;border:1px solid var(--el-border-color);border-radius:4px"><option v-for="item in directorOptions" :key="item.value" :value="item.value">{{ translate(item.name) }}</option></select></label>
+              <small v-if="directorMode === 'auto'">例：甲：（厉声）站住！乙：（哀求）放我走。每人一行，提示冲突时沿用原机位。</small>
               <textarea v-model="dialogueScript" rows="6" maxlength="6000" placeholder="每行一句“角色：台词”；场景里没有这些角色会自动新建并站好位（也可先选中说话的人）：&#10;林冲：这风雪，怕是要下一夜了。&#10;陆谦：兄长且饮一杯。&#10;（两人对视）" aria-label="对白" />
               <small v-if="scriptSpeakers.length" class="scriptSpeakers">识别到 {{ scriptSpeakers.length }} 个角色：{{ scriptSpeakers.join("、") }}{{ scriptSpeakers.length === 1 ? "（至少要两个人说话）" : "" }}</small>
               <template v-if="upstreamScenes.length > 1"><button v-for="(scene, index) in upstreamScenes" :key="index" type="button" class="paceApply" :title="'把上游剧本的这一场填进对白框：' + sceneTitle(scene)" @click="dialogueScript = scene">带入第{{ index + 1 }}场</button></template>
               <button v-else-if="upstreamScript" type="button" class="paceApply" title="把画布上连进来的上游剧本填进对白框，可再删改" @click="dialogueScript = upstreamScript">带入上游剧本</button>
-              <button type="button" class="dialogueApply" :disabled="!dialogueScript.trim()" @click="emit('autoCoverage', dialogueScript, coveragePace)">按对白剪辑</button>
-              <button type="button" class="paceApply" @click="emit('autoCoverage', undefined, coveragePace)">只按节奏重新分镜</button>
+              <button type="button" class="dialogueApply" :disabled="!dialogueScript.trim()" @click="emit('autoCoverage', dialogueScript, coveragePace, directorMode)">按对白剪辑</button>
+              <button type="button" class="paceApply" @click="emit('autoCoverage', undefined, coveragePace, directorMode)">按机位与节奏分镜（不读对白）</button>
             </div>
           </el-popover>
           <button type="button" :disabled="disabled || interacting || (selectedCameraId ? !keyShotAtPlayhead : !selectedRouteRow)" :aria-label="selectedCameraId ? '在播放头处加镜头关键点' : '在播放头处添加锚点'" :title="selectedCameraId ? (keyShotAtPlayhead ? '在播放头处加镜头关键点：这一刻的焦段、转向、俯仰、翻滚' : '把播放头放进这台机位的一段镜头里再加关键点') : '在播放头处添加锚点'" @click="addPointAtPlayhead"><icon-map-pin-plus :size="16" /><span class="toolLabel">加点</span></button>
@@ -92,6 +94,7 @@
 </template>
 
 <script setup lang="ts">
+import type { DirectorMode } from "./directorIntent";
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from "vue";
 import { nextTick } from "vue";
 import { markMessages, translate } from "@toonflow/i18n/vue";
@@ -118,7 +121,13 @@ const dialogueScript = ref("");
 // 剪辑节奏：一键分镜时每个镜头的时长倍数（动作戏快切、文戏舒缓），本次编辑会话里保留。
 const paceOptions = markMessages([{ name: "快切", value: 0.6, title: "镜头约2秒一切，适合打斗、追逐、紧张场面" }, { name: "标准", value: 1, title: "镜头约3到4秒一切" }, { name: "舒缓", value: 1.6, title: "镜头约5到6秒一切，适合文戏、抒情、交代环境" }]);
 const coveragePace = ref(1);
-const emit = defineEmits<{ change: [id: string, patch: Partial<PerformanceTrack>]; select: [id: string, index?: number]; selectClip: [id: string, clipId: string]; removeClip: [id: string, clipId: string]; remove: [id: string]; addCamera: []; autoCoverage: [script?: string, pace?: number]; exportShots: []; exportEdl: []; exportFrames: []; exportVideo: [longEdge: number]; fixLineTiming: []; selectCamera: [id: string, shotId?: string]; createShot: [id: string, start: number, end: number]; changeShot: [id: string, shotId: string, start: number, end: number]; removeShot: [id: string, shotId: string]; removeCamera: [id: string]; "update:collapsed": [value: boolean]; togglePlayback: []; seek: [seconds: number, phase: "start" | "move" | "end" | "cancel"]; "update:folders": [value: TimelineFolder[]]; "update:snapping": [value: boolean]; "update:height": [value: number]; pickProgram: [cameraId: string, time: number];
+const directorMode = ref<DirectorMode>("auto");
+const directorOptions = markMessages([
+  { value: "auto", name: "自动 · 读取表演提示" }, { value: "original", name: "原版机位" },
+  { value: "low", name: "低机位仰拍" }, { value: "high", name: "高机位俯拍" },
+  { value: "level", name: "平视交流" }, { value: "contrast", name: "关系对照 · 首人仰拍，其余俯拍" },
+]);
+const emit = defineEmits<{ change: [id: string, patch: Partial<PerformanceTrack>]; select: [id: string, index?: number]; selectClip: [id: string, clipId: string]; removeClip: [id: string, clipId: string]; remove: [id: string]; addCamera: []; autoCoverage: [script?: string, pace?: number, director?: DirectorMode]; exportShots: []; exportEdl: []; exportFrames: []; exportVideo: [longEdge: number]; fixLineTiming: []; selectCamera: [id: string, shotId?: string]; createShot: [id: string, start: number, end: number]; changeShot: [id: string, shotId: string, start: number, end: number]; removeShot: [id: string, shotId: string]; removeCamera: [id: string]; "update:collapsed": [value: boolean]; togglePlayback: []; seek: [seconds: number, phase: "start" | "move" | "end" | "cancel"]; "update:folders": [value: TimelineFolder[]]; "update:snapping": [value: boolean]; "update:height": [value: number]; pickProgram: [cameraId: string, time: number];
   splitShot: [cameraId: string, shotId: string, time: number]; splitClip: [trackId: string, clipId: string, time: number];
   moveItems: [items: TimelineItem[], delta: number]; removeItems: [items: TimelineItem[]];
   renameCamera: [id: string, name: string]; toggleCamera: [id: string]; duplicateItems: [items: TimelineItem[]];
