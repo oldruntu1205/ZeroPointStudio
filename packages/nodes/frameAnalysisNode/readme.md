@@ -65,4 +65,3 @@ bun run --filter '@toonflow/node-frame-analysis' build
 - 示例预警值为整体尺度大于 1.25 或小于 0.8、横移残差不超过 1.2 像素、镜头不超过 0.6 秒，或时长显著超过中位值。低于原切镜最小时长的闪切可能已被合并。这些是未校准的复核线索，无法单独证明真实三维运动或人物大小。
 - 有提醒时通过及所有退回均需备注。修改备注会清除对应决定，更换镜头表重置复核。关闭报告前下载 film-review.json 保存决定。自动指标另存于 sceneManifest.json 的 scenes[].motion。此页不会重新生成视频、消耗生成额度或发布成片。
 
-在模块目录下用 Node 24 执行 `node --test tests/motionQuality.test.mjs` 运行运动检测测试。

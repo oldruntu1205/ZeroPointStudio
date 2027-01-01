@@ -1,7 +1,6 @@
 import { markMessages } from "@toonflow/i18n/vue";
 import { IconMovie } from "@tabler/icons-vue";
-import type { MediaToolRunner } from "@toonflow/node-shared/mediaTools";
-import { field, fitSize, prepareJob, tool, videoFrameRate, type VideoJob } from "./videoToolJob";
+import { field, fitSize, tool, videoFrameRate, type VideoJob, type VideoRunner } from "./videoToolJob";
 
 export const sequenceTools = markMessages([
   tool("剪辑", "timelineCompose", "按时间线合成成片", [
@@ -168,7 +167,7 @@ async function timelineCompose(job: VideoJob) {
   return job.mp4(cmd, graph, "[acat]");
 }
 
-export const runSequence: MediaToolRunner = async (id, context) => {
+export const runSequence: VideoRunner = async (id, job) => {
   if (id !== "timelineCompose") throw new Error("未知的时间线工具");
-  return timelineCompose(await prepareJob(sequenceTools.find(item => item.id === id)!, context));
+  return timelineCompose(job);
 };

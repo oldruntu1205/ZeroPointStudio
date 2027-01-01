@@ -27,10 +27,10 @@
 
 ## 离线绑定
 
-普通图片节点只提供参考。准备已有 ComfyUI API 工作流节点字典，确认使用匹配基础模型、近白远黑的深度控制模型，控制节点已连接到采样链路，尺寸与分镜一致。将 PNG 以唯一文件名放进 ComfyUI input 根目录。在本模块目录用 Node 24 执行以下示例，替换节点 ID、图片和模型名。
+普通图片节点只提供参考。准备已有 ComfyUI API 工作流节点字典，确认使用匹配基础模型、近白远黑的深度控制模型，控制节点已连接到采样链路，尺寸与分镜一致。将 PNG 以唯一文件名放进 ComfyUI input 根目录。在已安装工作区依赖的本模块目录用 Bun 执行以下示例，替换节点 ID、图片和模型名。
 
 ```sh
-node tools/bindDepth.mjs api.json 18 shot01-depth.png depth.safetensors shot01-api.json
+bun tools/bindDepth.mjs api.json 18 shot01-depth.png depth.safetensors shot01-api.json
 ```
 
 工具仅接受直接连接 ControlNetLoader 的 ControlNetApply 或 ControlNetApplyAdvanced，校验指定模型名、强度与控制区间。新建独立 LoadImage 接入指定控制节点的 image，绕过二次估深，保留其他参考。不会检查远端文件、识别模型真实用途、覆盖输出、上传或提交任务。桌面端生图按钮不会调用此脚本。

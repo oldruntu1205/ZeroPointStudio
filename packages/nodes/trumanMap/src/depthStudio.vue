@@ -1,6 +1,6 @@
 <template>
-  <el-dialog v-model="visible" title="深度生图 · 本机 ComfyUI" width="min(900px, 95vw)" append-to-body
-    :close-on-click-modal="false" :before-close="close" @closed="reset">
+  <el-dialog v-model="visible" title="深度生图 · 本机 ComfyUI" width="min(900px, 95vw)" appendToBody
+    :closeOnClickModal="false" :beforeClose="close" @closed="reset">
     <div class="depthForm" @keydown.stop>
       <div class="depthLine">
         <label>镜号 <input type="number" min="1" :max="count" v-model.number="shot" :disabled="pending" @input="reset" /></label>
@@ -17,7 +17,7 @@
         <label v-if="sample.motion">视频运镜提示（通过后可随首帧添加到画布，或复制使用）
           <textarea readonly rows="3" :value="sample.motion" />
         </label>
-        <FrameReview v-if="result" :key="jobId" :pictures="urls.filter((_, i) => i !== 1)" :depth="sample.depth" :image="result" :wide="sample.wide" :angle="sample.angle" :phase="phase" :task="jobId" :shot="shot" @approved="approved = $event" />
+        <frameReview v-if="result" :key="jobId" :pictures="urls.filter((_, i) => i !== 1)" :depth="sample.depth" :image="result" :wide="sample.wide" :angle="sample.angle" :phase="phase" :task="jobId" :shot="shot" @approved="approved = $event" />
       </template>
       <template v-if="sample && models">
         <label>基础模型<select v-model="checkpoint" :disabled="pending"><option value="">请选择 SD 1.5 或 SDXL</option><option v-for="m in models.checkpoints" :key="m">{{ m }}</option></select></label>
@@ -42,7 +42,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, shallowRef } from "vue";
 import { ElButton, ElDialog } from "element-plus";
-import FrameReview from "./frameReview.vue";
+import frameReview from "./frameReview.vue";
 import { generateLocal, inspectLocal } from "./comfyDepth";
 type Sample = { motion?: string; angle: string; wide: boolean; frame: Blob; depth: Blob; prompt: string; width: number; height: number };
 const props = defineProps<{

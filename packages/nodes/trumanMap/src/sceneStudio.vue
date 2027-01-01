@@ -338,7 +338,7 @@
     <transition v-bind="panelTransition">
       <div v-if="dragOver" class="dropDirection">{{ assetDragMessage }}</div>
     </transition>
-    <DepthStudio ref="depthPanel" :count="exportShotCount" :canvas="!!exportCanvas" :capture="prepareDepthShot" :deliver="deliverDepthShot" />
+    <depthStudio ref="depthPanel" :count="exportShotCount" :canvas="!!exportCanvas" :capture="prepareDepthShot" :deliver="deliverDepthShot" />
     <el-dialog v-model="compareVisible" class="takeCompareDialog" title="镜头 take 对比" width="min(1100px, calc(100vw - 32px))" appendToBody destroy-on-close @closed="clearCompareFrames">
       <p v-if="compareLoading" class="takeCompareHint">正在按当前播放位置渲染各 take 画面…</p>
       <div v-else class="takeCompareGrid">
@@ -396,7 +396,7 @@ import { cameraTrackSchema, splitCameraShot, type CameraShot, getShotKeyValues, 
 import type { TimelineFolder } from "./sceneDocument";
 import { agentTouchedObjectIds, mergeSceneEdits } from "./sceneMerge";
 import { parallelMove, planReveal } from "./revealMotion";
-import DepthStudio from "./depthStudio.vue";
+import depthStudio from "./depthStudio.vue";
 import performanceTimeline, { type TimelineItem } from "./performanceTimeline.vue";
 import { getPerformanceDefaultSpeed, getPerformanceEventDuration, getPerformanceObjectIds, getPerformancePointArrival, getPerformanceSegmentLength, getPerformanceSegmentDuration, getPerformanceTracks, insertPerformancePoint, mergePerformanceTracks, type PerformancePoint, type PerformanceTrack } from "./performanceDocument";
 import { disableDependentPerformanceClips, findClipRoutePoint, getClipRoute, getClipRouteEventText, getClipRouteSpeed, getClipRouteTiming, getPerformanceClips, insertClipRouteSegmentPoint, materializePerformanceTrack, moveClipRoutePoint, removeClipRoutePoint, setClipRouteArrival, setClipRouteDwell, setClipRouteEventText, setClipRouteFollowLine, setClipRouteSpeed, splitPerformanceClip, type PerformanceClip } from "./performanceClips";
@@ -2046,7 +2046,7 @@ async function captureProgramShot(index: number, segment: { start: number; end: 
   await (settle ? new Promise(resolve => setTimeout(resolve, 120)) : yieldToBrowser());
   const camera = cameras.find(item => item.id === segment.cameraId)!;
   const shot = getCameraShotAt(camera, sampleTime);
-  const pose = viewport!.getCameraPose(camera.id) ?? shot?.frame ?? camera.frame;
+  const pose = viewport!.getCameraPose(camera.id, sampleTime) ?? shot?.frame ?? camera.frame;
   const tracked = (shot?.track ?? camera.track)?.objectId;
   // 入画人物按此刻的真实位置（走动中的人取演绎位置）算，脸部约1.5米高。
   const people = props.modelValue.objects.filter(object => object.visible && /person/i.test(object.asset.shape ?? "")).map(object => { const at = viewport!.getSubjectPosition({ objectId: object.id, mode: "aim" }) ?? { ...object.position, y: object.position.y + 1.5 }; return { id: object.id, name: object.name, at }; });
@@ -2551,7 +2551,7 @@ function setCurrentShotTakeName(name: string) {
   if (!camera || !editTake.value) return;
   updateShotTake(camera.id, shot => setShotTakeName(shot, name));
 }
-const depthPanel = ref<InstanceType<typeof DepthStudio>>();
+const depthPanel = ref<InstanceType<typeof depthStudio>>();
 async function prepareDepthShot(number: number, firstFrame: boolean) {
   if (locked.value || !viewport || disposed) throw Error("请等待场景就绪");
   const plan = programShots();

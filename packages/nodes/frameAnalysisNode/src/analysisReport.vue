@@ -68,7 +68,7 @@
           </div>
         </el-tab-pane>
         <el-tab-pane v-if="result.scenes[0]?.motion" name="quality" label="成片质检">
-          <QualityPanel :key="result.manifest" :result="result" @inspect="inspectQualityShot" />
+          <qualityPanel :key="result.manifest" :result="result" @inspect="inspectQualityShot" />
         </el-tab-pane>
         <el-tab-pane v-if="result.overview" label="整段分析" name="overview">
           <el-scrollbar height="min(56vh, 540px)">
@@ -99,7 +99,7 @@ import { IconClock, IconDownload, IconMovie, IconSparkles, IconWaveSine } from "
 import { useNodeFiles } from "@toonflow/nodes-scaffold/workspaceFiles";
 import type { NodeMediaValue } from "@toonflow/nodes-scaffold/values";
 import type { AnalysisResult } from "./videoAnalysis";
-import QualityPanel from "./qualityPanel.vue";
+import qualityPanel from "./qualityPanel.vue";
 import { formatSceneTime } from "./resultNodes";
 
 const props = defineProps<{ result: AnalysisResult }>();

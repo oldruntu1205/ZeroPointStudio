@@ -1828,8 +1828,10 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     if (!drag?.moved) { if (value) cameraOverrides.set(id, value); else cameraOverrides.delete(id); }
     invalidate();
   }
-  function getCameraPose(id: string): CameraFraming | undefined {
+  function getCameraPose(id: string, filmTime?: number): CameraFraming | undefined {
     const value = document.cameras?.find(item => item.id === id);
+    // 导出按成片时间取样，避免编辑临时机位和世界时钟舍入改变首帧。
+    if (filmTime !== undefined) return value ? getFilmPose(value, { ...getFilmClock(), time: filmTime }) : undefined;
     const pose = value ? getEffectivePose(value, getFilmClock()) : cameraOverrides.get(id);
     return pose && { ...pose, position: { ...pose.position }, target: { ...pose.target } };
   }

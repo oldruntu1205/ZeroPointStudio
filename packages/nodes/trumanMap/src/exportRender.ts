@@ -23,7 +23,7 @@ export async function captureOverview(viewport: Viewport, scene: SceneDocument, 
   viewport.seekPerformance(plan.range.start + middle, "end");
   await viewport.whenReady();
   const camera = plan.cameras.find(item => item.id === first.cameraId);
-  const pose = camera && (viewport.getCameraPose(camera.id) ?? getCameraShotAt(camera, middle)?.frame ?? camera.frame);
+  const pose = camera && (viewport.getCameraPose(camera.id, middle) ?? getCameraShotAt(camera, middle)?.frame ?? camera.frame);
   const action: Vector3Value[] = [];
   for (const object of scene.objects) if (object.visible && isPerson(object.asset.shape)) action.push(viewport.getSubjectPosition({ objectId: object.id, mode: "aim" }) ?? object.position);
   for (const item of plan.cameras) for (const frame of [item.frame, ...(item.shots ?? []).map(shot => shot.frame)]) if (frame) action.push(frame.position, frame.target);
@@ -154,7 +154,7 @@ export async function renderProgramVideos(viewport: Viewport, plan: ProgramPlan,
       let label = "黑场", note = "";
       if (camera) {
         const shot = getCameraShotAt(camera, time);
-        const pose = viewport.getCameraPose(camera.id) ?? shot?.frame ?? camera.frame;
+        const pose = viewport.getCameraPose(camera.id, time) ?? shot?.frame ?? camera.frame;
         const shutterAngle = options.motionBlur ? Math.max(0, Math.min(360, shot?.frame.shutter ?? 180)) : 0;
         // ACT: 导出运动模糊用子帧累积（含人物/物体与机位运动），按快门角度决定曝光窗；1080p 最多4帧、720p最多6帧，不做实时预览。
         const samples = shutterAngle > 0 ? Math.max(2, Math.min(options.longEdge >= 1920 ? 4 : 6, Math.ceil(shutterAngle / 90) + 1)) : 1;
@@ -168,7 +168,7 @@ export async function renderProgramVideos(viewport: Viewport, plan: ProgramPlan,
             // 一个镜头内曝光，不跨越硬切。
             const sampleTime = Math.min(segment.end - 0.0001, Math.max(segment.start, time + offset));
             viewport.seekPerformance(range.start + sampleTime, "end");
-            const samplePose = viewport.getCameraPose(camera.id) ?? pose;
+            const samplePose = viewport.getCameraPose(camera.id, sampleTime) ?? pose;
             await viewport.captureCanvas(samplePose, options.longEdge, motionFrame, animationBase + sampleTime);
             frameContext.globalAlpha = sample === 0 ? 1 : 1 / (sample + 1);
             frameContext.drawImage(motionFrame, 0, 0, width, height);

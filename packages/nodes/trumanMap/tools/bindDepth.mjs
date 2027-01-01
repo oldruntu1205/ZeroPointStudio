@@ -1,5 +1,5 @@
 // Prepare a ComfyUI API prompt offline. No network calls, uploads or job submission.
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile } from "@toonflow/file";
 import { pathToFileURL } from "node:url";
 
 export function bindDepth(prompt, applyId, filename, expectedModel) {
@@ -22,7 +22,7 @@ export function bindDepth(prompt, applyId, filename, expectedModel) {
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [file, id, png, model, out] = process.argv.slice(2);
-  if (!out) throw Error("node tools/bindDepth.mjs api.json applyId depth.png modelName output.json");
+  if (!out) throw Error("bun tools/bindDepth.mjs api.json applyId depth.png modelName output.json");
   const result = bindDepth(JSON.parse(await readFile(file, "utf8")), id, png, model);
   await writeFile(out, JSON.stringify(result, null, 2) + "\n", { flag: "wx" });
 }
