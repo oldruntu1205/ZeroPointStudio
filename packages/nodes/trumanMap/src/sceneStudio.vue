@@ -619,8 +619,8 @@ function clearAudioTracks() {
   notice.value = translate("已清空预演音轨");
 }
 // ACT: 导出面板：勾选要导出的内容（每镜三样、整场五样），勾选和清晰度记在本机，下次打开还是这几项。
-const exportGroups: { name: string; perShot: boolean; keys: ExportItem[] }[] = markMessages([{ name: "每镜", perShot: true, keys: ["frames", "views", "clips"] }, { name: "整场", perShot: false, keys: ["overview", "script", "previs", "shotList", "edl", "subtitles", "manifest"] }]);
-const exportIcons = { frames: IconPhoto, views: IconLayoutGrid, clips: IconMovie, overview: IconMap, script: IconFileText, previs: IconVideo, shotList: IconTableExport, edl: IconCut, subtitles: IconFileText, manifest: IconTableExport } satisfies Record<ExportItem, unknown>;
+const exportGroups: { name: string; perShot: boolean; keys: ExportItem[] }[] = markMessages([{ name: "每镜", perShot: true, keys: ["frames", "depth", "views", "clips"] }, { name: "整场", perShot: false, keys: ["overview", "script", "previs", "shotList", "edl", "subtitles", "manifest"] }]);
+const exportIcons = { depth: IconPhoto, frames: IconPhoto, views: IconLayoutGrid, clips: IconMovie, overview: IconMap, script: IconFileText, previs: IconVideo, shotList: IconTableExport, edl: IconCut, subtitles: IconFileText, manifest: IconTableExport } satisfies Record<ExportItem, unknown>;
 const exportPicks = ref<ExportPicks>((() => {
   try {
     const saved = JSON.parse(localStorage.getItem("trumanMap.exportPicks") ?? "null") as Partial<ExportPicks> | null;
@@ -2034,7 +2034,7 @@ function programShots() {
   return { cameras, range, segments };
 }
 /** 定位到这一镜的中间时刻，按这台机位此刻的真实画面（含跟拍）截图，并算出入画人物。批量导出时（settle=false）不等主循环跑帧（批量期间主循环本来就停着），只让出一下主线程。 */
-async function captureProgramShot(index: number, segment: { start: number; end: number; cameraId: string }, cameras: SceneCamera[], rangeStart: number, width: number, settle = true) {
+async function captureProgramShot(index: number, segment: { start: number; end: number; cameraId: string }, cameras: SceneCamera[], rangeStart: number, width: number, settle = true, withDepth = false) {
   const middle = (segment.start + segment.end) / 2;
   viewport!.seekPerformance(rangeStart + middle, "start");
   viewport!.seekPerformance(rangeStart + middle, "end");
@@ -2047,13 +2047,17 @@ async function captureProgramShot(index: number, segment: { start: number; end: 
   // 入画人物按此刻的真实位置（走动中的人取演绎位置）算，脸部约1.5米高。
   const people = props.modelValue.objects.filter(object => object.visible && /person/i.test(object.asset.shape ?? "")).map(object => { const at = viewport!.getSubjectPosition({ objectId: object.id, mode: "aim" }) ?? { ...object.position, y: object.position.y + 1.5 }; return { id: object.id, name: object.name, at }; });
   const leads = new Set([...props.modelValue.objects.filter(object => object.asset.shape === "riggedPerson").map(object => object.id), ...cameras.flatMap(item => [item.track?.objectId, ...(item.shots ?? []).map(entry => entry.track?.objectId)]).filter((id): id is string => !!id)]);
-  const blob = await viewport!.capture(pose, width, "image/jpeg");
+  let depth: Blob | undefined;
+  const blob = withDepth
+    ? encodeCanvas(await viewport!.captureCanvas(pose, width, undefined, undefined, png => { depth = png; }), "image/jpeg", 0.85)
+    : await viewport!.capture(pose, width, "image/jpeg");
+  if (withDepth && !depth) throw new Error("深度图未生成");
   // 现场架机参数：机位离地高度（减去脚下地形）、到跟拍主体（没有就是注视点）的水平距离。
   const subjectAt = tracked ? viewport!.getSubjectPosition({ objectId: tracked, mode: "aim" }) ?? pose.target : pose.target;
   const cameraHeight = Math.round((pose.position.y - getTerrainHeight(props.modelValue.terrain, pose.position.x, pose.position.z)) * 10) / 10;
   const subjectDistance = Math.round(Math.hypot(subjectAt.x - pose.position.x, subjectAt.z - pose.position.z) * 10) / 10;
   const row: ShotListRow = { index: index + 1, camera, shot, start: segment.start, end: segment.end, focalLength: pose.focalLength, sensor: pose.sensor ?? "fullFrame", ...(pose.aperture !== undefined ? { aperture: pose.aperture, focusDistance: pose.focusDistance, focusObjectId: pose.focusObjectId, focusObject: pose.focusObjectId ? props.modelValue.objects.find(object => object.id === pose.focusObjectId)?.name : undefined } : {}), ...(pose.distortion !== undefined ? { distortion: pose.distortion } : {}), ...(pose.shutter !== undefined ? { shutter: pose.shutter } : {}), angle: describeCameraAngle(pose), cameraHeight, subjectDistance, subject: props.modelValue.objects.find(object => object.id === tracked)?.name, cast: castInFrame(pose, people, leads) };
-  return { row, blob, pose, subjectAt };
+  return { row, blob, pose, subjectAt, depth };
 }
 // ACT: 勾选式导出（右上角导出面板、外部总Agent的editorExport共用）：每镜的分镜图、场景四视图、白模视频，整场的场景微缩图、分镜脚本、预演小样、镜头表、剪辑表，一次导出。
 // 画布里图片、视频、脚本按镜分行建成节点（镜头表、剪辑表照常下载）；独立打开或点“下载”时打成一个ZIP（只有一个文件就直接下载）。
@@ -2156,9 +2160,9 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
   const controller = exportController = new AbortController();
   const signal = AbortSignal.any([operationController.signal, controller.signal]);
   // 工作量（按实测耗时估，一帧视频≈1）：微缩图4；每镜定位加关键帧3、四视图每张2、镜头表小图1.5；视频每帧1；交付每个文件0.5。
-  const shotPass = pick.has("frames") || pick.has("views") || pick.has("script") || pick.has("shotList") || pick.has("subtitles") || pick.has("manifest");
-  const outputCount = (pick.has("overview") ? 1 : 0) + (pick.has("frames") ? segments.length + 1 : 0) + (pick.has("views") ? segments.length : 0) + (pick.has("clips") ? segments.length : 0) + ["script", "previs", "shotList", "edl", "manifest"].filter(key => pick.has(key as ExportItem)).length + (pick.has("subtitles") ? 2 : 0);
-  const total = (pick.has("overview") ? 4 : 0) + (shotPass ? segments.length * (3 + (pick.has("views") ? 8 : 0) + (pick.has("shotList") ? 1.5 : 0)) : 0) + (videos ? countVideoFrames(plan, pick.has("previs"), videoFps.value) : 0) + outputCount * 0.5;
+  const shotPass = pick.has("frames") || pick.has("depth") || pick.has("views") || pick.has("script") || pick.has("shotList") || pick.has("subtitles") || pick.has("manifest");
+  const outputCount = (pick.has("overview") ? 1 : 0) + (pick.has("frames") ? segments.length + 1 : 0) + (pick.has("depth") ? segments.length : 0) + (pick.has("views") ? segments.length : 0) + (pick.has("clips") ? segments.length : 0) + ["script", "previs", "shotList", "edl", "manifest"].filter(key => pick.has(key as ExportItem)).length + (pick.has("subtitles") ? 2 : 0);
+  const total = (pick.has("overview") ? 4 : 0) + (shotPass ? segments.length * (3 + (pick.has("depth") ? 3 : 0) + (pick.has("views") ? 8 : 0) + (pick.has("shotList") ? 1.5 : 0)) : 0) + (videos ? countVideoFrames(plan, pick.has("previs"), videoFps.value) : 0) + outputCount * 0.5;
   exportState = { phase: "准备", done: 0, total, startedAt: performance.now() };
   exportProgress.value = { ...exportState };
   const fit = Math.min(288 / filmAspect, 162);
@@ -2169,7 +2173,7 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
   busy.value = translate("导出 0%");
   try {
     // 画布缺图片/视频节点插件时先报，别等整段渲染完才发现建不了节点。
-    target?.check({ image: pick.has("overview") || pick.has("frames") || pick.has("views"), video: videos });
+    target?.check({ image: pick.has("overview") || pick.has("frames") || pick.has("depth") || pick.has("views"), video: videos });
     // 按成片画幅出片：长边1280或1920（横屏1280×720、宽银幕1280×536、竖屏720×1280）。
     setFilmFormat(filmFormat.value);
     const date = new Date(), stamp = exportStamp(date), sceneName = fileSceneName(), info = sceneInfo();
@@ -2185,16 +2189,17 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
       await slice();
     }
     // 逐镜定位到镜头中间：关键帧、四视图、镜头表小图都在这一刻拍。
-    const shots: { row: ShotListRow; frame?: Blob; views?: Blob }[] = [];
+    const shots: { row: ShotListRow; frame?: Blob; depth?: Blob; views?: Blob }[] = [];
     if (shotPass) {
       for (const [index, segment] of segments.entries()) {
         signal.throwIfAborted();
         const at = t`第${index + 1}/${segments.length}镜`;
         advanceExport(t`${at} · 分镜图`, 0);
-        const { row, blob, pose, subjectAt } = await captureProgramShot(index, segment, cameras, range.start, width, false);
+        const { row, blob, pose, subjectAt, depth } = await captureProgramShot(index, segment, cameras, range.start, width, false, pick.has("depth"));
         showExportPreview(blob);
         advanceExport(t`${at} · 分镜图`, 3);
-        const shot: (typeof shots)[number] = { row, ...(pick.has("frames") ? { frame: blob } : {}) };
+        const shot: (typeof shots)[number] = { row, ...(depth ? { depth } : {}), ...(pick.has("frames") ? { frame: blob } : {}) };
+        if (depth) advanceExport(t`${at} · 深度图`, 3);
         if (pick.has("views")) {
           shot.views = await captureFourViews(view, props.modelValue, pose, subjectAt, width, { signal, step: async () => { advanceExport(t`${at} · 四视图`, 2); await slice(); } });
           showExportPreview(shot.views);
@@ -2256,10 +2261,11 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
           const shot = shots[index], clip = clips[index];
           return {
             ...(shot?.frame ? { frame: { file: jpeg(shot.frame, `第${index + 1}镜.jpg`), label: shotLabel(shot.row) } } : {}),
+            ...(shot?.depth ? { depth: { file: new File([shot.depth], `第${index + 1}镜-depth.png`, { type: "image/png" }), label: `第${index + 1}镜 · 深度图（近白远黑）` } } : {}),
             ...(shot?.views ? { views: { file: jpeg(shot.views, `第${index + 1}镜-四视图.jpg`), label: `第${index + 1}镜 · 四视图` } } : {}),
             ...(clip ? { clip: { file: clip, label: `第${index + 1}镜 · 白模视频 · ${(segment.end - segment.start).toFixed(1)}秒` } } : {}),
           };
-        }).filter(shot => shot.frame || shot.views || shot.clip),
+        }).filter(shot => shot.frame || shot.depth || shot.views || shot.clip),
       }, signal, () => advanceExport("在画布上建节点", 0.5));
       const extraFiles = [shotList, edl, ...subtitleFiles, manifest].filter((file): file is File => !!file);
       for (const file of extraFiles) deliverFile(file);
@@ -2282,6 +2288,7 @@ async function runExport(items: readonly ExportItem[], destination: ExportDestin
         const folder = `第${pad(index + 1)}镜`, shot = shots[index], clip = clips[index];
         return [
           ...(shot?.frame ? [{ path: `${folder}/分镜图.jpg`, file: new File([shot.frame], `${folder}-分镜图.jpg`, { type: "image/jpeg" }) }] : []),
+          ...(shot?.depth ? [{ path: `${folder}/depth.png`, file: new File([shot.depth], `${folder}-depth.png`, { type: "image/png" }) }] : []),
           ...(shot?.views ? [{ path: `${folder}/四视图.jpg`, file: new File([shot.views], `${folder}-四视图.jpg`, { type: "image/jpeg" }) }] : []),
           ...(clip ? [{ path: `${folder}/白模视频.${clip.name.split(".").pop()}`, file: new File([clip], `${folder}-白模视频.${clip.name.split(".").pop()}`, { type: clip.type }) }] : []),
         ];

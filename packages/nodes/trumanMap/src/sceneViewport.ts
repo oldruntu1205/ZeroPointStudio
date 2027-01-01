@@ -1,3 +1,5 @@
+import { validateDepthPixels } from "./depthControl";
+import { drawDepth } from "./depthPass";
 import {
   ACESFilmicToneMapping, AmbientLight, AxesHelper, Box3, Box3Helper, BoxGeometry, BufferGeometry,
   CapsuleGeometry, CanvasTexture, CircleGeometry, Color, ConeGeometry, CylinderGeometry, DirectionalLight, Euler, Float32BufferAttribute, Fog, Frustum,
@@ -4784,7 +4786,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   }
   const captureSize = new Vector2();
   // ACT: 预演小样逐帧用：画到给定画布上（不新建），animationSeconds 给定时动画时钟按它走（离线渲染每帧推进1/帧率秒，步态不随渲染快慢变）。
-  async function captureCanvas(framing?: CameraFraming, width = 960, target?: HTMLCanvasElement, animationSeconds?: number): Promise<HTMLCanvasElement> {
+  async function captureCanvas(framing?: CameraFraming, width = 960, target?: HTMLCanvasElement, animationSeconds?: number, depth?: (png: Blob) => void): Promise<HTMLCanvasElement> {
     do { await whenReady(); await waitForTerrainMaterial(); } while (pendingLoads.size);
     if (disposed || renderer.getContext().isContextLost()) throw new Error("场景渲染器已关闭或上下文已丢失，观察已取消");
     const batch = captureBatch;
@@ -4817,6 +4819,21 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
       renderScene(captureCamera);
       context.clearRect(0, 0, output.width, output.height);
       context.drawImage(canvas, 0, 0);
+      if (depth && framing) {
+        const target = framing.target;
+        const anchor = captureCamera.position.distanceTo(new Vector3(target.x, target.y, target.z));
+        const map = canvas.ownerDocument.createElement("canvas");
+        map.width = output.width; map.height = output.height;
+        const ctx = map.getContext("2d");
+        if (!ctx) throw new Error("无法创建深度图画布");
+        const optics = captureCamera.userData.optics as CameraOpticsSettings | undefined;
+        delete captureCamera.userData.optics;
+        drawDepth(renderer, captureCamera, map.width, map.height, anchor, opticsUnavailable ? 0 : optics?.distortion ?? 0, () => renderScene(captureCamera));
+        ctx.drawImage(canvas, 0, 0);
+        const pixels = ctx.getImageData(0, 0, map.width, map.height).data;
+        validateDepthPixels(pixels);
+        depth(encodeCanvas(map, "image/png"));
+      }
     } finally {
       worldLife.restore(lifeState);
       worldLifeClockJump = savedLifeClockJump;

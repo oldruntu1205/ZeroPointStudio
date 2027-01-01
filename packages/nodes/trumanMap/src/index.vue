@@ -58,7 +58,7 @@ const exportCanvas = {
     if (needs.video && !flow.nodeTypes?.value?.[videoNode]) throw new Error("请先启用视频节点插件，再把视频导出到画布（也可以点“下载”打包）");
   },
   async deliver(bundle: CanvasExportBundle, signal: AbortSignal, onNode?: () => void) {
-    exportCanvas.check({ image: !!(bundle.overview || bundle.sheet || bundle.shots.some(shot => shot.frame || shot.views)), video: !!(bundle.previs || bundle.shots.some(shot => shot.clip)) });
+    exportCanvas.check({ image: !!(bundle.overview || bundle.sheet || bundle.shots.some(shot => shot.frame || shot.depth || shot.views)), video: !!(bundle.previs || bundle.shots.some(shot => shot.clip)) });
     const targetFiles = files.getWorkspaceFiles();
     const gap = 24, image = { width: 240 * 16 / 9 + 18, height: 320 }, video = { width: 480, height: 340 }, text = { width: 360, height: 420 };
     const script = bundle.script && flow.nodeTypes?.value?.[textNode] ? bundle.script : undefined;
@@ -69,7 +69,7 @@ const exportCanvas = {
       ...(script ? [{ kind: "text" as const, size: text }] : []),
       ...(bundle.previs ? [{ kind: "video" as const, ...bundle.previs, size: video }] : []),
     ];
-    const columns = (["frame", "views", "clip"] as const).filter(key => bundle.shots.some(shot => shot[key]));
+    const columns = (["frame", "depth", "views", "clip"] as const).filter(key => bundle.shots.some(shot => shot[key]));
     const columnWidth = (key: (typeof columns)[number]) => key === "clip" ? video.width : image.width;
     const rowHeight = columns.includes("clip") ? video.height : image.height;
     const sideWidth = side.length ? Math.max(...side.map(item => item.size.width)) + gap * 2 : 0;
