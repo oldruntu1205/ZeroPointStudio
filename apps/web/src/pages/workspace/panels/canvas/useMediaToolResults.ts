@@ -1,12 +1,22 @@
-import { provide, shallowReactive } from "vue";
+import { provide, shallowReactive, toRaw } from "vue";
 import { isNode, type Edge, type Node, type useVueFlow } from "@vue-flow/core";
 import type { MediaToolResults, MediaToolResultState } from "@toonflow/node-shared/mediaTools";
+import { edgeRuntimeFields, nodeRuntimeFields, persistentFields } from "./canvasFields";
 
 export function useMediaToolResults(flow: ReturnType<typeof useVueFlow>) {
   const pending = shallowReactive(new Map<string, MediaToolResultState>());
-  const isPersistent = (element: Node | Edge) => isNode(element)
-    ? !pending.has(element.id)
-    : !pending.has(element.source) && !pending.has(element.target);
+  // 元素类型与端点不会变化，按原始对象判断：isNode 用 in 检查 position，会让计算属性在拖动中每次改位置都重算。
+  const isPersistent = (element: Node | Edge) => {
+    const raw = toRaw(element);
+    return isNode(raw) ? !pending.has(raw.id) : !pending.has(raw.source) && !pending.has(raw.target);
+  };
+
+  // 自动保存和协作比较只看文本：直接从原始对象序列化一次。
+  function serialize() {
+    const nodes = toRaw(flow.nodes.value).filter(isPersistent).map(node => persistentFields(node, nodeRuntimeFields));
+    const edges = toRaw(flow.edges.value).filter(isPersistent).map(edge => persistentFields(edge, edgeRuntimeFields));
+    return `${JSON.stringify({ toonflowCanvas: true, nodes, edges, viewport: toRaw(flow.viewport.value) }, null, 2)}\n`;
+  }
 
   function getSnapshot() {
     const snapshot = flow.toObject();
@@ -55,5 +65,5 @@ export function useMediaToolResults(flow: ReturnType<typeof useVueFlow>) {
     for (const state of new Set(pending.values())) state.cancel();
     results.discard([...pending.keys()]);
   }
-  return { pending, isPersistent, getSnapshot, cancelAll };
+  return { pending, isPersistent, serialize, getSnapshot, cancelAll };
 }

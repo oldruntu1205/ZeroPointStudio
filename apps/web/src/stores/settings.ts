@@ -21,6 +21,8 @@ let saveQueue = Promise.resolve();
 let applyingSettings = false;
 let multiTenantVersion = 0;
 let settingsRevision: number | undefined;
+let collabNameChannel: BroadcastChannel | undefined;
+let lastSavedCollabName = "";
 
 export const multiTenantEnabled = computed(() => settings.value.multiTenantEnabled === true);
 
@@ -80,6 +82,7 @@ export const generalSettings = computed(() => {
   }));
   return {
     nodeMenu: normalizeNodeMenu(general.nodeMenu),
+    collabName: typeof general.collabName === "string" ? general.collabName.trim() : "",
     agentNotificationsEnabled: general.agentNotificationsEnabled !== false,
     assetFoldersExpanded: general.assetFoldersExpanded === true,
     canvasLayoutMode: resolveCanvasLayout(general.canvasLayoutMode),
@@ -226,7 +229,35 @@ export async function loadSettings() {
   // 等初始化引发的监听执行完，再允许自动保存。
   await nextTick();
   settingsReady = true;
+  // 并排显示的单机窗口不一定重新获得焦点。只同步协作显示名，其他设置仍按各自窗口保存。
+  if (!publicWeb.value && typeof BroadcastChannel !== "undefined") {
+    collabNameChannel = new BroadcastChannel("toonflow.collabName");
+    collabNameChannel.onmessage = () => { void reloadCollabName(); };
+  }
+  lastSavedCollabName = collabNameOf(settings.value);
   void refreshToonflowProvider();
+}
+
+function collabNameOf(value: Record<string, unknown>) {
+  const general = value.general;
+  return typeof general === "object" && general !== null && !Array.isArray(general)
+    ? (typeof (general as Record<string, unknown>).collabName === "string" ? ((general as Record<string, unknown>).collabName as string).trim() : "")
+    : "";
+}
+
+// 另一窗口改了协作显示名，只回填这一项，避免覆盖本窗口正在编辑的其它设置。
+async function reloadCollabName() {
+  const { data } = await axios.get("/api/settings/get", { headers: { "Cache-Control": "no-cache", "x-toonflow-workspace": "1" } });
+  if (data.code !== 200 || !data.data || typeof data.data !== "object" || Array.isArray(data.data)) return;
+  const remote = collabNameOf(data.data as Record<string, unknown>);
+  if (remote === collabNameOf(settings.value)) return;
+  lastSavedCollabName = remote;
+  applyingSettings = true;
+  try {
+    const general = settings.value.general;
+    const current = general && typeof general === "object" && !Array.isArray(general) ? general as Record<string, unknown> : {};
+    settings.value = { ...settings.value, general: { ...current, collabName: remote } };
+  } finally { applyingSettings = false; }
 }
 
 export function saveSettings(update?: (current: Record<string, unknown>) => Record<string, unknown> | undefined, signal?: AbortSignal) {
@@ -273,6 +304,12 @@ export function saveSettings(update?: (current: Record<string, unknown>) => Reco
         else delete general.nodeMenu;
         settings.value = { ...settings.value, general };
       } finally { applyingSettings = false; }
+    }
+    // 协作显示名保存成功后通知并排窗口重读；未变化不打扰。
+    const savedCollabName = collabNameOf(settings.value);
+    if (collabNameChannel && savedCollabName !== lastSavedCollabName) {
+      lastSavedCollabName = savedCollabName;
+      collabNameChannel.postMessage(null);
     }
     const accountChanged = Object.hasOwn(savedPatch, "toonflowProvider") || Object.hasOwn(savedPatch, "toonflowAccount");
     if (accountChanged || Object.hasOwn(savedPatch, "customProviders")) invalidateNodeModels("language");

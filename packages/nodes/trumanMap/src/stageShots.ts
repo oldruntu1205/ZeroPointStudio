@@ -1,11 +1,11 @@
-import { Euler, Quaternion, Vector3 } from "three";
-import { applyTakeAngle, applyTakeMove, applyTakeSize, cameraAngleKinds, cameraMoveKinds, cameraTrackSchema, getTopShotFront, shotSizeKinds, updateCameraTake, type CameraFraming, type CameraTake, type CameraTracking, type FilmFormat, type SceneCamera } from "./cameraDocument";
+import { Euler, PerspectiveCamera, Quaternion, Vector3 } from "three";
+import { applyTakeAngle, applyTakeMove, applyTakeSize, cameraAngleKinds, cameraMoveKinds, cameraTrackSchema, filmFormats, getFilmFrameHeight, getTopShotFront, sampleCameraTake, setCameraTakePath, shotSizeKinds, updateCameraTake, type CameraFraming, type CameraShot, type CameraTake, type CameraTracking, type FilmFormat, type SceneCamera } from "./cameraDocument";
 import { getPerformanceClipDuration, getPerformanceClips } from "./performanceClips";
 import { getPerformanceTracks } from "./performanceDocument";
 import type { SceneDocument, SceneObject } from "./sceneDocument";
 import { estimateLineSeconds } from "./shotCoverage";
-import { isStageActor, resolveStageRef, stageLabels } from "./stageDirector";
-import { footprintOf, sightProbeFor, type StageGeometry } from "./stageSeats";
+import { isPersonShape, isStageActor, resolveStageRef, stageLabels } from "./stageDirector";
+import { createSightProbe, footprintOf, sightProbeFor, type StageGeometry } from "./stageSeats";
 
 /*
  * ACT: 导演工具·摆镜头（给弱模型用）：模型只说“拍谁、景别、角度、哪一侧、运镜”，机位坐标、焦段、跟踪点由这里算；
@@ -19,6 +19,8 @@ const dist = (a: P, b: P) => Math.hypot(a.x - b.x, a.z - b.z);
 const norm = (x: number, z: number): P => { const length = Math.hypot(x, z) || 1; return { x: x / length, z: z / length }; };
 const yawOf = (dir: P) => Math.atan2(dir.x, dir.z) * 180 / Math.PI;
 const dirOf = (yaw: number): P => ({ x: Math.sin(yaw * Math.PI / 180), z: Math.cos(yaw * Math.PI / 180) });
+// 点 p 在轴线 axis 的哪一侧（带符号的垂直距离）：给多主体取景维持 180° 轴线方向用。
+const sideOf = (axis: readonly [P, P], p: P) => ((axis[1].x - axis[0].x) * (p.z - axis[0].z) - (axis[1].z - axis[0].z) * (p.x - axis[0].x)) / Math.max(0.01, dist(axis[0], axis[1]));
 
 export type ProgramRow = { number: number; start: number; end: number; cameraId: string; shotId?: string; note?: string; lineTooLong?: boolean; crossesAxis?: boolean };
 type SizeKind = (typeof shotSizeKinds)[number];
@@ -49,17 +51,20 @@ export function parsePace(value?: number | string) {
 }
 
 /** 某人在成片某一刻大概站在哪、朝哪（按轨道片段估算，不跑导航）。 */
-export function stagePoseAt(document: SceneDocument, objectId: string, time: number): { at: P; y: number; facing: P; moving: boolean } | undefined {
+export function stagePoseAt(document: SceneDocument, objectId: string, time: number): { at: P; y: number; facing: P; moving: boolean; seated?: number } | undefined {
   const object = document.objects.find(item => item.id === objectId);
   if (!object) return undefined;
   const front = footprintOf(object.asset)?.front ?? { x: 0, z: 1 };
   const yaw0 = object.rotation.y + yawOf(front);
-  let at: P = { x: object.position.x, z: object.position.z }, facing = dirOf(yaw0), moving = false;
+  let at: P = { x: object.position.x, z: object.position.z }, facing = dirOf(yaw0), moving = false, seated = 0;
   const track = getPerformanceTracks(document.life, document.objects, document.objectGroups).find(item => item.objectId === objectId && item.enabled !== false);
-  if (!track) return { at, y: object.position.y, facing, moving };
+  if (!track) return { at, y: object.position.y, facing, moving, seated };
   for (const clip of getPerformanceClips(track, object).filter(clip => clip.enabled !== false).sort((a, b) => a.start - b.start)) {
     if (clip.start > time) break;
-    if (clip.kind === "move" && clip.points.length >= 2) {
+    if (clip.kind === "pose" && clip.animation?.match(/^cc0(SitIdle|SitDown|StandUp)$/)) {
+      const progress = Math.min(1, (time - clip.start) / getPerformanceClipDuration(clip));
+      seated = clip.animation === "cc0SitIdle" ? 1 : clip.animation === "cc0SitDown" ? progress : 1 - progress;
+    } else if (clip.kind === "move" && clip.points.length >= 2) {
       const progress = Math.max(0, Math.min(1, (time - clip.start) / Math.max(0.01, getPerformanceClipDuration(clip))));
       const points = clip.points.map(point => ({ x: point[0], z: point[2] }));
       const lengths = points.map((point, index) => index ? dist(points[index - 1]!, point) : 0);
@@ -89,7 +94,7 @@ export function stagePoseAt(document: SceneDocument, objectId: string, time: num
       moving = local < frames.at(-1)!.time && JSON.stringify(before.position) !== JSON.stringify(after.position);
     }
   }
-  return { at, y: object.position.y, facing, moving };
+  return { at, y: object.position.y, facing, moving, seated };
 }
 
 /** 关键帧旋转（XYZ欧拉角，度）让身体竖轴偏离竖直多少度。 */
@@ -330,7 +335,6 @@ export function planExplicitShots(document: SceneDocument, shots: readonly Stage
   const byKey = new Map<string, number>();
   // 180°轴线：这一镜开始时被拍的人和对手（过肩的对手，或离他最近的人）的连线；紧挨着的上一镜机位在哪一侧，新机位（没点名左右、背面的）就站哪一侧。
   // 按这一刻的实际站位算（人走动后初始站位的连线已经不准）。
-  const sideOf = (axis: readonly [P, P], p: P) => ((axis[1].x - axis[0].x) * (p.z - axis[0].z) - (axis[1].z - axis[0].z) * (p.x - axis[0].x)) / Math.max(0.01, dist(axis[0], axis[1]));
   const mirror = (axis: readonly [P, P], p: { x: number; y: number; z: number }) => {
     const [a, b] = axis, length = Math.max(0.01, dist(a, b)), ux = (b.x - a.x) / length, uz = (b.z - a.z) / length;
     const along = (p.x - a.x) * ux + (p.z - a.z) * uz, fx = a.x + ux * along, fz = a.z + uz * along;
@@ -482,4 +486,289 @@ export function editProgramShots(document: SceneDocument, program: readonly Prog
     if (changes.length) done.push(`第${edit.shot}镜：${changes.join("、")}`);
   }
   return { cameras: cameras.map(camera => cameraTrackSchema.parse({ ...camera, shots: camera.shots?.slice().sort((a, b) => a.start - b.start) })), notes, done };
+}
+// 主观镜头跟随观察者的实际头骨。镜头向视线前方离开头壳，保留眼下的手臂和近物。
+export function frameFirstPerson(document: SceneDocument, time: number, observer: SceneObject, focus?: SceneObject, hands = false): CameraTake {
+  const actor = stagePoseAt(document, observer.id, time)!;
+  const scale = observer.scale.y;
+  const head = new Vector3(actor.at.x, actor.y + (1.605 - (actor.seated ?? 0) * 0.42) * scale, actor.at.z);
+  const forward = new Vector3(actor.facing.x, 0, actor.facing.z);
+  const other = focus && stagePoseAt(document, focus.id, time);
+  const person = focus && isPersonShape(focus);
+  const aim = head.clone().addScaledVector(forward, (hands ? 0.37 : 3) * scale);
+  aim.y -= (hands ? 0.26 : 0.16) * scale;
+  const horizontal = other ? dist(actor.at, other.at) : 0;
+  if (focus && other && (person || horizontal > scale * 0.24)) {
+    const shape = !person && footprintOf(focus.asset);
+    const surface = shape && Math.max(shape.depth * focus.scale.z, shape.width * focus.scale.x) > 0.72 && other.y + shape.height * focus.scale.y < head.y;
+    const level = person ? 1.46 - (other.seated ?? 0) * 0.42 : shape ? shape.height * (surface ? 1 : 0.52) : 0.26;
+    aim.set(other.at.x, other.y + level * focus.scale.y, other.at.z);
+    const look = aim.clone().sub(head).setY(0);
+    if (look.lengthSq() > 0.01) forward.copy(look.normalize());
+  }
+  const eye = head.clone().addScaledVector(forward, scale * (hands ? 0.15 : 0.17));
+  eye.y += scale * 0.02;
+  if (eye.distanceToSquared(aim) < 0.01) aim.addScaledVector(forward, 0.48 * scale);
+  const xyz = (p: Vector3) => ({ x: p.x, y: p.y, z: p.z });
+  const frame = { position: xyz(eye), target: xyz(aim), focalLength: hands ? 15 : eye.distanceTo(aim) < 1.4 ? 20 : 27 };
+  if (focus && person && other?.moving && !actor.moving) {
+    return { frame, track: { objectId: focus.id, mode: "aim", point: { x: 0, y: -0.145, z: 0 }, smooth: 0.055, stabilize: 0.22 } };
+  }
+  const point = xyz(aim.clone().sub(head).divideScalar(scale));
+  return { frame, track: { objectId: observer.id, mode: "follow", point, smooth: 0, stabilize: 0.12 } };
+}
+
+// 物件必须与演员同时入画。保留前景肩部，观众能沿手势看到发现的东西，否则沿用表演镜。
+export function frameSightline(document: SceneDocument, time: number, actor: SceneObject, prop: SceneObject, sight: ReturnType<typeof createSightProbe>): CameraFraming | undefined {
+  const pose = stagePoseAt(document, actor.id, time);
+  const print = footprintOf(prop.asset);
+  if (!pose || pose.moving || !print || !prop.visible) return;
+  const aspect = filmFormats[document.film?.format ?? "16:9"];
+  const head = new Vector3(pose.at.x, pose.y + (1.59 - (pose.seated ?? 0) * 0.42) * actor.scale.y, pose.at.z);
+  const goal = new Vector3(prop.position.x, prop.position.y + print.height * prop.scale.y * 0.54, prop.position.z);
+  const forward = goal.clone().sub(head).setY(0);
+  const gap = forward.length();
+  if (gap < 3.6) return;
+  forward.normalize();
+  if (forward.x * pose.facing.x + forward.z * pose.facing.z < 0.46) return;
+  const right = new Vector3(-forward.z, 0, forward.x);
+  const others = document.objects.filter(o => o.id !== actor.id && o.visible && isPersonShape(o))
+    .map(o => stagePoseAt(document, o.id, time)!.at);
+  const focalLength = 38;
+  const half = getFilmFrameHeight(aspect) / (2 * focalLength);
+  const lens = new PerspectiveCamera(Math.atan(half) * 360 / Math.PI, aspect, 0.04, 1000);
+  for (const reach of [2.25, 1.65, 3.15]) for (const side of [1, -1]) {
+    const eye = head.clone().addScaledVector(forward, -reach).addScaledVector(right, side * half * aspect * reach * 0.94);
+    eye.y += 0.16;
+    const aim = eye.clone().lerp(goal, Math.min(0.8, reach * 3 / (gap + reach)));
+    aim.addScaledVector(right, -side * reach * half * aspect * 0.53);
+    lens.position.copy(eye);
+    lens.lookAt(aim);
+    lens.updateMatrixWorld();
+    const near = head.clone().project(lens), far = goal.clone().project(lens);
+    if (Math.abs(near.x) > 0.8 || Math.abs(near.y) > 0.68 || Math.abs(far.x) > 0.65 || Math.abs(near.x - far.x) < 0.38) continue;
+    if (others.some(p => {
+      const point = new Vector3(p.x, head.y, p.z).project(lens);
+      return Math.abs(point.z) < 1 && (Math.abs(point.x - far.x) < 0.22 || Math.abs(point.x - near.x) < 0.18 && point.z < near.z);
+    })) continue;
+    if (sight(head, eye) || sight(goal, eye, prop.id)) continue;
+    const point = (v: Vector3) => ({ x: v.x, y: v.y, z: v.z });
+    return { position: point(eye), target: point(aim), focalLength };
+  }
+}
+
+type FramingIntent = { size?: SizeKind; side?: string; follow?: boolean; neighbor?: CameraShot; keepAxis?: boolean; inHand?: string };
+
+// ACT: 取表演轨上七个时刻的实际站位。每个候选机位须同时容纳动作两端，且尽量让同框角色分开。
+// 取景在生成和改镜时一次算好。跳切、拖时间轴和导出都读普通可编辑机位，不依赖实时追目标。
+export function frameActors(document: SceneDocument, shot: Pick<CameraShot, "start" | "end">, ids: string[], intent: FramingIntent, sight: ReturnType<typeof createSightProbe>): CameraTake | undefined {
+  const actors = ids.map(id => document.objects.find(o => o.id === id && o.visible)).filter((o): o is SceneObject => !!o);
+  if (!actors.length) return;
+  const aspect = filmFormats[document.film?.format ?? "16:9"];
+  const props = new Map(actors.filter(o => !isPersonShape(o)).map(o => [o.id, footprintOf(o.asset)]));
+  const holder = intent.inHand && document.objects.find(o => o.id === intent.inHand);
+  const grip = holder ? stagePoseAt(document, holder.id, (shot.start + shot.end) / 2) : undefined;
+  const sampleAt = (t: number) => actors.map(actor => {
+    const pose = stagePoseAt(document, actor.id, shot.start + (shot.end - shot.start) * t)!;
+    const prop = props.get(actor.id);
+    const height = prop ? prop.height * actor.scale.y : (1.76 - (pose.seated ?? 0) * 0.42) * actor.scale.y;
+    const radius = prop ? Math.max(0.16, Math.hypot(prop.width * actor.scale.x, prop.depth * actor.scale.z) / 2) : 0;
+    if (prop && holder && grip) {
+      // 画幅覆盖支撑面到胸前的取放行程，视点偏到持物手一侧，避开桌沿。
+      const facing = dirOf(yawOf(grip.facing) - 56);
+      const upper = Math.max(pose.y + height, grip.y + holder.scale.y * 1.41 + height * 0.5);
+      return { ...pose.at, y: pose.y - 0.1, facing, height: upper - pose.y + 0.21,
+        radius: radius + 0.22 * holder.scale.y, propId: actor.id, t };
+    }
+    return { ...pose.at, y: pose.y, facing: pose.facing, height, radius, propId: prop ? actor.id : undefined, t };
+  });
+  const samples = [0, 0.15, 0.32, 0.5, 0.68, 0.85, 1].map(sampleAt);
+  const centers = samples.map(points => ({
+    x: points.reduce((n, p) => n + p.x, 0) / points.length, z: points.reduce((n, p) => n + p.z, 0) / points.length,
+  }));
+  const extra = document.objects.filter(o => o.visible && isPersonShape(o) && !ids.includes(o.id));
+  const midTime = (shot.start + shot.end) / 2;
+  const bystanders = extra.map(o => ({ id: o.id, ...stagePoseAt(document, o.id, midTime)!.at }));
+  const gestures = getPerformanceTracks(document.life, document.objects, document.objectGroups)
+    .filter(t => t.enabled !== false && ids.includes(t.objectId))
+    .flatMap(t => (t.clips ?? []).filter(c => c.kind === "pose" && c.enabled !== false && c.start < shot.end - 0.05 && c.start + getPerformanceClipDuration(c) > shot.start + 0.05)
+      .map(c => ({ name: c.name, actor: t.objectId, at: c.start + getPerformanceClipDuration(c) * 0.57 })));
+  const reach = gestures.find(step => /指向|伸手|推门|握手|拿起|放回/.test(step.name));
+  const reachHand = !!reach;
+  const handFacing = reach && stagePoseAt(document, reach.actor, Math.min(shot.end, Math.max(shot.start, reach.at)))?.facing;
+  const actions = gestures.map(step => step.name).join(" ");
+  const liftHand = /举手|挥臂|投掷/.test(actions);
+  const handDetail = /抬腕|挥手|拍手|抱拳|摊手|打拍子|抬手|收手|伏案查看|拿起|放回/.test(actions);
+  const bend = /鞠躬|弯腰|撑膝|喘气|起身|坐下|蹲下|探身/.test(actions);
+  const first = centers[0]!, last = centers.at(-1)!;
+  const insert = props.size === actors.length && actors.length === 1 && samples[0]![0]!.height < 0.6;
+  const follow = intent.follow !== false && dist(first, last) > (insert ? 1.12 : props.size === actors.length ? 4 : 1.15);
+  // 跟小物件时保留它在画面内的一段相对位移，观众才能看到运动方向和起止接触。
+  const fraction = follow ? insert ? 0.7 : 1 : 0;
+  const dx = fraction * (last.x - first.x), dz = fraction * (last.z - first.z);
+  const points = samples.flat();
+  const progress = (t: number) => insert ? t * t * (3 - 2 * t) : t;
+  // 远距离跟拍时固定七个时间点会跨过窄的前景。按最快的演员补查中途视线，不改变构图的权重。
+  const sightPoints = points.slice();
+  if (follow) for (const [i, group] of samples.slice(1).entries()) {
+    const before = samples[i]!;
+    const length = Math.max(...group.map((p, j) => dist(p, before[j]!)));
+    // ACT: 每段最多补五个时刻，限制多人、长路径的射线开销。
+    const steps = Math.min(6, Math.ceil(length / 0.32), Math.ceil((shot.end - shot.start) * (group[0]!.t - before[0]!.t) * 24));
+    for (let j = 1; j < steps; j++) sightPoints.push(...sampleAt(before[0]!.t + (group[0]!.t - before[0]!.t) * j / steps));
+  }
+  const middle = samples[3]!;
+  const anchor = { x: points.reduce((n, p) => n + p.x - progress(p.t) * dx, 0) / points.length,
+    z: points.reduce((n, p) => n + p.z - progress(p.t) * dz, 0) / points.length };
+  const size = intent.size ?? (follow ? "wide" : "medium");
+  const near = !props.size && !reachHand && !liftHand && !handDetail && !bend && (size === "close" || size === "closeUp");
+  const body = !!props.size || /脚尖轻推/.test(actions) || size === "wide" || size === "extremeWide";
+  const y = points.reduce((sum, p) => sum + p.y + (insert ? Math.max(0.21, p.height / 2) :
+    p.height * (near ? 0.855 : body ? 0.52 : liftHand || handDetail ? 0.77 : 0.71)), 0) / points.length;
+  const faces = reachHand ? samples[4]! : middle;
+  const face = faces.reduce((d, p) => ({ x: d.x + p.facing.x, z: d.z + p.facing.z }), { x: 0, z: 0 });
+  const pair = middle.length === 2 ? { x: middle[0]!.z - middle[1]!.z, z: middle[1]!.x - middle[0]!.x } : undefined;
+  if (pair && pair.z < 0) { pair.x *= -1; pair.z *= -1; }
+  const travelSide = insert && dist(first, last) > 0.25;
+  // 小件贴地移动的首尾要留出接触它的手脚。离地插入镜保持原来的细节大小。
+  const contact = travelSide && [samples[0]![0]!, samples.at(-1)![0]!].some(end => extra.some(actor => {
+    const pose = stagePoseAt(document, actor.id, end.t ? shot.end : shot.start)!;
+    return Math.abs(pose.y - end.y) < 0.34 && dist(pose.at, end) < 0.95 * actor.scale.y;
+  }));
+  const priorEye = intent.neighbor && sampleCameraTake(intent.neighbor, 1).position;
+  const sign = travelSide && priorEye && sideOf([first, last], priorEye) < 0 ? -1 : 1;
+  const direction = travelSide ? { x: sign * (first.z - last.z), z: sign * (last.x - first.x) }
+    : Math.hypot(face.x, face.z) > 0.45 ? face : pair ?? { x: 0, z: 1 };
+  const side = intent.side ?? "";
+  const active = middle[0]!;
+  const neighbor = intent.neighbor;
+  const priorIds = neighbor?.subjectIds ?? (neighbor?.track?.objectId ? [neighbor.track.objectId] : []);
+  const nearActors = bystanders.filter(p => dist(p, active) < 3.6).sort((a, b) => dist(a, active) - dist(b, active));
+  const other = nearActors.find(p => priorIds.includes(p.id)) ?? nearActors[0];
+  const partner = middle[1] ?? other;
+  const partnerId = actors[1]?.id ?? other?.id;
+  const relation = partner && partnerId && neighbor && (!follow && !side || intent.keepAxis) && priorIds.some(id => ids.includes(id) || id === partnerId);
+  // 轴线以切点两侧的实际站位为准，走位跨越、转场和明确的机位指令可重新建立画面方向。
+  let axisSign = 0;
+  if (relation && dist(active, partner!) > 0.35) {
+    const after = neighbor!.start >= shot.end - 0.01;
+    const time = after ? neighbor!.start : neighbor!.end;
+    const before = sampleCameraTake(neighbor!, after ? 0 : 1);
+    const a = stagePoseAt(document, actors[0]!.id, time)!.at;
+    const b = stagePoseAt(document, partnerId!, time)!.at;
+    const offset = sideOf([a, b], before.position);
+    if (Math.abs(offset) >= 0.22 && dist(a, b) > 0.35) axisSign = Math.sign(offset);
+  }
+  // 同向运动中有前后换位时，正面跟拍读不出谁在前。优先横向看运动，再用一点俯角分离远近两人。
+  const travelDir = norm(dx, dz);
+  const exchange = follow && !props.size && !/正面|背|后/.test(side) && actors.some((_, i) =>
+    actors.slice(i + 1).some((_, j) => {
+      const k = i + j + 1;
+      const along = (p: P) => p.x * travelDir.x + p.z * travelDir.z;
+      const change = samples.map(group => along(group[i]!) - along(group[k]!));
+      return Math.min(...change) < -0.12 && Math.max(...change) > 0.12 &&
+        [i, k].every(n => along(samples.at(-1)![n]!) - along(samples[0]![n]!) > 1.2);
+    }));
+  const offset = /背|后/.test(side) ? 180 : /左/.test(side) ? -64 : /右|侧/.test(side) ? 64 : 0;
+  const axis = yawOf(follow && !travelSide && (!side || exchange) ? travelDir : direction) + (exchange ? Math.sign(offset) * 90 : offset);
+  // 连续移动镜头沿用画面中的行进方向，避免换个机位后看成掉头。
+  let screenDirection = 0;
+  if (follow && !side && neighbor?.path && priorIds.some(id => ids.includes(id))) {
+    const before = sampleCameraTake(neighbor, 0), after = sampleCameraTake(neighbor, 1);
+    const aim = norm(after.position.x - after.target.x, after.position.z - after.target.z);
+    const travel = (after.position.x - before.position.x) * aim.z - (after.position.z - before.position.z) * aim.x;
+    if (Math.abs(travel) > 0.55) screenDirection = Math.sign(travel);
+  }
+  const height = getFilmFrameHeight(aspect);
+  const lenses = near ? [55, 42, 32, 24] : [38, 30, 24, 19];
+  const obstruction = (p: typeof points[number], camera: { x: number; y: number; z: number }) => {
+    const blockedAt = (level: number) => sight({ x: p.x, y: p.y + level * p.height, z: p.z }, camera, p.propId);
+    return (blockedAt(0.9) ? 12 : 0) + (!near && blockedAt(0.71) ? 6 : 0) + (follow && blockedAt(0.49) ? 2 : 0);
+  };
+  let best: CameraTake | undefined, score = Infinity, hidden = Infinity;
+  for (const turn of [0, -24, 24, -46, 46, -73, 73, -90, 90, -105, 105, 145, 180]) {
+    const dir = dirOf(axis + turn);
+    const right = (p: P) => p.x * dir.z - p.z * dir.x;
+    const depth = (p: P) => p.x * dir.x + p.z * dir.z;
+    // 对每一对人检查投影间距，三人以上不能只检查前两位。手势还要让动作方向与视线错开。
+    const overlaps = samples.map(group => {
+      let loss = 0;
+      for (const [i, a] of group.entries()) for (const b of group.slice(i + 1)) {
+        const gap = Math.min(0.59, dist(a, b) * 0.8);
+        const separation = Math.hypot(right(a) - right(b), exchange ? (depth(a) - depth(b)) * 0.47 : 0);
+        loss += Math.max(0, gap - separation);
+      }
+      return loss;
+    });
+    // 路过一瞬的交叉可以保留，长时间重合的轮廓从斜侧分开。
+    const overlap = Math.max(...overlaps) * 1.5 + overlaps.reduce((sum, v) => sum + v, 0) * 4.5 / samples.length;
+    const lateral = follow ? right({ x: dx, z: dz }) / Math.hypot(dx, dz) : 0;
+    const parallel = exchange ? Math.abs(depth(travelDir)) * 5
+      : follow && !side && actors.length > 1 ? Math.max(0, 0.76 - Math.abs(lateral)) * 2.6 : 0;
+    const reversal = Math.max(0, -lateral * screenDirection) * 3 + (travelSide && !side && Math.abs(turn) > 90 ? 5 : 0);
+    const backside = /后|背/.test(side) ? 0 : points.reduce((sum, p) => sum + (p.propId ? 0 : Math.max(0, -depth(p.facing) - 0.04)), 0) / samples.length;
+    const blocked = middle.some(p => bystanders.some(q => {
+      const offset = { x: q.x - p.x, z: q.z - p.z };
+      return Math.abs(right(offset)) < 0.47 && depth(offset) > 0 && depth(offset) < 3.6;
+    }));
+    const crossing = axisSign && partner ? Math.max(0, 0.17 - axisSign * (right(partner) - right(active))) : 0;
+    const foreshortening = reachHand || handDetail || bend ? Math.max(0, Math.abs(depth(handFacing ?? faces[0]!.facing)) - (reachHand ? 0.38 : 0.72)) : 0;
+    const travel = { x: last.x - first.x, z: last.z - first.z };
+    const foreshortenedPath = props.size && !side && dist(first, last) > 0.38 ? Math.max(0, 0.8 - Math.abs(right(travel)) / dist(first, last)) * 2 : 0;
+    const penalty = Math.abs(turn) / (side ? 44 : 105) + overlap + parallel + reversal + foreshortenedPath + backside * 2.3 + (blocked ? 4 : 0)
+      + Math.min(6, crossing * 9) + foreshortening * (reachHand ? 9 : 3.5);
+    if (penalty >= score) continue;
+    for (const [i, focalLength] of lenses.entries()) {
+      // 将每个角色头顶、肩宽、下边界分别投影到画幅，离镜头越近，留出的深度越大。
+      let reach = grip ? 1.06 : insert ? 1.55 : 0.65;
+      for (const p of points) {
+        const relative = { x: p.x - anchor.x - progress(p.t) * dx, z: p.z - anchor.z - progress(p.t) * dz };
+        const bottom = p.y + p.height * (near ? 0.68 : body ? -0.045 : handDetail ? 0.48 : 0.35);
+        const top = p.y + p.height * (liftHand ? 1.18 : 1.054);
+        const margin = size === "extremeWide" ? 1.55 : near ? 1.05 : 1.13;
+        const width = p.radius || (near ? 0.26 : reachHand || liftHand ? 0.76 : 0.4);
+        const radius = Math.max(Math.abs(y - bottom), top - y, (Math.abs(right(relative)) + width + (contact ? 0.49 : 0)) / aspect);
+        reach = Math.max(reach, depth(relative) + 2 * radius * margin * focalLength / height);
+      }
+      const aim = { ...anchor, y };
+      const shift = (p: typeof aim, t: number) => ({ x: p.x + t * dx, y: p.y, z: p.z + t * dz });
+      // 竖幅双人横排时常被过多地面淹没。比较不同斜侧机位的实际画面占比，保留足够表演面积。
+      const coverage = aspect < 1 && middle.length > 1 && !props.size && size !== "extremeWide"
+        ? Math.min(...middle.map(p => p.height * focalLength / (height * Math.max(0.1, reach - depth({ x: p.x - anchor.x - dx * p.t, z: p.z - anchor.z - dz * p.t }))))) : 1;
+      const value = penalty + i * 0.27 + Math.max(0, (body ? 0.48 : 0.64) - coverage) * 10;
+      if (value >= score) break;
+      // 低机位常能看见头而人物被桌台完全挡住。先测头、胸和走动时的髋部，再尝试提高机位。
+      const elevation = exchange ? reach * 0.54 : 0;
+      for (const lift of [0, 0.85, 1.55]) {
+        const cost = value + lift * 0.7;
+        if (cost >= score || lift && (near || reach < 1.6)) break;
+        const eye = { x: aim.x + dir.x * reach, y: y + (body ? 0.17 : 0.045) + elevation + lift, z: aim.z + dir.z * reach };
+        let obscured = 0;
+        for (const p of sightPoints) {
+          obscured += obstruction(p, shift(eye, progress(p.t)));
+          if (cost + obscured >= score) break;
+        }
+        if (cost + obscured >= score) continue;
+        const frame = { position: eye, target: aim, focalLength };
+        best = follow ? { ...setCameraTakePath({ frame }, [eye, shift(eye, 1)]), aimEnd: shift(aim, 1), easing: insert ? "smooth" : "linear" } : { frame };
+        hidden = obscured;
+        score = cost + obscured;
+      }
+      if (!hidden && score <= value) break;
+    }
+  }
+  if (follow && hidden > 0) {
+    // 随行机位缺少净空时，试用能交代同一路径的定机，不能以空镜换运动。
+    const stable = frameActors(document, shot, ids, { ...intent, follow: false, size: "wide" }, sight);
+    if (stable) {
+      let loss = 0;
+      for (const p of sightPoints) {
+        loss += obstruction(p, stable.frame.position);
+        if (loss >= hidden) break;
+      }
+      // 一瞬的腰部遮挡不足以放弃整段跟拍。
+      if (loss + 4 < hidden) return stable;
+    }
+  }
+  return best;
 }

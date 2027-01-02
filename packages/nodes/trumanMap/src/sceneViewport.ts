@@ -50,6 +50,7 @@ import { defaultAtmosphere, getObjectGravityEnabled, sharesSceneContent } from "
 import type {
   EditorTool, EditorView, SceneAnchor, SceneAsset, SceneDocument, SceneObject, SceneTerrain, SceneWeather, SceneTime, Vector3Value,
 } from "./sceneDocument";
+import { createStageLights, type LightPreview } from "./stageLights";
 
 export { disposeObject } from "./sceneResources";
 
@@ -566,6 +567,9 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
   sun.shadow.bias = -0.0001;
   sun.shadow.camera.updateProjectionMatrix();
   scene.add(sky, ambient, sun, sun.target);
+  // ACT: 舞台灯与环境太阳/环境光并存；编辑视口通过 lightEditing 套用选中引导/对比/试播，监看与导出始终用场景采样值。
+  const stageLights = createStageLights(scene, helpers);
+  let lightEditing: LightPreview | undefined;
   const terrainEnvSky = new Color(), terrainEnvGround = new Color(), terrainEnvSun = new Color();
   const terrainEnvSunDirection = new Vector3();
   const worldWeather = createWorldWeather();
@@ -3435,6 +3439,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     // ACT: 机位改动来自宿主刚提交的新文档，此前指定的画面和运镜预览都已过期，统一清掉，由宿主按新文档重新指定。
     if (camerasChanged) { cancelCameraDrag(); cameraOverrides.clear(); }
     document = value;
+    stageLights.sync(value.lights ?? [], lightEditing?.id);
     sceneCameras.sync(value.cameras ?? []);
     cameraSignature = nextCameraSignature;
     if (editedBefore && !value.cameras?.some(item => item.id === cameraEditingId)) { setCameraEditing(null); options.onCameraSelect?.(null); }
@@ -3738,6 +3743,12 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
       options.onError(error instanceof Error ? error.message : "地形绘制失败");
       return false;
     }
+  }
+
+  function setLightEditing(editor: LightPreview | undefined) {
+    lightEditing = editor;
+    // 选中变化立即刷新引导线；对比/试播由渲染循环的 apply(lightEditing) 每帧套用。
+    stageLights.sync(document.lights ?? [], editor?.id);
   }
 
   function setHelpersVisible(visible: boolean) {
@@ -4991,6 +5002,13 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     if (!interactive && time - ambientFrameTime < 13) { resetOpticsFrameMeasure(); return; }
     animationTime = time / 1000;
     if (animateWorld(animationTime)) dirty = true;
+    if (stageLights.animate(animationTime, id => {
+      const found = subjectGroup(id);
+      if (!found) return undefined;
+      found.group.updateWorldMatrix(true, false);
+      return toValue(new Vector3().setFromMatrixPosition(found.group.matrixWorld));
+    }, lightEditing)) dirty = true;
+    stageLights.apply(lightEditing);
     if (!dirty) { resetOpticsFrameMeasure(); return; }
     if (!interactive) ambientFrameTime = time;
     opticsUsedFrame = false;
@@ -5041,6 +5059,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     cancelObjectDrag();
     stopNavigation();
     renderer.setAnimationLoop(null);
+    stageLights.dispose();
     resizeObserver.disconnect();
     themeObserver.disconnect();
     canvas.removeEventListener("pointerdown", handlePointerDown, true);
@@ -5102,7 +5121,7 @@ export function createSceneViewport(canvas: HTMLCanvasElement, options: Viewport
     sync, setTool, setHelpersVisible, setObjectDragEnabled, setObjectDragMode, setObjectEditing, setTerrainBrush, cancelTerrainStroke, finishTerrainStroke, cancelObjectDrag, cancelFirstPersonLook, cancelBoxSelection, getObjectPlacements, getObjectHeight, getObjectHeightPerPixel, constrainTransform, setSceneAnchor, setNavigationEnabled, handleNavigationKey, select, selectObjects, selectTerrainTree, focus, focusObjects, focusTerrainTree, getBounds, whenReady, capture, captureCanvas, beginCaptureBatch, endCaptureBatch, getTerrainRenderQuality, dispose,
     getView: readView,
     getEditorView: readView,
-    setCamerasVisible, setCameraEditing, setCameraPose, getCameraPose, getProgramCameraId, setViewfinder, setMonitor, setFilmPreview, getFilmRange, getWorldSeconds, setCameraShotSelection, setCameraPathDrawing, pickTrackPoint, setCameraAnchorSelection, groundHeightAt, pickSceneObject, sightBlocked, surfaceColorAt, getSubjectPosition: resolveSubject,
+    setCamerasVisible, setCameraEditing, setCameraPose, getCameraPose, getProgramCameraId, setViewfinder, setMonitor, setFilmPreview, getFilmRange, getWorldSeconds, setCameraShotSelection, setCameraPathDrawing, pickTrackPoint, setCameraAnchorSelection, groundHeightAt, pickSceneObject, sightBlocked, surfaceColorAt, getSubjectPosition: resolveSubject, setLightEditing,
     getWorldHour,
     getWorldTime,
     seekPerformance, settleClock, restartPerformance, createStageProbe,

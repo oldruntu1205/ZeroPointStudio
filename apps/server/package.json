@@ -52,6 +52,7 @@
     "@toonflow/node-shared": "workspace:*",
     "@toonflow/node-video": "workspace:*",
     "@toonflow/providers": "workspace:*",
+    "@toonflow/panel-scaffold": "workspace:*",
     "@toonflow/plugin-server": "workspace:*",
     "@toonflow/teams-scaffold": "workspace:*",
     "@toonflow/tool-asset-operator": "workspace:*",

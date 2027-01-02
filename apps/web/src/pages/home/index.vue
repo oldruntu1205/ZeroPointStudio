@@ -1,5 +1,15 @@
 <template>
-  <div class="home" :class="{ sidebarCollapsed }" :inert="creating || opening || workspaceStore.projectLoadingVisible">
+  <div v-show="activePanelTab" class="panelWorkspaceHost">
+    <header class="panelWorkspaceBar">
+      <button type="button" class="panelHomeButton" title="返回首页" @click="returnHome">
+        <IconHome :size="16" aria-hidden="true" />
+        <span>返回首页</span>
+      </button>
+      <span class="panelWorkspaceTitle">{{ activePanelTab?.title }}</span>
+    </header>
+    <div ref="workspaceTarget" class="workspaceTarget"></div>
+  </div>
+  <div v-show="!activePanelTab" class="home" :class="{ sidebarCollapsed }" :inert="creating || opening || workspaceStore.projectLoadingVisible">
     <bg class="pageBackground" :scrollTop="backgroundScrollTop" />
     <aside id="homeSidebar" class="homeSidebar" aria-label="首页侧栏">
       <div class="sidebarHeader">
@@ -17,6 +27,14 @@
           <component :is="section.icon" :size="18" aria-hidden="true" />
           <span class="sidebarText">{{ translate(section.label) }}</span>
         </button>
+        <template v-if="homePanels.length">
+          <hr class="sidebarDivider" />
+          <span class="sidebarGroupTitle">拓展</span>
+          <button v-for="panel in homePanels" :key="panel.id" class="sidebarItem" :class="{ active: activeSection === panel.id }" type="button" :aria-current="activeSection === panel.id ? 'page' : undefined" :aria-label="panel.displayName" :title="panel.displayName" @click="showSection(panel.id)">
+            <component :is="IconPuzzle" :size="18" aria-hidden="true" />
+            <span class="sidebarText">{{ panel.displayName }}</span>
+          </button>
+        </template>
         <button v-if="currentUser?.role !== 'user'" class="sidebarItem" :class="{ active: activeSection === 'assets' }" type="button" :aria-current="activeSection === 'assets' ? 'page' : undefined" aria-label="素材库" title="素材库" @click="showSection('assets')">
           <icon-library-photo :size="18" aria-hidden="true" />
           <span class="sidebarText">素材库</span>
@@ -40,7 +58,7 @@
         </button>
       </nav>
       <div class="sidebarFooter">
-        <homeAccount :collapsed="sidebarCollapsed" @openSettings="settingsVisible = true" @openDeviceLink="mobileConnectVisible = true" />
+        <homeAccount :collapsed="sidebarCollapsed" @openSettings="settingsVisible = true" @openUpdate="updateVisible = true" @openDeviceLink="mobileConnectVisible = true" />
       </div>
     </aside>
     <el-scrollbar v-show="activeSection !== 'assets'" ref="pageScroll" class="pageScroll" @scroll="backgroundScrollTop = $event.scrollTop">
@@ -54,12 +72,16 @@
             <pluginMarket />
           </section>
           <trumanMapPage v-show="activeSection === 'trumanMap'" />
+          <panelPage v-for="panel in mountedPanels" :key="panel.id + panel.revision" :panel="panel"
+            :active="activeSection === panel.id" :workspaceTarget="workspaceTarget"
+            @back="activeSection !== panel.id && showSection(panel.id)" @close="activeSection === panel.id && showSection('home')" />
         </el-main>
       </div>
     </el-scrollbar>
     <!-- 素材库自带内部滚动，需要确定高度，所以与滚动区占同一格，而不放进滚动区。 -->
     <assetsPage v-if="currentUser?.role !== 'user'" v-show="activeSection === 'assets'" :active="activeSection === 'assets'" />
     <settings ref="settingsDialog" v-model="settingsVisible" />
+    <updateDialog v-model="updateVisible" />
     <mobileConnect v-if="!publicWeb" v-model="mobileConnectVisible" />
     <workspacePicker ref="relocationPicker" hideTrigger />
   </div>
@@ -68,16 +90,18 @@
 <script setup lang="ts">
 import { translate } from "@toonflow/i18n/vue";
 import axios from "axios";
-import { defineAsyncComponent, onUnmounted, provide, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onUnmounted, provide, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox, type ScrollbarInstance } from "element-plus";
-import { IconHome, IconFolder } from "@tabler/icons-vue";
+import { IconHome, IconFolder, IconPuzzle } from "@tabler/icons-vue";
 import logoUrl from "@toonflow/assets/logo.svg";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import { currentUser, publicWeb } from "@/stores/multiTenant";
+import { panelTabs, usePanelTabs } from "@/stores/panelWorkspaces";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { waitForControlValue } from "@/lib/mcpControl";
 import settings from "@/components/settings/index.vue";
+import updateDialog from "@/components/updateDialog/index.vue";
 import bg from "./bg.vue";
 import workspacePicker from "./workspacePicker.vue";
 import homeAccount from "./homeAccount.vue";
@@ -86,8 +110,10 @@ import projectsPage from "./pages/projects/index.vue";
 import manualPage from "./pages/manual/index.vue";
 import assetsPage from "./pages/assets/index.vue";
 import trumanMapPage from "./pages/trumanMap/index.vue";
+import { useHomePanels } from "./panels";
 
 const settingsVisible = ref(false);
+const updateVisible = ref(false);
 const settingsDialog = ref<InstanceType<typeof settings>>();
 provide("openSettingsPanel", (id: string) => settingsDialog.value?.openPanel(id));
 const mobileConnectVisible = ref(false);
@@ -101,12 +127,22 @@ const homeSections = [
 ];
 const mobileConnect = defineAsyncComponent(() => import("@/components/mobileConnect.vue"));
 const pluginMarket = defineAsyncComponent(() => import("@/components/settings/panels/pluginMarket/index.vue"));
+const panelPage = defineAsyncComponent(() => import("./panelPage.vue"));
 const router = useRouter();
 const pageLifetime = new AbortController();
 const creating = ref(false);
 const opening = ref(false);
 const relocationPicker = ref<InstanceType<typeof workspacePicker>>();
 const workspaceStore = useWorkspaceStore();
+const { activePanelTab } = usePanelTabs();
+const workspaceTarget = ref<HTMLElement>();
+const homePanels = useHomePanels(computed(() => true));
+const activePanel = computed(() => homePanels.value.find(panel => panel.id === activeSection.value));
+const mountedPanels = computed(() => homePanels.value.filter(panel =>
+  activeSection.value === panel.id || panelTabs.value.some(tab => tab.panelId === panel.id)));
+watch(activePanel, (panel, previous) => {
+  if (previous && !panel && activeSection.value === previous.id) showSection("home");
+});
 
 onUnmounted(() => {
   pageLifetime.abort();
@@ -128,6 +164,12 @@ watch(() => currentUser.value?.role, role => {
 function showSection(section: string) {
   activeSection.value = section;
   pageScroll.value?.setScrollTop(0);
+}
+
+async function returnHome() {
+  if (!activePanelTab.value) return;
+  showSection("home");
+  await router.push("/home");
 }
 
 async function enterWorkspace() {
@@ -190,6 +232,59 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
 </script>
 
 <style lang="scss" scoped>
+.panelWorkspaceHost {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--el-text-color-primary);
+  background: var(--el-bg-color);
+
+  .panelWorkspaceBar {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 10px;
+    min-height: 40px;
+    padding: 4px 12px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+
+    .panelHomeButton {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid transparent;
+      border-radius: var(--ui-radius, 6px);
+      background: transparent;
+      color: var(--el-text-color-regular);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+
+      &:hover { color: var(--el-color-primary); background: var(--el-fill-color-light); }
+      &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
+    }
+
+    .panelWorkspaceTitle {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--el-text-color-secondary);
+      font-size: 13px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .workspaceTarget {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
 .home {
   --sidebarWidth: 240px;
   --sidebarMotion: 220ms;
@@ -383,6 +478,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
     .sidebarNav, .sidebarFooter { display: flex; flex-direction: column; gap: 4px; }
     .sidebarNav {
       .sidebarDivider { margin: 12px 8px; border: 0; border-top: 1px solid var(--el-border-color-lighter); }
+      .sidebarGroupTitle { margin: 0 12px 4px; color: var(--el-text-color-secondary); font-size: 12px; }
     }
     .sidebarFooter { margin-top: auto; padding-top: 24px; }
 

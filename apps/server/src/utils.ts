@@ -23,6 +23,10 @@ import * as ai from "@/utils/ai";
 import * as plugins from "@/utils/plugins/tools";
 import * as nodePlugins from "@/utils/plugins/nodes";
 import * as extPlugins from "@/utils/plugins/ext";
+import * as panelPlugins from "@/utils/plugins/panels";
+import * as pluginDB from "@/utils/plugins/pluginDBAccess";
+import * as collab from "@/utils/collab";
+import * as pageEvents from "@/utils/pageEvents";
 import * as agent from "@/agent";
 import * as canvas from "@/agent/bridge/canvas";
 import * as question from "@/agent/bridge/question";
@@ -73,6 +77,10 @@ export default {
   plugins,
   nodePlugins,
   extPlugins,
+  panelPlugins,
+  pluginDB,
+  collab,
+  pageEvents,
   agent,
   canvas,
   question,

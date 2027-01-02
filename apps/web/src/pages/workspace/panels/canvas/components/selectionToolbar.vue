@@ -78,7 +78,7 @@ import {
   IconLayoutGrid, IconLayoutColumns, IconLayoutRows,
 } from "@tabler/icons-vue";
 import { useNodeEvent } from "@toonflow/nodes-scaffold/nodeEvent";
-import { finishGroupDrag, getSelectionRoots, getSelectionTree } from "../selectionNodes";
+import { finishGroupDrag, getSelectionRoots, getSelectionTree, selectionPadding, selectionTitleSpace } from "../selectionNodes";
 import { arrangeSelection, type ArrangeSelectionMode } from "../arrangeSelection";
 import { remapNodeReferences } from "../canvasFiles";
 
@@ -137,9 +137,10 @@ const selectionBounds = computed(() => getRectOfNodes(flow.getSelectedNodes.valu
 const toolbarStyle = computed(() => {
   const bounds = selectionBounds.value;
   const { x, y, zoom } = flow.viewport.value;
+  const gap = flow.nodesSelectionActive.value ? 8 + selectionPadding * zoom : 12;
   return {
     "--selectionCenter": `${x + (bounds.x + bounds.width / 2) * zoom}px`,
-    "--selectionTop": `${y + bounds.y * zoom - 12 - (hasGroup.value ? 30 * zoom : 0)}px`,
+    "--selectionTop": `${y + bounds.y * zoom - gap - selectionTitleSpace(flow.getSelectedNodes.value, zoom) * zoom}px`,
     "--canvasWidth": `${flow.dimensions.value.width}px`,
     "--canvasHeight": `${flow.dimensions.value.height}px`,
   };

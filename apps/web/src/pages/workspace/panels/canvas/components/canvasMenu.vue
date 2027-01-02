@@ -83,12 +83,13 @@ import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { getCanvasAssetDirectories, isCanvasFile } from "@/pages/workspace/canvasFile";
 import { findRemainingCanvas } from "../canvasFiles";
 import { providerBalances, refreshProviderBalance } from "@/lib/providerBilling";
-import { multiTenantEnabled, toonflowAccountToken } from "@/stores/settings";
+import { multiTenantEnabled, settingsStorage, toonflowAccountToken } from "@/stores/settings";
 import toonflowBalance from "./toonflowBalance.vue";
 
 const props = defineProps<{
   directory?: string;
   initialCanvasId?: string;
+  active?: boolean;
   activateCanvas?: (id: string, signal?: AbortSignal) => Promise<void>;
   flushSave: (action?: () => Promise<void>) => Promise<void>;
   getSnapshot: () => FlowExportObject;
@@ -116,6 +117,15 @@ const getRetainedNodes = inject<(id: string) => { id: string; data?: unknown }[]
 const performFileAction = inject<(directory: string, action: "copy" | "rename" | "move" | "delete", path: string, target?: string, entryType?: "canvas" | "directory") => Promise<void>>("performWorkspaceFileAction");
 const boundCanvas = shallowRef<Canvas>();
 const activeCanvasId = defineModel<string>("canvasId", { default: "" });
+function canvasSelectionKey(directory: string) { return `toonflow:canvasSelection:${directory}`; }
+function readSavedCanvasId(directory: string) {
+  try {
+    const saved = JSON.parse(settingsStorage.getItem(canvasSelectionKey(directory)) ?? "null");
+    return typeof saved === "string" ? saved : "";
+  } catch {
+    return "";
+  }
+}
 watch(canvases, () => {
   if (boundCanvas.value) activeCanvasId.value = canvases.value.includes(boundCanvas.value) ? boundCanvas.value.id : "";
 }, { flush: "sync" });
@@ -301,11 +311,19 @@ watch(() => props.directory, async (directory, _previous, onCleanup) => {
     editingId.value = null;
     renameError.value = "";
     if (!directory) return;
+    const savedCanvasId = readSavedCanvasId(directory);
     if (props.initialCanvasId) {
       await applyCanvas(props.initialCanvasId, directory);
       return;
     }
     await loadDirectory("");
+    // ACT: 上次选中的画布可能在子文件夹中；只按需加载其所在目录，失败时回退到原有默认选择。
+    if (savedCanvasId && !canvases.value.some(canvas => canvas.id === savedCanvasId)) {
+      const savedParent = parentPath(savedCanvasId);
+      if (savedParent) {
+        try { await loadDirectory(savedParent); } catch { /* 旧选择已失效时继续使用默认画布。 */ }
+      }
+    }
     // ACT: 根目录无画布时逐层查找，找到即停止；其余目录仍按需加载。
     for (let index = 0; !canvases.value.length && index < folders.value.length; index++) {
       await loadDirectory(folders.value[index]!.path);
@@ -330,7 +348,8 @@ watch(() => props.directory, async (directory, _previous, onCleanup) => {
       }
     }
     if (cancelled) return;
-    if (canvases.value[0]) await applyCanvas(canvases.value[0].id, directory, controller.signal);
+    const initialCanvas = canvases.value.find(canvas => canvas.id === savedCanvasId) ?? canvases.value[0];
+    if (initialCanvas) await applyCanvas(initialCanvas.id, directory, controller.signal);
   } catch (err) {
     if (!cancelled) {
       loadError.value = errorMessage(err, "读取画布失败");
@@ -340,6 +359,12 @@ watch(() => props.directory, async (directory, _previous, onCleanup) => {
     if (!cancelled) { busy.value = false; initialized.value = true; }
   }
 }, { immediate: true });
+
+watch([() => props.active, activeCanvasId], ([active, canvasId]) => {
+  const directory = props.directory;
+  if (!active || !directory || !canvasId || boundCanvas.value?.id !== canvasId || !canvases.value.some(canvas => canvas.id === canvasId)) return;
+  settingsStorage.setItem(canvasSelectionKey(directory), JSON.stringify(canvasId));
+}, { flush: "post" });
 
 function errorMessage(err: unknown, fallback: string) {
   return axios.isAxiosError<{ message?: string }>(err) ? err.response?.data.message || fallback : err instanceof Error ? err.message : fallback;

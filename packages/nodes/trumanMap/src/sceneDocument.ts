@@ -6,6 +6,7 @@ export type { SceneCamera } from "./cameraDocument";
 
 export type Vector3Value = { x: number; y: number; z: number };
 export type SceneAnchor = { kind: "point"; position: Vector3Value } | { kind: "object"; objectId: string; position: Vector3Value };
+export const mannequinColors = { shell: "#f4f5f6", joint: "#acb3ba", mark: "#0a0c0e" } as const;
 export const primitiveShapes = ["box", "cuboid", "sphere", "cylinder", "cone", "frustum", "torus", "plane", "disc", "pyramid", "capsule", "person", "seatedPerson", "kneelingPerson", "riggedPerson", "backdrop"] as const;
 export type PrimitiveShape = typeof primitiveShapes[number];
 export type AssetCategory = "全部" | "自然" | "道具" | "建筑" | "基础" | "本地" | "生成";
@@ -16,6 +17,8 @@ export type AssetState = typeof assetStates[number];
 export const assetItemTypes = markMessages(["建筑", "家具", "交通", "灯具", "器物", "设施", "植物", "岩石", "构件", "人物", "动物", "食品", "服饰", "乐器", "运动用品", "电子设备"] as const);
 export type AssetItemType = typeof assetItemTypes[number];
 export const assetBlueprintPacks = ["architecture", "objects", "nature", "masterArchitecture", "masterObjects", "masterNature", "masterTransport"] as const;
+export const scriptLooks = ["cast", "woman", "mother", "scholar", "lead", "robe", "girl", "boy", "child"] as const;
+export type ScriptLook = typeof scriptLooks[number];
 export type SceneAsset = {
   id: string;
   name: string;
@@ -54,6 +57,7 @@ export type SceneObject = {
   scale: Vector3Value;
   color: string;
   visible: boolean;
+  scriptLook?: ScriptLook;
   height?: number;
   gravityEnabled?: boolean;
   navigation?: SceneNavigation;
@@ -85,6 +89,41 @@ export type SceneLighting = {
   exposure: number;
   weatherInfluence: number;
 };
+// ACT: 限制同时参与着色的灯数与阴影贴图开销。若要扩展大型布景，可按视距分配实时灯光预算。
+export const maxSceneLights = 8;
+// ACT: 限制每盏灯的手工关键帧数量，控制快照和撤销记录体积。高频变化由连续灯效生成。
+export const maxLightKeys = 128;
+export type SceneLightKey = {
+  id: string;
+  time: number;
+  position: Vector3Value;
+  target?: Vector3Value;
+  color: string;
+  intensity: number;
+};
+export type LightEffect = {
+  kind: "flicker" | "breathe" | "lightning";
+  period: number;
+  depth: number;
+  start: number;
+  loop: boolean;
+};
+export type SceneLight = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  color: string;
+  intensity: number;
+  effect?: LightEffect;
+  position: Vector3Value;
+  keys?: SceneLightKey[];
+  follow?: { objectId: string; mode: "aim" | "move"; origin: Vector3Value };
+} & (
+  | { kind: "point"; distance: number }
+  | { kind: "spot"; distance: number; angle: number; penumbra: number; target: Vector3Value; shadow: boolean }
+  | { kind: "directional"; target: Vector3Value }
+  | { kind: "area"; target: Vector3Value; width: number; height: number }
+);
 export type SceneTime = {
   date: string;
   hour: number;
@@ -149,6 +188,7 @@ export type SceneDocument = {
   terrain?: SceneTerrain;
   time?: SceneTime;
   weather?: SceneWeather;
+  lights?: SceneLight[];
   life?: SceneLife;
 };
 export type EditorTool = "select" | "translate" | "rotate" | "scale";

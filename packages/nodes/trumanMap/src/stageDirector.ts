@@ -180,7 +180,7 @@ function segmentBlocked(a: P, b: P, obstacles: readonly Obstacle[], extraBlocked
 // ---------- 动作词 ----------
 
 type Verb =
-  | { kind: "walk"; name: string; speed: number; crouch?: boolean; parkour?: boolean; vehicle?: boolean }
+  | { kind: "walk"; name: string; speed: number; crouch?: boolean; parkour?: boolean; vehicle?: boolean; backward?: boolean }
   | { kind: "exit"; name: string; speed: number }
   | { kind: "talk"; name: string }
   | { kind: "wait"; name: string }
@@ -316,7 +316,7 @@ export type StageActInput = {
 };
 type Step =
   | { kind: "walk"; start: number; duration: number; path: P[]; y: number; endY?: number; lift?: number; speed: number; verb: Extract<Verb, { kind: "walk" | "exit" }>; label: string }
-  | { kind: "pose"; start: number; duration: number; label: string; animation?: string; loop?: boolean; motion?: SkeletalMotion; base?: string; target?: string; state?: "sit" | "kneel" | "lie" | "crouch" | "fold" | "raise" | "cover"; viseme?: VisemeMode; expression?: FaceExpression; gazeTarget?: string }
+  | { kind: "pose"; start: number; duration: number; label: string; animation?: string; loop?: boolean; motion?: SkeletalMotion; base?: string; target?: string; state?: "sit" | "kneel" | "lie" | "crouch" | "fold" | "raise" | "cover"; viseme?: VisemeMode; expression?: FaceExpression; gazeTarget?: string; seatEnd?: P }
   | { kind: "turn"; start: number; duration: number; yaw: number; target?: string; label: string }
   | { kind: "effect"; start: number; duration: number; label: string; effect: "fire" | "smoke" | "explosion" };
 type Actor = {
@@ -1037,7 +1037,7 @@ function compileNavActor(actor: Actor, stageEnd: number, createId: () => string)
 }
 
 /** 直接控制：一段transform管位置和朝向（相对接受态、物体本地坐标），姿态片段管骨骼；姿态片段播完会保持，所以站着的空档补一段待机。 */
-function compileObjectActor(actor: Actor, helpers: { route: (from: P, to: P) => P[]; floorAt?: (p: P) => number; positionOf: (id: string) => P | undefined }, createId: () => string): PerformanceClip[] {
+export function compileObjectActor(actor: Pick<Actor, "object" | "steps" | "rig" | "startState">, helpers: { route: (from: P, to: P) => P[]; floorAt?: (p: P) => number; positionOf: (id: string) => P | undefined }, createId: () => string): PerformanceClip[] {
   const object = actor.object;
   const baseYaw = object.rotation.y;
   const base = { x: object.position.x, z: object.position.z };
@@ -1189,4 +1189,106 @@ export function diagnoseWalk(document: SceneDocument, from: { x: number; z: numb
     }
     return undefined;
   } finally { probe.dispose(); }
+}
+
+// —— 剧本导演（scriptDirector）依赖：脚本走位路由与寻路辅助。只增不改既有导演逻辑。 ——
+function isSetFloor(object: SceneObject) {
+  const tags = object.asset.tags;
+  if (tags?.[0] !== "referenceRoom" || !["platform", "road", "bridge", "box"].includes(tags[1] ?? "")) return false;
+  const shape = objectRect(object);
+  if (!shape || shape.height > 2.2 || Math.min(shape.rect.hw, shape.rect.hd) < 0.5) return false;
+  return tags[1] !== "box" || shape.rect.hw * shape.rect.hd >= 2;
+}
+
+function approachSpot(target: SceneObject, from: P, gap: number, free: (point: P, roomy: boolean) => boolean) {
+  const print = footprintOf(target.asset);
+  const rect = print ? rectFor(print, target.position.x, target.position.z, target.rotation.y, target.scale.x, target.scale.z) : { x: target.position.x, z: target.position.z, hw: 0.4, hd: 0.4, angle: 0 };
+  const ax = { x: Math.cos(rect.angle), z: -Math.sin(rect.angle) }, az = { x: Math.sin(rect.angle), z: Math.cos(rect.angle) };
+  for (const roomy of [true, false]) {
+    let best: { p: P; score: number } | undefined;
+    for (let step = 0; step < 16; step++) {
+      const angle = step * Math.PI / 8;
+      const dir = { x: Math.sin(angle), z: Math.cos(angle) };
+      const extent = rect.hw * Math.abs(dir.x * ax.x + dir.z * ax.z) + rect.hd * Math.abs(dir.x * az.x + dir.z * az.z);
+      const p = { x: r2(rect.x + dir.x * (extent + gap)), z: r2(rect.z + dir.z * (extent + gap)) };
+      if (!free(p, roomy)) continue;
+      const score = dist(p, from);
+      if (!best || score < best.score) best = { p, score };
+    }
+    if (best) return best.p;
+  }
+}
+
+/** 座位：椅子、凳子、沙发、条凳（长的按0.55米一个位子），朝向附近的桌子（没有桌子按素材正面）；有人坐着的位子跳过。 */
+function seatSpots(document: SceneDocument, seat: SceneObject, self: string, occupiedBy: ReadonlyMap<string, P>) {
+  const print = footprintOf(seat.asset);
+  if (!print) return [];
+  const width = print.width * seat.scale.x, depth = print.depth * seat.scale.z;
+  const turn = seat.rotation.y * Math.PI / 180;
+  const ax = { x: Math.cos(turn), z: -Math.sin(turn) }, az = { x: Math.sin(turn), z: Math.cos(turn) };
+  const long = width >= depth ? ax : az, length = Math.max(width, depth);
+  const places = length >= 0.9 && length >= Math.min(width, depth) * 1.6 ? Math.max(1, Math.floor((length - 0.4) / 0.55) + 1) : 1;
+  const offsets = Array.from({ length: places }, (_, index) => (index - (places - 1) / 2) * 0.55);
+  const table = document.objects.filter(object => object.visible && !isStageActor(object) && tablePattern.test(object.name + object.asset.name) && dist(object.position, seat.position) < 1.8).sort((a, b) => dist(a.position, seat.position) - dist(b.position, seat.position))[0];
+  const assetFront = { x: print.front.x * Math.cos(turn) + print.front.z * Math.sin(turn), z: -print.front.x * Math.sin(turn) + print.front.z * Math.cos(turn) };
+  const across = width >= depth ? az : ax;
+  let face = assetFront;
+  if (table && dist(table.position, seat.position) > 0.05) {
+    const toward = norm(table.position.x - seat.position.x, table.position.z - seat.position.z);
+    const sign = Math.sign(toward.x * across.x + toward.z * across.z) || 1;
+    face = places === 1 ? toward : { x: across.x * sign, z: across.z * sign };
+  }
+  return offsets.map(offset => ({ root: { x: r2(seat.position.x + long.x * offset + face.x * 0.04), z: r2(seat.position.z + long.z * offset + face.z * 0.04) }, face, table }))
+    .filter(spot => ![...occupiedBy].some(([id, other]) => id !== self && dist(other, spot.root) < 0.42));
+}
+
+export function scriptRoute(document: SceneDocument, landings?: ReadonlyMap<string, SceneObject["position"]>) {
+  const obstacles = collectObstacles(document);
+  const half = (document.terrain?.size ?? 80) / 2 - 0.5;
+  let decks: SurfaceProbe | undefined;
+  return {
+    floorAt(p: P) {
+      decks ??= surfaceProbeFor(document, { x: 0, z: 0 }, half + 1, undefined, isSetFloor);
+      const surface = decks.sample(p.x, p.z);
+      const terrain = getTerrainHeight(document.terrain, p.x, p.z);
+      return surface?.up ? Math.max(terrain, surface.top) : terrain;
+    },
+    path: (from: P, to: P) => gridPath(from, to, obstacles, half),
+    prop(name: string) {
+      const matches = document.objects.filter(o => o.visible && !isPersonShape(o) && !isEnvironment(o) && o.name === name);
+      if (matches.length > 1) throw new Error("本场多个物件同名，请在布景中分别命名：" + name);
+      return matches[0];
+    },
+    thing(name: string, from: P) {
+      const find = (text: string) => {
+        const object = resolveStageRef(document, text, { kind: "thing", near: from });
+        const position = object && landings?.get(object.id);
+        return position && object ? { ...object, position } : object;
+      };
+      const exact = find(name);
+      if (exact) return exact;
+      const noun = name.replace(/(?:的)?(?:前方|后方|旁边|边上|跟前|左侧|右侧|对面|附近|前面|后面|上方|下方|前|后|旁|边|外|内|口|上|下)$/, "")
+        .replace(/([桌椅凳柜架台箱])子$/, "$1");
+      const type = noun.match(/[门窗桌椅凳柜架床梯灯台屏]$/)?.[0];
+      return (noun && noun !== name ? find(noun) : undefined) ?? (type && type !== noun ? find(type) : undefined);
+    },
+    approach: (target: SceneObject, from: P) => isSetFloor(target) ? target.position : approachSpot(target, from, 0.47, (p, roomy) =>
+      Math.max(Math.abs(p.x), Math.abs(p.z)) < half && !blockedAt(obstacles, p, roomy ? 0.4 : 0.22)),
+    seat(from: P, self: string, occupied: ReadonlyMap<string, P>, target?: SceneObject) {
+      const seats = document.objects.filter(o => o.visible && !isStageActor(o) && seatPattern.test(o.name + o.asset.name) && !isEnvironment(o));
+      const near = target?.position ?? from;
+      const seat = seats.filter(o => dist(o.position, near) < 7 && (!target || !seats.includes(target) || o === target))
+        .flatMap(o => seatSpots(document, o, self, occupied))
+        .sort((a, b) => dist(a.root, near) - dist(b.root, near))[0];
+      if (!seat) return;
+      const step = 0.49 * (document.objects.find(o => o.id === self)?.scale.y ?? 1);
+      for (const turn of [0, 30, -30, 60, -60, 85, -85]) {
+        const dir = dirOf(yawOf(seat.face) + turn);
+        const point = { x: seat.root.x + dir.x * step, z: seat.root.z + dir.z * step };
+        if (!blockedAt(obstacles, point, 0.145) && ![...occupied].some(([id, p]) => id !== self && dist(point, p) < 0.48)) return { ...seat, standing: point };
+      }
+      return { ...seat, standing: seat.root };
+    },
+    open: (from: P, to: P) => Math.max(Math.abs(to.x), Math.abs(to.z)) < half && !blockedAt(obstacles, to, 0.3) && !segmentBlocked(from, to, obstacles),
+  };
 }

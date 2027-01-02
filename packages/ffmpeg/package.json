@@ -9,6 +9,7 @@
     "./browser": "./src/browser.ts",
     "./remote": "./src/remote.ts",
     "./runtime": "./src/runtime.ts",
+    "./videoTrim": "./src/videoTrim.ts",
     "./worker": "./src/ffmpegWorker.ts"
   },
   "scripts": {

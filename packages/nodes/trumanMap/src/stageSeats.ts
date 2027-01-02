@@ -192,7 +192,7 @@ export function createSightProbe(document: SceneDocument) {
   });
   const ray = new Raycaster();
   const from = new Vector3(), direction = new Vector3();
-  return (aim: { x: number; y: number; z: number }, camera: { x: number; y: number; z: number }) => {
+  return (aim: { x: number; y: number; z: number }, camera: { x: number; y: number; z: number }, ignoreId?: string) => {
     direction.set(camera.x - aim.x, camera.y - aim.y, camera.z - aim.z);
     const length = direction.length();
     if (length < 0.05) return false;
@@ -200,7 +200,7 @@ export function createSightProbe(document: SceneDocument) {
     const middle = { x: (aim.x + camera.x) / 2, z: (aim.z + camera.z) / 2, hw: Math.abs(camera.x - aim.x) / 2 + 0.1, hd: Math.abs(camera.z - aim.z) / 2 + 0.1, angle: 0 };
     const groups: Object3D[] = [];
     for (const candidate of candidates) {
-      if (!rectsOverlap(candidate.rect, middle)) continue;
+      if (candidate.object.id === ignoreId || !rectsOverlap(candidate.rect, middle)) continue;
       if (candidate.group === undefined) candidate.group = buildGroup(document, candidate.object) ?? null;
       if (candidate.group) groups.push(candidate.group);
     }

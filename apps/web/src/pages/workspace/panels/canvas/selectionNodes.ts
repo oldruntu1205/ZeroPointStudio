@@ -1,4 +1,41 @@
-import type { GraphNode } from "@vue-flow/core";
+import type { GraphNode, Node } from "@vue-flow/core";
+
+// 选区外框与节点之间的画布距离，连线按钮和工具栏共用此基准。
+export const selectionPadding = 12;
+
+// 缩小画布时让选中的分组标题保持约 10px，限制极小缩放下的外扩。
+export function groupTitleScale(zoom: number) {
+  return Math.min(3, Math.max(1, 10 / (12 * zoom)));
+}
+
+// 协作合并和撤销快照都可能只保留分组的子节点。沿旧父链换算到仍存在的最近祖先。
+export function promoteChild(node: Node, findNode: (id: string) => GraphNode | undefined, kept: (id: string) => boolean) {
+  const position = { ...node.position };
+  let parent = node.parentNode;
+  const visited = new Set([node.id]);
+  while (parent && !kept(parent) && !visited.has(parent)) {
+    const group: GraphNode | undefined = findNode(parent);
+    if (!group) break;
+    visited.add(parent);
+    position.x += group.position.x;
+    position.y += group.position.y;
+    parent = group.parentNode;
+  }
+  return { position, parentNode: parent && !visited.has(parent) && kept(parent) ? parent : undefined, extent: undefined, expandParent: false };
+}
+
+// 标题高 22px，距组框 8px。只补上超出选区顶部的部分。
+export function selectionTitleSpace(nodes: GraphNode[], zoom: number) {
+  if (!nodes.some(node => node.type === "canvasGroup")) return 0;
+  let top = Infinity;
+  let groupTop = Infinity;
+  for (const node of nodes) {
+    const y = node.computedPosition.y;
+    top = Math.min(top, y);
+    if (node.type === "canvasGroup") groupTop = Math.min(groupTop, y);
+  }
+  return Math.max(0, 8 + 22 * groupTitleScale(zoom) - (groupTop - top));
+}
 
 export function getSelectionRoots(selection: GraphNode[], nodes: GraphNode[]) {
   const selected = new Map(selection.map(node => [node.id, node]));

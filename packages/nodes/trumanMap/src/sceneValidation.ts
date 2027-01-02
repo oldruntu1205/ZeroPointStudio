@@ -1,5 +1,5 @@
 import { z } from "@toonflow/nodes-scaffold/runtime";
-import { assetThemes, assetStates, assetItemTypes, assetBlueprintPacks, primitiveShapes, type SceneDocument } from "./sceneDocument";
+import { assetThemes, assetStates, assetItemTypes, assetBlueprintPacks, primitiveShapes, maxSceneLights, maxLightKeys, scriptLooks, type SceneDocument } from "./sceneDocument";
 import { modelSchema } from "./modelGeometry";
 import { cameraTrackSchema } from "./cameraDocument";
 import { navigationSchema, sceneLifeSchema } from "./lifeDocument";
@@ -44,6 +44,41 @@ export const sceneLightingSchema = z.strictObject({
   exposure: z.number().finite().min(0.1).max(3).optional().describe("画面基础曝光倍数"),
   weatherInfluence: z.number().finite().min(0).max(1).optional().describe("天气对光照的影响程度，缺省1；0保留手动光照，雨雪雾本身仍生效"),
 });
+
+const sceneLightBase = z.strictObject({
+  id: identifier,
+  name: z.string().trim().min(1).max(60),
+  enabled: z.boolean(),
+  color,
+  intensity: z.number().finite().min(0).max(100),
+  effect: z.strictObject({
+    kind: z.enum(["flicker", "breathe", "lightning"]),
+    period: z.number().finite().min(0.1).max(60),
+    depth: z.number().finite().min(0).max(1),
+    start: z.number().finite().min(0),
+    loop: z.boolean(),
+  }).optional(),
+  position: vector,
+  keys: z.array(z.strictObject({
+    id: identifier,
+    time: z.number().finite().min(0).max(86400),
+    position: vector,
+    target: vector.optional(),
+    color,
+    intensity: z.number().finite().min(0).max(100),
+  })).max(maxLightKeys).optional(),
+  follow: z.strictObject({ objectId: identifier, mode: z.enum(["aim", "move"]), origin: vector }).optional(),
+});
+
+export const sceneLightSchema = z.discriminatedUnion("kind", [
+  sceneLightBase.extend({ kind: z.literal("point"), distance: z.number().finite().min(0).max(100) }),
+  sceneLightBase.extend({ kind: z.literal("spot"), distance: z.number().finite().min(0).max(100), angle: z.number().finite().min(1).max(180), penumbra: z.number().finite().min(0).max(1), target: vector, shadow: z.boolean() }),
+  sceneLightBase.extend({ kind: z.literal("directional"), target: vector }),
+  sceneLightBase.extend({ kind: z.literal("area"), target: vector, width: z.number().finite().min(0.1).max(100), height: z.number().finite().min(0.1).max(100) }),
+]);
+
+export const sceneLightsSchema = z.array(sceneLightSchema).max(maxSceneLights)
+  .refine(lights => new Set(lights.map(light => light.id)).size === lights.length, "灯光 ID 不能重复");
 
 export const sceneTimeSchema = z.strictObject({
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "日期须为 YYYY-MM-DD").refine(value => {
@@ -149,6 +184,8 @@ const documentSchema = z.strictObject({
     visible: z.boolean(),
     height: coordinate.optional(),
     gravityEnabled: z.boolean().optional(),
+    // ACT: 剧本导演归一身份后写入的关节人偶外形；只增可选字段，旧项目不受影响。
+    scriptLook: z.enum(scriptLooks).optional(),
     navigation: navigationSchema.optional(),
   })).refine(objects => new Set(objects.map(object => object.id)).size === objects.length, "场景物体 ID 不能重复"),
   objectGroups: z.array(z.strictObject({
@@ -174,6 +211,7 @@ const documentSchema = z.strictObject({
     })).max(8).optional(),
   }).optional(),
   atmosphere: sceneAtmosphereSchema.optional(),
+  lights: sceneLightsSchema.optional(),
   life: sceneLifeSchema.optional(),
   terrain: reuseValidated(z.strictObject({
     size: z.number().finite().min(worldSizeLimits.min).max(worldSizeLimits.max),

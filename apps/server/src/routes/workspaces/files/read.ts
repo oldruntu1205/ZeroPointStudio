@@ -29,7 +29,8 @@ export default router.get("/", validateFields({ directory: z.string().min(1).max
     } catch {
       throw Object.assign(new Error("文件不是受支持的 UTF-8 或带 BOM 的 UTF-16 文本，请先用原编辑器转换编码后再打开，原文件未修改"), { status: 415 });
     }
-    res.json(success({ text, encoding, revision: createHash("sha256").update(bytes).digest("hex") }));
+    res.json(success({ text, encoding, revision: createHash("sha256").update(bytes).digest("hex"),
+      identity: createHash("sha256").update(`${file.mtimeMs}:${file.size}`).digest("hex") }));
     return;
   }
   await sendFile(res, path, { dotfiles: "allow" }, err => { if (err) next(err); });

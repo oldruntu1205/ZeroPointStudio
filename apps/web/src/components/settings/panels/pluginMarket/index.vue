@@ -396,7 +396,10 @@ const tabs = {
 } as const;
 const activeTab = ref<keyof typeof tabs>("installed");
 // 二开：本部署未接入在线市场，移除「发现插件」页签（仅保留本地可见的页签）。
-const renderedTabs = computed(() => Object.fromEntries(Object.entries(tabs).filter(([key]) => key !== "discover")) as Record<string, string>);
+const renderedTabs = computed(() => {
+  const { discover, ...visible } = tabs;
+  return visible;
+});
 const isMarketTab = computed(() => activeTab.value === "discover");
 const marketPage = ref(1);
 const marketPageSize = 20;

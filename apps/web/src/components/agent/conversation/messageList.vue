@@ -1,7 +1,7 @@
 <template>
   <div class="messageViewport t-chat t-chat--normal">
     <div ref="messageList" class="messageList t-chat__list" role="region" aria-label="对话消息" tabindex="0">
-      <chat-item v-if="!messages.length && !disabled" role="assistant" variant="text">
+      <chat-item v-if="!hideWelcome && !messages.length && !disabled" role="assistant" variant="text">
         <template #content>
           <section class="welcomeMessage" aria-label="开始新对话">
             <div class="welcomeHeader">
@@ -55,7 +55,8 @@
                     </template>
                     <messageMarkdown v-if="!(part.collapsed ?? true)" :content="part.content" :streaming="!!item.streaming" :directory="directory" />
                   </chat-reasoning>
-                  <toolMessage v-else-if="part.type === 'tool' && !isBrowserTool(part.tool)" v-model:collapsed="part.collapsed" :tool="part.tool" :directory="directory" @copy="emit('copy', $event)" />
+                  <toolMessage v-else-if="part.type === 'tool' && !isBrowserTool(part.tool)" v-model:collapsed="part.collapsed" :tool="part.tool" :directory="directory"
+                    :panelTool="part.tool.name === panelTool?.name ? panelTool : undefined" :panelImages="panelImages(item, part.tool)" @copy="emit('copy', $event)" />
                   <messageMarkdown v-else-if="part.type === 'text' && part.content" :content="part.content" :streaming="!!item.streaming" :directory="directory" />
                 </template>
                 <attachmentList v-if="item.attachments?.length" :attachments="item.attachments" :directory="directory" />
@@ -102,11 +103,23 @@ import mentionContent from "../mentionContent.vue";
 import { mentionPlainText } from "../mentionText";
 import toolMessage from "../toolMessage.vue";
 import type { AgentMessage } from "../types";
+import type { PanelConversationTool } from "@toonflow/panel-scaffold/runtime";
 import "tdesign-vue-next/es/style/index.css";
 import "@tdesign-vue-next/chat/es/style/index.css";
 
-const props = defineProps<{ messages: AgentMessage[]; directory?: string; active: boolean; disabled: boolean; locked: boolean; busy: boolean; remoteRunning: boolean; compacting: boolean; editingId?: string; deletingId?: string; branchingId?: string; voiceActive: boolean }>();
+const props = defineProps<{ messages: AgentMessage[]; directory?: string; active: boolean; hideWelcome?: boolean; panelTool?: PanelConversationTool; panelToolActive?: boolean; disabled: boolean; locked: boolean; busy: boolean; remoteRunning: boolean; compacting: boolean; editingId?: string; deletingId?: string; branchingId?: string; voiceActive: boolean }>();
 const emit = defineEmits<{ fillPrompt: [prompt: string]; copy: [content: string]; edit: [message: AgentMessage]; branch: [message: AgentMessage]; delete: [message: AgentMessage]; cancelEdit: [] }>();
+
+function panelImages(message: AgentMessage, tool: AgentToolCall) {
+  if (!props.panelToolActive || tool.name !== props.panelTool?.name || tool.status !== "running" || !tool.question) return;
+  const source = message.replyTo ? props.messages.find(item => item.role === "user" && item.entryId === message.replyTo) : undefined;
+  return source?.attachments?.flatMap(({ file, path, name, mimeType }) => {
+    if (file || !mimeType.startsWith("image/") || /[:\\\0]/.test(path)) return [];
+    if (path.split("/").some(segment => !segment || segment === "." || segment === "..")) return [];
+    return [{ path, name, mimeType }];
+  }) ?? [];
+}
+
 const browserMessages = computed(() => {
   const groups = new Map<string, { id: string; tools: AgentToolCall[] }>();
   const taskIds = new Map<string, string>();

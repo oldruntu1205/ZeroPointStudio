@@ -5,7 +5,7 @@ import { useWorkspaceStore } from "@/stores/workspace";
 import { registerApiLanguage } from "@/lib/i18n";
 
 type WorkspaceEntry = { name: string; path: string; type: "file" | "directory" };
-export type TextSnapshot = { text: string; revision: string; encoding: "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be" };
+export type TextSnapshot = { text: string; revision: string; encoding: "utf-8" | "utf-8-bom" | "utf-16le" | "utf-16be"; identity?: string };
 const client = axios.create({ baseURL: "/api/workspaces/files", headers: { "x-toonflow-workspace": "1" } });
 registerApiLanguage(client);
 const fileUrls = new Map<string, { directory: string; path: string; url: Promise<string>; users: number }>();
@@ -118,10 +118,10 @@ export default function useWorkspaceFiles(directory?: MaybeRefOrGetter<string | 
     return data.data;
   }
 
-  async function writeTextSnapshot(path: string, text: string, snapshot: Pick<TextSnapshot, "revision" | "encoding">) {
+  async function writeTextSnapshot(path: string, text: string, snapshot: Pick<TextSnapshot, "revision" | "encoding" | "identity">) {
     const directory = getDirectory();
     const { data } = await client.put<{ data: { revision: string } }>("/write", text, {
-      params: { directory, path, expectedRevision: snapshot.revision, encoding: snapshot.encoding },
+      params: { directory, path, expectedRevision: snapshot.revision, expectedIdentity: snapshot.identity, encoding: snapshot.encoding },
       headers: { "Content-Type": "application/octet-stream" },
     });
     invalidateUrls(directory, path);
