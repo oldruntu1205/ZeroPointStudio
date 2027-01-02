@@ -9,7 +9,8 @@ export const desktopTarget = process.platform === "darwin" ? (process.arch === "
 
 export default {
   app: {
-    name: "toonflow",
+    // ACT: Windows 安装包与安装后的应用显示名使用 ZeroPointStudio；macOS/Linux 发布脚本与流程仍按 toonflow 命名，本次不改。
+    name: process.platform === "win32" ? "ZeroPointStudio" : "toonflow",
     identifier: "local.toonflow.desktop",
     version: process.env.appVersion ?? "1.3.1",
     urlSchemes: ["toonflow"],
