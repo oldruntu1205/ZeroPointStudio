@@ -118,12 +118,12 @@ function validTask(task: VideoTask) {
 function validSamples(shot: Shot) {
   const { samples } = shot;
   if (!Array.isArray(samples) || !samples.length || samples.length > 3) return false;
-  const first = samples[0]?.path;
-  if (!validText(first)) return false;
-  const folder = first.split("/")[1];
-  return uuid.test(folder) && samples.every((sample, index) => sample && Number.isFinite(sample.time)
-    && sample.time >= shot.start && sample.time < shot.end && (!index || sample.time > samples[index - 1].time)
-    && sample.path === `assets/${folder}/scene${shot.index}Frame${index + 1}.jpg`)
+  // 采样图由宿主拆镜写出，路径只需位于项目的 assets 下；不限定宿主内部的目录命名。
+  return samples.every((sample, index) => sample && typeof sample.path === "string"
+    && /^assets\/(?:[^\\/]+\/)*[^\\/]+\.(?:jpg|jpeg|png|webp)$/i.test(sample.path)
+    && sample.path.split("/").every(part => !!part && part !== "." && part !== "..")
+    && Number.isFinite(sample.time) && sample.time >= shot.start && sample.time < shot.end
+    && (!index || sample.time > samples[index - 1].time))
     && samples.some(sample => sample.path === shot.image);
 }
 

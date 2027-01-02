@@ -1,12 +1,23 @@
 import type { PanelFiles } from "@toonflow/panel-scaffold/runtime";
 
+const maxSourceBytes = 200 * 1024 * 1024;
 const maxAssetBytes = 100 * 1024 * 1024;
 
-export function sourcePath(file: File, maxSourceBytes = maxAssetBytes) {
+// 面板写文件要求父目录已存在；逐级创建，已存在的目录由 EEXIST 表示。
+export async function ensureFolder(files: PanelFiles, path: string) {
+  const parts = path.split("/");
+  for (let index = 1; index <= parts.length; index++) {
+    await files.mkdir(parts.slice(0, index).join("/")).catch(error => {
+      if ((error as { response?: { data?: { data?: { code?: string } } } })?.response?.data?.data?.code !== "EEXIST") throw error;
+    });
+  }
+}
+
+export function sourcePath(file: File, limitBytes = maxSourceBytes) {
   // 原片可以由宿主解码，不能用当前浏览器是否支持播放来限制 MOV、MKV 等输入。
   const extension = file instanceof File && /\.(mp4|m4v|mov|webm|mkv|avi|ts)$/i.exec(file.name)?.[1]?.toLowerCase();
   if (!extension || !file.size) throw new Error("请选择有效的 MP4、MOV、M4V、WebM、MKV、AVI 或 TS 视频");
-  if (file.size > maxSourceBytes) throw new Error(`原视频不能超过 ${maxSourceBytes / 1024 / 1024} MB`);
+  if (file.size > limitBytes) throw new Error(`原视频不能超过 ${limitBytes / 1024 / 1024} MB`);
   return "assets/source/" + crypto.randomUUID() + "." + extension;
 }
 
@@ -30,6 +41,7 @@ export async function saveReplacement(files: PanelFiles, file: File, signal: Abo
   } finally { URL.revokeObjectURL(url); }
   signal.throwIfAborted();
   const path = "assets/replacements/" + crypto.randomUUID() + "." + extension;
+  await ensureFolder(files, "assets/replacements");
   await files.write(path, file, true, signal);
   return path;
 }

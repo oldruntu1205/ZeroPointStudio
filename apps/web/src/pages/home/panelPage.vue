@@ -267,7 +267,7 @@ function providePanel(fixed?: PanelDirectory) {
     db, openWorkspace, closeWorkspace,
     files: { directory, directoryLabel, chooseDirectory, bindDirectory, getWorkspaceFiles, createDirectory: undefined },
     media: {
-      maxSourceBytes: 100 * 1024 * 1024,
+      maxSourceBytes: 200 * 1024 * 1024,
       maxComposeClips: 64,
       async analyzeVideo({ source, signal, onProgress }) {
         checkActive();

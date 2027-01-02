@@ -3,7 +3,7 @@ import { ElMessageBox } from "element-plus";
 import { usePanel, type PanelModelChoice } from "@toonflow/panel-scaffold/runtime";
 import { reversePrompt, isShotSettled, needsReverse, prepareShot, resolveModel, resumeShot, submitShot, type AnalysisCache, type PreparedShot, type VideoVersion } from "./generation";
 import { canUseImage, type ShotElement } from "./elements";
-import { saveReplacement, sourcePath } from "./replacement";
+import { ensureFolder, saveReplacement, sourcePath } from "./replacement";
 import { openDocument, type Manifest, type Shot } from "./projects";
 
 function message(cause: unknown) {
@@ -130,6 +130,7 @@ export function useRemake() {
       if (file) {
         const source = sourcePath(file, media?.maxSourceBytes);
         progress.value = "正在导入原视频";
+        await ensureFolder(workspace, "assets/source");
         await workspace.write(source, file, true, signal);
         signal.throwIfAborted();
         data.source = source;

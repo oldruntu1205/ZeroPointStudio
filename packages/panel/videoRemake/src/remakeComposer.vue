@@ -79,7 +79,7 @@ const emit = defineEmits<{
   change: [typing?: boolean]; flush: []; submit: []; files: [kind: UploadKind, files: File[]]; preview: [];
 }>();
 const { media } = usePanel();
-const maxMb = (media?.maxSourceBytes ?? 100 * 1024 * 1024) / 1024 / 1024;
+const maxMb = (media?.maxSourceBytes ?? 200 * 1024 * 1024) / 1024 / 1024;
 const sourcePicker = ref<HTMLInputElement>();
 const imagePicker = ref<HTMLInputElement>();
 const dragging = ref<UploadKind>();
