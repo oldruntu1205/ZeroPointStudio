@@ -164,6 +164,7 @@ async function start() {
       toolsRoot: resolve(PATHS.VIEWS_FOLDER, "../tools"),
       nodesRoot: resolve(PATHS.VIEWS_FOLDER, "../nodes"),
       extRoot: resolve(PATHS.VIEWS_FOLDER, "../ext"),
+      panelRoot: resolve(PATHS.VIEWS_FOLDER, "../panel"),
       skillsRoot: resolve(PATHS.VIEWS_FOLDER, "../skills"),
       // ACT: 暂不安装内置团队，随团队打包一同恢复。
       // agentsRoot: resolve(PATHS.VIEWS_FOLDER, "../agents"),

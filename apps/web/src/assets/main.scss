@@ -1,4 +1,6 @@
 html:root {
+  // ACT: 面板工作区沿用整页可用高度；目标没有上游的标题栏/缩放变量，直接按视口高度换算。
+  --appContentHeight: 100dvh;
   --ui-radius: 8px;
   --ui-radius-small: calc(var(--ui-radius) * 0.5);
   --ui-radius-large: calc(var(--ui-radius) * 1.5);

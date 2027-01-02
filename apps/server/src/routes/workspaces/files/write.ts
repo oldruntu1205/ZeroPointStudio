@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { readFile } from "@toonflow/file";
+import { lstat, readFile } from "@toonflow/file";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import u from "@/utils";
@@ -8,7 +8,7 @@ import { success } from "@/lib/responseFormat";
 
 const router = Router();
 
-export default router.put("/", validateFields({ directory: z.string().min(1).max(4096), path: z.string().max(4096), exclusive: z.enum(["true", "false"]).optional(), expectedRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(), encoding: z.enum(["utf-8", "utf-8-bom", "utf-16le", "utf-16be"]).optional() }, "query"), async (req, res) => {
+export default router.put("/", validateFields({ directory: z.string().min(1).max(4096), path: z.string().max(4096), exclusive: z.enum(["true", "false"]).optional(), expectedRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(), expectedIdentity: z.string().regex(/^[a-f0-9]{64}$/).optional(), encoding: z.enum(["utf-8", "utf-8-bom", "utf-16le", "utf-16be"]).optional() }, "query"), async (req, res) => {
   if (!req.is("application/octet-stream") || (req.body !== undefined && !Buffer.isBuffer(req.body))) {
     throw Object.assign(new Error("请发送文件原始内容"), { status: 400 });
   }
@@ -18,12 +18,20 @@ export default router.put("/", validateFields({ directory: z.string().min(1).max
   let revision: string | undefined;
   try {
     let bytes = req.body ?? Buffer.alloc(0);
-    if (req.query.expectedRevision) {
-      const previous = await readFile(path).catch(error => {
+    if (req.query.expectedRevision || req.query.expectedIdentity) {
+      const info = await lstat(path).catch(error => {
         if (error.code === "ENOENT") throw Object.assign(new Error("文件已被删除或移动，未覆盖磁盘内容"), { status: 409, code: "ESTALE" });
         throw error;
       });
-      if (createHash("sha256").update(previous).digest("hex") !== req.query.expectedRevision) {
+      const previous = req.query.expectedRevision ? await readFile(path) : undefined;
+      const contentMatches = previous ? createHash("sha256").update(previous).digest("hex") === req.query.expectedRevision : undefined;
+      if (req.query.expectedIdentity
+        && createHash("sha256").update(`${info.mtimeMs}:${info.size}`).digest("hex") !== req.query.expectedIdentity
+        && !contentMatches) {
+        // ACT: 同一窗口连续保存会刷新 mtime/size 而内容未变；只有内容摘要也不匹配或未提供时才按外部修改处理。
+        throw Object.assign(new Error("文件已被其他编辑器修改，当前修改已保留，请重新载入磁盘版本或另存副本"), { status: 409, code: "ESTALE" });
+      }
+      if (req.query.expectedRevision && !contentMatches) {
         throw Object.assign(new Error("文件已被其他编辑器修改，当前修改已保留，请重新载入磁盘版本或另存副本"), { status: 409, code: "ESTALE" });
       }
     }

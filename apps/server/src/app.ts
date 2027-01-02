@@ -2,7 +2,7 @@ import logger from "morgan";
 import express from "express";
 import cors from "cors";
 import { dirname, resolve } from "node:path";
-import { lstat, readdir, unlink } from "@toonflow/file";
+import { lstat, readFile, readdir, unlink } from "@toonflow/file";
 import type { Request, Response, NextFunction } from "express";
 import buildRoute from "@/core";
 import { errorFromCause } from "@/lib/responseFormat";
@@ -21,6 +21,7 @@ export async function createApp({
   toolsRoot,
   nodesRoot,
   extRoot,
+  panelRoot,
   skillsRoot,
   agentsRoot,
   pluginRevision,
@@ -32,6 +33,7 @@ export async function createApp({
   toolsRoot?: string;
   nodesRoot?: string;
   extRoot?: string;
+  panelRoot?: string;
   skillsRoot?: string;
   agentsRoot?: string;
   pluginRevision?: string;
@@ -64,6 +66,18 @@ export async function createApp({
     const { default: initializeExt } = await import("@/utils/plugins/initializeExt");
     await initializeExt(resolve(dataDirectory, "ext"), extRoot, pluginRevision);
   }
+  if (dataDirectory && panelRoot) {
+    const { panelDirectory, installBundledPanel, panelNameFromFile } = await import("@/utils/plugins/panels");
+    // 开发环境也比较面板产物，新增或修改的面板在下次启动时即可安装。
+    await initializePlugins(panelDirectory, panelRoot, {
+      test: fileName => !!panelNameFromFile(fileName),
+      install: installBundledPanel,
+    }, pluginRevision ?? "dev", pluginRevision === undefined || pluginRevision === appVersion);
+  }
+  if (dataDirectory) {
+    const { preparePluginDB } = await import("@/utils/plugins/pluginDB");
+    await preparePluginDB();
+  }
   // ACT: 技能和团队只补首次安装，保留用户修改。
   if (dataDirectory && skillsRoot) await initializePlugins(resolve(dataDirectory, "skills"), skillsRoot);
   if (dataDirectory && agentsRoot) await initializePlugins(resolve(dataDirectory, "agents"), agentsRoot);
@@ -71,15 +85,16 @@ export async function createApp({
   app.locals.appVersion = appVersion;
   // ACT: 内置身份取自当前发行包的目录，不依赖作者或安装记录；更新后的同名插件仍属于内置插件。
   app.locals.builtinPlugins = Object.fromEntries(await Promise.all(
-    Object.entries({ tool: toolsRoot, node: nodesRoot, ext: extRoot, skill: skillsRoot, agent: agentsRoot }).map(async ([type, root]) => {
+    Object.entries({ tool: toolsRoot, node: nodesRoot, ext: extRoot, panel: panelRoot, skill: skillsRoot, agent: agentsRoot }).map(async ([type, root]) => {
       const entries = root ? await readdir(root, { withFileTypes: true }).catch((error: NodeJS.ErrnoException) => {
         if (error.code === "ENOENT") return [];
         throw error;
       }) : [];
-      const extNameFromFile = type === "ext" ? (await import("@/utils/plugins/ext")).extNameFromFile : undefined;
+      const nameFromFile = type === "panel" ? (await import("@toonflow/panel-scaffold/metadata")).panelNameFromFile
+        : type === "ext" ? (await import("@/utils/plugins/ext")).extNameFromFile : undefined;
       const pattern = type === "tool" ? /^[a-z][a-zA-Z0-9]*\.tool\.js$/ : /^[a-z][a-zA-Z0-9]*\.umd\.js$/;
-      const names = entries.filter(entry => type === "skill" || type === "agent" ? entry.isDirectory() : entry.isFile() && (extNameFromFile ? !!extNameFromFile(entry.name) : pattern.test(entry.name)))
-        .map(entry => entry.isDirectory() ? entry.name : extNameFromFile ? extNameFromFile(entry.name)! : entry.name.replace(/\.(?:tool|umd)\.js$/, ""));
+      const names = entries.filter(entry => type === "skill" || type === "agent" ? entry.isDirectory() : entry.isFile() && (nameFromFile ? !!nameFromFile(entry.name) : pattern.test(entry.name)))
+        .map(entry => entry.isDirectory() ? entry.name : nameFromFile ? nameFromFile(entry.name)! : entry.name.replace(/\.(?:tool|umd)\.js$/, ""));
       return [type, new Set(names)];
     }),
   ));
@@ -117,6 +132,15 @@ export async function createApp({
   }));
   const { createA2aRouter } = await import("@/agent/a2a");
   app.use("/a2a", createA2aRouter());
+  // 面板等前端插件数据读写前，先在首页 HTML 注入本次页面的插件宿主密钥。
+  app.use(async (req, res, next) => {
+    if (req.method !== "GET" || (req.path !== "/" && req.path !== "/index.html")) return next();
+    try {
+      const { pageKey } = await import("@/utils/plugins/pluginDBAccess");
+      const html = await readFile(resolve(webRoot, "index.html"), "utf8");
+      res.set("Cache-Control", "no-store").type("html").send(html.replace("<head>", `<head><meta name="toonflowPluginHost" content="${pageKey()}">`));
+    } catch { next(); }
+  });
   app.use(express.static(webRoot));
 
   // 错误处理

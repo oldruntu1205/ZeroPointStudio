@@ -6,7 +6,7 @@ import { numeric, tool, type VideoJob } from "./videoToolJob";
 import videoRegionEditor from "./components/videoRegionEditor.vue";
 import productionTimeEditor from "./components/productionTimeEditor.vue";
 import subtitleAlignEditor from "./components/subtitleAlignEditor.vue";
-import { readSubtitleCues, timestamp } from "./videoSubtitleTiming";
+import { alignCueText, readSubtitleCues, timestamp } from "./videoSubtitleTiming";
 
 const area = (x: number, y: number, w: number, h: number) => [numeric("x", "左边界", x, 0, 99.99, .01), numeric("y", "上边界", y, 0, 99.99, .01),
   numeric("width", "宽度", w, .01, 100, .01), numeric("height", "高度", h, .01, 100, .01)];
@@ -41,14 +41,19 @@ export async function runProductionTool(id: string, job: VideoJob) {
   if (id === "alignSubtitleTiming") {
     const bytes = await job.workspace.read(job.attachments[0]!);
     if (bytes.byteLength > 8 * 1024 * 1024) throw new Error("字幕文件不能超过 8 MB");
-    const cues = readSubtitleCues(new TextDecoder().decode(bytes));
+    const input = new TextDecoder().decode(bytes);
+    const webVtt = /^WEBVTT(?:[ \t\r\n]|$)/.test(input);
+    const cues = readSubtitleCues(input);
     const a = job.n("sourceA"), b = job.n("sourceB"), ta = job.n("targetA"), tb = job.n("targetB");
     if (a < 0 || ta < 0 || ta >= job.duration || (b >= 0 || tb >= 0) && (b <= a || tb <= ta || tb >= job.duration)) throw new Error("请按对白顺序对齐，第二句应在第一句之后。");
     const slope = b < 0 ? 1 : (tb - ta) / (b - a);
+    const align = (time: number) => (time - a) * slope + ta;
     const corrected = cues.flatMap(cue => {
-      const start = Math.max(0, (cue.start - a) * slope + ta), end = Math.min(job.duration, (cue.end - a) * slope + ta);
+      const start = Math.max(0, align(cue.start)), end = Math.min(job.duration, align(cue.end));
       if (Math.round(end * 1000) <= Math.round(start * 1000)) return [];
-      return timestamp(start) + " --> " + timestamp(end) + cue.settings + "\n" + cue.text;
+      const text = webVtt ? alignCueText(cue.text, align, start, end) : cue.text;
+      if (!text) return [];
+      return timestamp(start) + " --> " + timestamp(end) + cue.settings + "\n" + text;
     });
     if (!corrected.length) throw new Error("校时后的字幕全部在视频时长之外");
     const path = job.file("calibrated.vtt");

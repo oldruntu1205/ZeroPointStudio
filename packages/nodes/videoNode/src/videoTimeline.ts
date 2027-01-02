@@ -28,16 +28,31 @@ export const timelineTools = markMessages([
   tool("剪辑", "add-intro-image-to-video", "插入片头图片", [durationField], { icon: IconPhoto, ...imageAttachment }),
 ]);
 
-function audioClip(index: number, duration: number, hasAudio: boolean) {
-  const input = hasAudio ? `[${index}:a:0]aresample=48000,aformat=channel_layouts=stereo,apad` : "anullsrc=r=48000:cl=stereo";
+function audioClip(index: number, duration: number, hasAudio: boolean, start = 0) {
+  // 先移除两路共有的空白，再补齐首条音轨相对画面晚到的静音。
+  const shift = start ? `asetpts=PTS-${start.toFixed(6)}/TB,` : "";
+  const input = hasAudio ? `[${index}:a:0]${shift}aresample=48000:first_pts=0,aformat=channel_layouts=stereo,apad` : "anullsrc=r=48000:cl=stereo";
   return `${input},atrim=duration=${duration},asetpts=PTS-STARTPTS[a${index}]`;
 }
 
+function nodeSegment(media: VideoJob["media"], duration: number): { duration: number; audio: boolean; videoIndex?: number; start?: number } {
+  const video = media.streams.find(s => s.codec_type === "video" && !s.disposition?.attached_pic);
+  if (!video) throw new Error("合并列表中存在没有画面的视频");
+  const audio = media.streams.find(s => s.codec_type === "audio");
+  const segment = { duration, audio: !!audio, videoIndex: video.index };
+  // 其他音轨可能早于选中的两路。FFmpeg 默认以容器起点为零，取两路中较早的起点对齐。
+  const offset = Number(video.start_time ?? 0) - Number(media.format.start_time ?? 0);
+  const audioStart = Number(audio?.start_time) - Number(media.format.start_time ?? 0);
+  if (!Number.isFinite(offset) || offset <= 0 || !Number.isFinite(audioStart)) return segment;
+  const start = Math.min(offset, Math.max(0, audioStart));
+  return { ...segment, start, duration: duration - start };
+}
+
 async function concatenate(job: VideoJob, intro: boolean) {
-  const { command, attachments, duration, n, width, height } = job;
+  const { command, attachments, duration, n } = job;
   const cmd = command();
-  const rate = videoFrameRate(job.video)?.expression ?? "30";
-  const inputs = [{ duration, audio: !!job.audio }];
+  const { expression: rate, fps } = videoFrameRate(job.video) ?? { expression: "30", fps: 30 };
+  const inputs = [nodeSegment(job.media, duration)];
   for (const path of attachments) {
     cmd.input(path);
     if (intro) {
@@ -45,22 +60,32 @@ async function concatenate(job: VideoJob, intro: boolean) {
       inputs.push({ duration: n("seconds"), audio: false });
     } else {
       const data = await job.probe(path);
-      if (!data.streams.some(s => s.codec_type === "video" && !s.disposition?.attached_pic)) throw new Error("合并列表中存在没有画面的视频");
       const length = Number(data.format.duration);
       if (!Number.isFinite(length) || length <= 0) throw new Error("无法读取待合并视频的时长");
-      inputs.push({ duration: length, audio: data.streams.some(s => s.codec_type === "audio") });
+      inputs.push(nodeSegment(data, length));
     }
   }
+  const { width, height } = job;
+  const resize = fitSize(Math.max(2, width - width % 2), Math.max(2, height - height % 2));
   const graph: string[] = [];
   const sound = inputs.some(input => input.audio);
   for (const [index, input] of inputs.entries()) {
-    graph.push(`[${index}:v:0]${fitSize(Math.max(2, width - width % 2), Math.max(2, height - height % 2))},fps=${rate},format=yuv420p,setpts=PTS-STARTPTS[v${index}]`);
-    if (sound) graph.push(audioClip(index, input.duration, input.audio));
+    // FFmpeg 7.1 的 scale 会改变流结束时间。先转换帧率，在 fps 的时间基下按帧编号从零计时。
+    // 在原始时间基上移除共同偏移，避免 fps 分别取整起点和终点时丢掉末帧。
+    const timing = input.start === undefined ? `fps=${rate}` : `setpts=PTS-${input.start.toFixed(6)}/TB,fps=${rate}:start_time=0`;
+    graph.push(`[${index}:${input.videoIndex ?? "v:0"}]split[s${index}],${timing},setpts=N[f${index}]`);
+    // 视频流时长可能缺失或包含音频尾部，直接保留一份解码首帧作为兜底。
+    graph.push(`[s${index}]trim=end_frame=1,setpts=0[b${index}]`);
+    // 时间戳为零时只取第一帧，正常输出优先。仅当 fps 没有输出时才使用兜底帧。
+    graph.push(`[f${index}][b${index}]interleave,select='not(n)+gt(pts,0)',${resize},format=yuv420p[v${index}]`);
+    if (sound) graph.push(audioClip(index, Math.max(input.duration, 1 / fps), input.audio, input.start));
   }
   let order = inputs.map((_, index) => `[v${index}]${sound ? `[a${index}]` : ""}`);
   if (intro) order = order.reverse();
-  graph.push(`${order.join("")}concat=n=${inputs.length}:v=1:a=${Number(sound)}[v]${sound ? "[a]" : ""}`);
-  return job.mp4(cmd, graph, sound ? "[a]" : "");
+  // 无声单帧片段没有帧间隔供 concat 推断长度，按输出帧序号计时，避免时间戳重叠。
+  const video = !sound ? `,setpts=N/((${rate})*TB)[v]` : "[v]";
+  graph.push(`${order.join("")}concat=n=${inputs.length}:v=1:a=${Number(sound)}${video}${sound ? "[a]" : ""}`);
+  return job.mp4(cmd.outputOptions("-r", rate), graph, sound ? "[a]" : "");
 }
 
 /** ACT: 成片粗剪：按每段入出点截取并硬切拼接（原视频 + 按顺序添加的片段）。转场、字幕与终混仍由后续剪辑工具/时间线完成。 */
@@ -104,7 +129,8 @@ async function splitClips(job: VideoJob) {
   const results: MediaToolResult[] = [];
   const equalParts = job.s("splitMode") === "count";
   const seconds = equalParts ? job.duration / job.n("parts") : job.n("seconds");
-  const count = equalParts ? job.n("parts") : Math.ceil(job.duration / seconds);
+  const ratio = job.duration / seconds;
+  const count = equalParts ? job.n("parts") : Math.ceil(ratio - Number.EPSILON * ratio);
   const frameCount = Number(job.video?.nb_frames);
   if (Number.isFinite(frameCount) && frameCount > 0 && count > frameCount) throw new Error("片段数量超过源视频帧数，请减少段数或增加每段时长");
   const clips = [];

@@ -107,7 +107,7 @@ if (mode === "dev") {
   await $`${process.execPath} run dev:plugins`.cwd(projectDir);
 } else {
   // ACT: Bun 1.4.3 的 --filter 在 Linux 误读小驼峰工作区；修复前按实际目录构建。
-  for (const group of ["tools", "nodes", "ext"]) {
+  for (const group of ["tools", "nodes", "ext", "panel"]) {
     const groupDirectory = resolve(projectDir, "packages", group);
     rmSync(resolve(projectDir, "build", group), { recursive: true, force: true });
     for (const entry of readdirSync(groupDirectory, { withFileTypes: true })) {
@@ -118,6 +118,10 @@ if (mode === "dev") {
     }
   }
 }
+// ACT: 安装包必须包含三个工作台；构建产物缺失直接报错，避免全新安装静默缺少工作台。
+const missingPanels = ["ecommerceStudio.panel.js", "shortDramaStudio.panel.js", "videoRemake.panel.js"]
+  .filter(name => !existsSync(resolve(projectDir, "build/panel", name)));
+if (missingPanels.length) throw new Error(`面板构建产物缺失：${missingPanels.join("、")}；请检查 packages/panel 的构建。`);
 await $`${process.execPath} run build`.cwd(resolve(projectDir, "apps/web"));
 await $`${process.execPath} run build`.cwd(resolve(projectDir, "packages/mcp"));
 const agentDirectory = dirname(realpathSync(Bun.resolveSync("@earendil-works/pi-coding-agent", resolve(projectDir, "apps/server"))));

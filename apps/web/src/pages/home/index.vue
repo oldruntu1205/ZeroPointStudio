@@ -1,5 +1,6 @@
 <template>
-  <div class="home" :class="{ sidebarCollapsed }" :inert="creating || opening || workspaceStore.projectLoadingVisible">
+  <div ref="workspaceTarget" v-show="activePanelTab"></div>
+  <div v-show="!activePanelTab" class="home" :class="{ sidebarCollapsed }" :inert="creating || opening || workspaceStore.projectLoadingVisible">
     <bg class="pageBackground" :scrollTop="backgroundScrollTop" />
     <aside id="homeSidebar" class="homeSidebar" aria-label="首页侧栏">
       <div class="sidebarHeader">
@@ -17,6 +18,14 @@
           <component :is="section.icon" :size="18" aria-hidden="true" />
           <span class="sidebarText">{{ translate(section.label) }}</span>
         </button>
+        <template v-if="homePanels.length">
+          <hr class="sidebarDivider" />
+          <span class="sidebarGroupTitle">拓展</span>
+          <button v-for="panel in homePanels" :key="panel.id" class="sidebarItem" :class="{ active: activeSection === panel.id }" type="button" :aria-current="activeSection === panel.id ? 'page' : undefined" :aria-label="panel.displayName" :title="panel.displayName" @click="showSection(panel.id)">
+            <component :is="IconPuzzle" :size="18" aria-hidden="true" />
+            <span class="sidebarText">{{ panel.displayName }}</span>
+          </button>
+        </template>
         <button v-if="currentUser?.role !== 'user'" class="sidebarItem" :class="{ active: activeSection === 'assets' }" type="button" :aria-current="activeSection === 'assets' ? 'page' : undefined" aria-label="素材库" title="素材库" @click="showSection('assets')">
           <icon-library-photo :size="18" aria-hidden="true" />
           <span class="sidebarText">素材库</span>
@@ -54,6 +63,9 @@
             <pluginMarket />
           </section>
           <trumanMapPage v-show="activeSection === 'trumanMap'" />
+          <panelPage v-for="panel in mountedPanels" :key="panel.id + panel.revision" :panel="panel"
+            :active="activeSection === panel.id" :workspaceTarget="workspaceTarget"
+            @back="activeSection !== panel.id && showSection(panel.id)" @close="activeSection === panel.id && showSection('home')" />
         </el-main>
       </div>
     </el-scrollbar>
@@ -68,13 +80,14 @@
 <script setup lang="ts">
 import { translate } from "@toonflow/i18n/vue";
 import axios from "axios";
-import { defineAsyncComponent, onUnmounted, provide, ref, watch } from "vue";
+import { computed, defineAsyncComponent, onUnmounted, provide, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { ElMessage, ElMessageBox, type ScrollbarInstance } from "element-plus";
-import { IconHome, IconFolder } from "@tabler/icons-vue";
+import { IconHome, IconFolder, IconPuzzle } from "@tabler/icons-vue";
 import logoUrl from "@toonflow/assets/logo.svg";
 import { useWorkspaceStore, type Project } from "@/stores/workspace";
 import { currentUser, publicWeb } from "@/stores/multiTenant";
+import { panelTabs, usePanelTabs } from "@/stores/panelWorkspaces";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { waitForControlValue } from "@/lib/mcpControl";
 import settings from "@/components/settings/index.vue";
@@ -86,6 +99,7 @@ import projectsPage from "./pages/projects/index.vue";
 import manualPage from "./pages/manual/index.vue";
 import assetsPage from "./pages/assets/index.vue";
 import trumanMapPage from "./pages/trumanMap/index.vue";
+import { useHomePanels } from "./panels";
 
 const settingsVisible = ref(false);
 const settingsDialog = ref<InstanceType<typeof settings>>();
@@ -101,12 +115,22 @@ const homeSections = [
 ];
 const mobileConnect = defineAsyncComponent(() => import("@/components/mobileConnect.vue"));
 const pluginMarket = defineAsyncComponent(() => import("@/components/settings/panels/pluginMarket/index.vue"));
+const panelPage = defineAsyncComponent(() => import("./panelPage.vue"));
 const router = useRouter();
 const pageLifetime = new AbortController();
 const creating = ref(false);
 const opening = ref(false);
 const relocationPicker = ref<InstanceType<typeof workspacePicker>>();
 const workspaceStore = useWorkspaceStore();
+const { activePanelTab } = usePanelTabs();
+const workspaceTarget = ref<HTMLElement>();
+const homePanels = useHomePanels(computed(() => true));
+const activePanel = computed(() => homePanels.value.find(panel => panel.id === activeSection.value));
+const mountedPanels = computed(() => homePanels.value.filter(panel =>
+  activeSection.value === panel.id || panelTabs.value.some(tab => tab.panelId === panel.id)));
+watch(activePanel, (panel, previous) => {
+  if (previous && !panel && activeSection.value === previous.id) showSection("home");
+});
 
 onUnmounted(() => {
   pageLifetime.abort();
@@ -383,6 +407,7 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
     .sidebarNav, .sidebarFooter { display: flex; flex-direction: column; gap: 4px; }
     .sidebarNav {
       .sidebarDivider { margin: 12px 8px; border: 0; border-top: 1px solid var(--el-border-color-lighter); }
+      .sidebarGroupTitle { margin: 0 12px 4px; color: var(--el-text-color-secondary); font-size: 12px; }
     }
     .sidebarFooter { margin-top: auto; padding-top: 24px; }
 

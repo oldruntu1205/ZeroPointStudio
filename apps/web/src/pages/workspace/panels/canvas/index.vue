@@ -3,7 +3,7 @@
     ref="canvasElement"
     class="canvas"
     :class="{ canvasUnselected: !canvasId, edgesHidden: !showEdges, handMode, movingSelectionViewport, selectionLinkVisible, multiSelectionMode: flow.multiSelectionActive.value, compositingEnabled: generalSettings.canvasCompositingEnabled }"
-    :style="{ '--canvasEdgeColor': generalSettings.canvasEdgeColorMode === 'custom' ? generalSettings.canvasEdgeColor : 'var(--el-color-primary)' }"
+    :style="{ '--selectionWidth': selectionWidth, '--selectionPadding': selectionPadding + 'px', '--selectionTopPadding': selectionTopPadding + 'px', '--canvasEdgeColor': generalSettings.canvasEdgeColorMode === 'custom' ? generalSettings.canvasEdgeColor : 'var(--el-color-primary)' }"
     @dblclick="openNodeMenu"
     @wheel.capture="zoomCanvas"
     @gesturestart.capture="zoomCanvas"
@@ -176,6 +176,8 @@ import type { CanvasContext } from "@toonflow/tool-canvas/runtime";
 import { loadNodeComponent } from "./loadNodeComponent";
 import { useCanvasHistory } from "./useCanvasHistory";
 import { useMediaToolResults } from "./useMediaToolResults";
+import { useCanvasCollab } from "./useCanvasCollab";
+import { useCanvasRoom } from "./useCanvasRoom";
 import { copyNodeToClipboard, copyNodesToClipboard, nodeClipboardCommand, readClipboardNodes } from "./nodeClipboard";
 import { remapNodeReferences } from "./canvasFiles";
 import { readClipboardFiles, readClipboardText, writeClipboardImage } from "@/lib/clipboard";
@@ -189,7 +191,7 @@ import assetLibrary from "./components/assetLibrary.vue";
 import groupNode from "./components/groupNode.vue";
 import selectionToolbar from "./components/selectionToolbar.vue";
 import nodeSearch from "./components/nodeSearch.vue";
-import { finishGroupDrag, fitGroupBounds, getSelectionTree } from "./selectionNodes";
+import { finishGroupDrag, fitGroupBounds, getSelectionTree, selectionPadding, selectionTitleSpace } from "./selectionNodes";
 import type { NodeOutput } from "@toonflow/nodes-scaffold/values";
 import { getAssetOutputs, validateConnection, type NodeConnectionFeedback, type NodeHandle } from "@toonflow/nodes-scaffold/connection";
 import { acceptsMediaFile, getMediaMimeType } from "@toonflow/node-shared/mediaTypes";
@@ -302,6 +304,14 @@ const { canUndo, canRedo } = canvasHistory;
 provide("batchCanvasHistory", canvasHistory.batch);
 const getNodeTools = useNodeToolsContext();
 const { addNodes, addEdges, removeEdges, findEdge, findNode, toObject, viewport, screenToFlowCoordinate } = flow;
+const selectionWidth = computed<string>(previous => {
+  if (!flow.getSelectedNodes.value.length) return previous ?? "1.5px";
+  return Math.min(7, Math.max(0.25, Math.round(6 / viewport.value.zoom) / 4)) + "px";
+});
+const selectionTopPadding = computed(() => {
+  if (!flow.nodesSelectionActive.value) return selectionPadding;
+  return selectionPadding + selectionTitleSpace(flow.getSelectedNodes.value, viewport.value.zoom);
+});
 provide("copyNodeToClipboard", async (node: Parameters<typeof copyNodeToClipboard>[0]) => {
   const directory = project.value?.directory;
   if (!directory) throw new Error("请先选择工作目录");
@@ -512,6 +522,49 @@ function getCanvasContext() {
 const canvasReady = computed(() => !!canvasId.value && !nodeListLoading.value && nodeLoads.size === 0);
 const canDeleteSelection = computed(() => props.active && !props.settingsVisible && canvasReady.value
   && flow.getSelectedNodes.value.some(node => node.deletable !== false));
+// 画布协作：宿主提供项目房间时接入；未连接、被拒绝或单人时保存仍走原有本地文件路径。
+const collab = useCanvasCollab({
+  flow,
+  canvasId: () => canvasId.value,
+  ready: () => canvasReady.value,
+  isPersistent: mediaResults.isPersistent,
+  beforeRemove: () => {},
+  rebase: (...change) => canvasHistory.rebase(...change),
+  save: () => scheduleCanvasSave(),
+  reconnect: async signal => { await canvasRoom?.refresh(signal); },
+  receive: event => canvasRoom?.receive(event),
+});
+const canvasRoom = useCanvasRoom({
+  room: collab.room,
+  serialize: mediaResults.serialize,
+  apply: collab.apply,
+  schedule: scheduleCanvasSave,
+  dirty: () => canvasDirty.value,
+  active: () => props.active && !!canvasId.value,
+  conflict: draft => {
+    canvasDirty.value = false;
+    collab.saved();
+    ElMessage.error({ message: "画布修改冲突：内容已被其他窗口修改，本次提交未写入，已同步最新画布，请核对你的修改", grouping: true });
+    console.warn("画布修改冲突，未提交的修改：", draft);
+  },
+});
+async function openCanvasRoom(directory: string, fileName: string) {
+  if (!collab.room) return;
+  try {
+    const snapshot = await useWorkspaceFiles(directory).readTextSnapshot(fileName);
+    if (project.value?.directory !== directory || canvasId.value !== fileName) return;
+    canvasRoom.open(directory, fileName, snapshot);
+  } catch (error) {
+    console.warn("初始化协作画布失败", error);
+  }
+}
+watch(() => collab.room?.client.value, (client, previous) => {
+  const directory = project.value?.directory;
+  const fileName = canvasId.value;
+  if (!client || !directory || !fileName) return;
+  if (!previous) void openCanvasRoom(directory, fileName);
+  else void canvasRoom.refresh();
+});
 provide("canvas", getCanvasContext);
 provide("nodePersistence", () => {
   const directory = project.value?.directory;
@@ -806,12 +859,18 @@ let saveCancelled = false;
 let changedWhilePaused = false;
 let saveRevision = 0;
 const saveCanvas = debounce((directory: string, fileName: string) => {
-  const flow = mediaResults.getSnapshot();
   const revision = saveRevision;
-  // ACT: 同页保存按顺序完成，防止慢请求覆盖后续修改；不处理多个客户端的并发编辑。
+  // ACT: 同页保存按顺序完成，防止慢请求覆盖后续修改；协作连接就绪时经服务端提交校验并发冲突。
   saving = saving.then(async () => {
     try {
-      await useWorkspaceFiles(directory).writeJson(fileName, { toonflowCanvas: true, nodes: flow.nodes, edges: flow.edges, viewport: flow.viewport });
+      if (canvasRoom && collab.room?.client.value && collab.room?.token.value) {
+        await canvasRoom.save(directory, fileName);
+      } else {
+        const flow = mediaResults.getSnapshot();
+        await useWorkspaceFiles(directory).writeJson(fileName, { toonflowCanvas: true, nodes: flow.nodes, edges: flow.edges, viewport: flow.viewport });
+      }
+      // 保存成功后清掉待同步标记，避免断线重连时把已保存的旧内容当作本地修改再次广播并覆盖快照。
+      collab.saved();
       saveError = undefined;
       canvasSaveError.value = "";
       if (revision === saveRevision) canvasDirty.value = false;
@@ -865,14 +924,17 @@ watch(
   (elements, previous) => {
     if (previous?.length === elements.length && elements.every((item, index) => item === previous[index])) return;
     const current = new Set<Node | Edge>(elements);
+    let local = false;
     for (const [element, stop] of elementSaveWatchers) {
       if (!current.has(element)) {
         stop();
         elementSaveWatchers.delete(element);
+        local = collab.removed(element) || local;
       }
     }
     for (const element of elements) {
       if (elementSaveWatchers.has(element)) continue;
+      local = collab.changed(element) || local;
       // 与 toObject 排除的运行态字段保持一致，其他自定义持久字段仍参与自动保存。
       const runtimeFields = isNode(element) ? nodeRuntimeFields : edgeRuntimeFields;
       const stopFields = watch(
@@ -880,14 +942,14 @@ watch(
           Object.keys(element)
             .filter((key) => !runtimeFields.has(key))
             .map((key) => Reflect.get(element, key)),
-        scheduleCanvasChange,
+        () => { if (collab.changed(element)) scheduleCanvasChange(); },
         { deep: true, flush: "post" }
       );
-      const stopData = watch(() => element.data, scheduleCanvasSave, { deep: true, flush: "post" });
+      const stopData = watch(() => element.data, () => { if (collab.changed(element)) scheduleCanvasSave(); }, { deep: true, flush: "post" });
       const stopName = isNode(element)
         ? watch(
             () => element.data?.label,
-            () => canvasHistory.record(),
+            () => { if (collab.changed(element)) canvasHistory.record(); },
             { flush: "post" }
           )
         : () => {};
@@ -929,7 +991,7 @@ watch(
         stopDimensions();
       });
     }
-    scheduleCanvasChange();
+    if (local) scheduleCanvasChange();
   },
   { immediate: true, flush: "post" }
 );
@@ -963,6 +1025,7 @@ watch(
       canvasController = new AbortController();
     }
     if (!savePaused) saveCanvas.flush();
+    if (fileName && fileName !== previousFileName && directory) void openCanvasRoom(directory, fileName);
   },
   { flush: "sync" }
 );
@@ -1601,11 +1664,67 @@ const defaultEdgeOptions = markRaw({
     opacity: 1;
   }
 
+  // 卡片默认的阴影过渡会使旧选区在取消后短暂残留。
+  :deep(.vue-flow__node .nodeSkeleton:not(.documentNode) > .cardContainer > .contentCard) {
+    transition-property: border-color;
+  }
+
+  // 卡片的 selected 也用于拖线预览，只有真正选中的节点才显示双层描边。
+  :deep(.vue-flow__node.selected .nodeSkeleton:not(.documentNode) > .cardContainer > .contentCard) {
+    border-color: var(--el-bg-color);
+    --selectionShadow: 0 0 0 0.5px var(--el-bg-color),
+      0 0 0 calc(0.5px + var(--selectionWidth)) var(--canvasCardSelected, var(--el-color-primary));
+    box-shadow: var(--selectionShadow);
+  }
+
+  :deep(.vue-flow__node:not([data-reference-source]) .nodeSkeleton:not(.documentNode) > .cardContainer > .contentCard.selected) {
+    outline: none;
+  }
+
+  :deep(.vue-flow__node.selected .nodeSkeleton > .titleBar > .titleIcon),
+  :deep(.vue-flow__node.selected .nodeSkeleton > .titleBar > .labelText) {
+    color: color-mix(in srgb, var(--canvasCardSelected, var(--el-color-primary)) 65%, var(--el-text-color-primary));
+    font-weight: 500;
+  }
+
+  :deep(.vue-flow__node:not(.selected) .nodeSkeleton:not(.documentNode) > .cardContainer > .contentCard.selected) {
+    border: 1px dashed var(--canvasCardSelected, var(--el-color-primary));
+  }
+
+  :deep(.vue-flow__selection) {
+    border: 1px dashed var(--el-color-primary);
+    background: color-mix(in srgb, var(--el-color-primary) 8%, transparent);
+  }
+
   :deep(.vue-flow__nodesselection-rect) {
+    --selectionTopHitPadding: 8px;
     box-sizing: content-box;
-    padding: 8px;
-    margin: -8px;
+    border: none;
+    background: transparent;
+    padding: var(--selectionTopHitPadding) var(--selectionPadding) var(--selectionPadding);
+    margin: calc(-1 * var(--selectionTopHitPadding)) calc(-1 * var(--selectionPadding)) calc(-1 * var(--selectionPadding));
     border-radius: 4px;
+  }
+
+  // 将虚线画在选区外侧，缩小时仍给节点轮廓留出间隙。
+  :deep(.vue-flow__nodesselection-rect)::before {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * (var(--selectionTopPadding) - var(--selectionTopHitPadding) + var(--selectionWidth)))
+      calc(-1 * var(--selectionWidth))
+      calc(-1 * var(--selectionWidth));
+    pointer-events: none;
+    border-radius: calc(4px + var(--selectionWidth));
+    --dashColor: color-mix(in srgb, var(--el-color-primary) 80%, transparent);
+    --dashPeriod: calc(var(--selectionWidth) * 20 / 3);
+    --horizontalDash: linear-gradient(to right, var(--dashColor) 30%, transparent 30% 70%, var(--dashColor) 70%);
+    --verticalDash: linear-gradient(to bottom, var(--dashColor) 30%, transparent 30% 70%, var(--dashColor) 70%);
+    background:
+      var(--horizontalDash) top / var(--dashPeriod) var(--selectionWidth) round no-repeat,
+      var(--horizontalDash) bottom / var(--dashPeriod) var(--selectionWidth) round no-repeat,
+      var(--verticalDash) left / var(--selectionWidth) var(--dashPeriod) no-repeat round,
+      var(--verticalDash) right / var(--selectionWidth) var(--dashPeriod) no-repeat round,
+      color-mix(in srgb, var(--el-color-primary) 3%, transparent) padding-box;
   }
 
   &.multiSelectionMode :deep(.vue-flow__nodesselection-rect) {

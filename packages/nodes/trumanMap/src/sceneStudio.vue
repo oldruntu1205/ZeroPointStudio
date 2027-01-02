@@ -63,6 +63,7 @@
 
     <nav class="worldDock" aria-label="场景工具">
       <button type="button" :class="{ active: editorPanel === 'view' }" :aria-expanded="editorPanel === 'view'" :disabled="locked" aria-label="世界设置" title="世界" @click="toggleView"><icon-world :size="23" stroke="1.4" /><span>世界</span></button>
+      <button type="button" :class="{ active: editorPanel === 'lights' }" :aria-expanded="editorPanel === 'lights'" :disabled="locked" aria-label="场景灯光" title="灯光" @click="toggleLights"><icon-bulb :size="23" stroke="1.4" /><span>灯光</span></button>
       <button type="button" :class="{ active: assetsOpen }" :aria-expanded="assetsOpen" title="素材库" @click="toggleAssets"><icon-package :size="23" stroke="1.4" /><span>素材</span></button>
       <button type="button" :class="{ active: brushPanelOpen }" :aria-expanded="brushPanelOpen" :disabled="locked" aria-label="画笔，地形与物件绘制" title="画笔" @click="toggleBrushPanel"><icon-brush :size="23" stroke="1.4" /><span>画笔</span></button>
       <button type="button" :class="{ active: editorPanel === 'life', hinting: performanceHint && editorPanel !== 'life' }" :aria-expanded="editorPanel === 'life'" :disabled="locked" aria-label="场景演绎" :title="performanceHint ? '演绎：播放、一键分镜、导出镜头表' : '演绎'" @click="toggleLife"><icon-heartbeat :size="23" stroke="1.4" /><span>演绎</span></button>
@@ -157,7 +158,7 @@
 
     <transition v-bind="panelTransition">
       <aside v-if="editorPanel && editorPanel !== 'life'" class="editPanel floatingPanel" :class="{ terrainPanel: editorPanel === 'terrain', viewPanel: editorPanel === 'view' }" aria-label="场景内编辑">
-        <div class="panelHeading"><button v-if="editorPanel === 'object'" type="button" aria-label="返回场景物体列表" @click="openInspector('scene')"><icon-chevron-left :size="15" /></button><input v-if="editorPanel === 'object' && selectedObject" class="objectTitleInput" :value="selectedObject.name" :disabled="locked" maxlength="160" aria-label="修改物体名称" title="修改名称，回车确认" @blur="renameObject" @keydown.enter="commitObjectName" @keydown.esc="cancelObjectName" /><h2 v-else><icon-brush v-if="brushPanelOpen" :size="17" /><icon-world v-else-if="editorPanel === 'view'" :size="17" />{{ brushPanelOpen ? '画笔' : editorPanel === 'view' ? '世界' : '编辑场景' }}</h2><button v-if="editorPanel === 'terrain' || editorPanel === 'brush'" type="button" :class="{ active: !(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) }" :disabled="locked" :aria-pressed="!(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting)" :aria-label="`${(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) ? '暂停' : '继续'}${editorPanel === 'terrain' ? '地形' : '场景'}绘制`" :title="(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) ? '暂停绘制，自由浏览' : '继续绘制'" @click="togglePainting"><component :is="(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) ? IconPlayerPause : IconBrush" :size="16" /></button><button type="button" aria-label="收起编辑面板" title="收起 Esc" @click="closeInspector"><icon-x :size="17" /></button></div>
+        <div class="panelHeading"><button v-if="editorPanel === 'object'" type="button" aria-label="返回场景物体列表" @click="openInspector('scene')"><icon-chevron-left :size="15" /></button><input v-if="editorPanel === 'object' && selectedObject" class="objectTitleInput" :value="selectedObject.name" :disabled="locked" maxlength="160" aria-label="修改物体名称" title="修改名称，回车确认" @blur="renameObject" @keydown.enter="commitObjectName" @keydown.esc="cancelObjectName" /><h2 v-else><icon-brush v-if="brushPanelOpen" :size="17" /><icon-world v-else-if="editorPanel === 'view'" :size="17" /><icon-bulb v-else-if="editorPanel === 'lights'" :size="17" />{{ brushPanelOpen ? '画笔' : editorPanel === 'view' ? '世界' : editorPanel === 'lights' ? '灯光' : '编辑场景' }}</h2><button v-if="editorPanel === 'terrain' || editorPanel === 'brush'" type="button" :class="{ active: !(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) }" :disabled="locked" :aria-pressed="!(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting)" :aria-label="`${(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) ? '暂停' : '继续'}${editorPanel === 'terrain' ? '地形' : '场景'}绘制`" :title="(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) ? '暂停绘制，自由浏览' : '继续绘制'" @click="togglePainting"><component :is="(editorPanel === 'terrain' ? terrainPainting : sceneBrushPainting) ? IconPlayerPause : IconBrush" :size="16" /></button><button type="button" aria-label="收起编辑面板" title="收起 Esc" @click="closeInspector"><icon-x :size="17" /></button></div>
         <div v-if="brushPanelOpen" class="brushPanelModes" role="group" aria-label="画笔类别">
           <button type="button" :class="{ active: editorPanel === 'terrain' }" :aria-pressed="editorPanel === 'terrain'" :disabled="locked" @click="chooseBrushPanel('terrain')"><icon-mountain :size="15" />地形</button>
           <button type="button" :class="{ active: editorPanel === 'brush' }" :aria-pressed="editorPanel === 'brush'" :disabled="locked" @click="chooseBrushPanel('brush')"><icon-brush :size="15" />物件</button>
@@ -262,6 +263,7 @@
             </section>
             </div>
           </template>
+          <stageLightPanel v-else-if="editorPanel === 'lights'" :lights="modelValue.lights ?? []" :disabled="locked" :selectedId="lightSelectedId" :comparison="lightComparison" @update="updateLights" @select="selectLight" @comparison="setLightComparison" @audition="auditionLight" />
           <template v-else>
             <section class="editSection sceneObjects"><div v-for="object in modelValue.objects" :key="object.id" class="sceneObjectRow" :class="{ selected: subjectId === object.id }"><button type="button" :disabled="locked" @click="selectObject(object.id)"><icon-package :size="16" /><span>{{ object.name }}</span><icon-chevron-right :size="14" /></button><button type="button" :disabled="locked" :aria-label="`${object.visible ? '隐藏' : '显示'}${object.name}`" @click="updateObject(object.id, { visible: !object.visible })"><component :is="object.visible ? IconEye : IconEyeOff" :size="16" /></button></div></section>
           </template>
@@ -356,7 +358,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch 
 import { ElButton, ElCheckbox, ElDialog, ElIcon, ElPopover, ElProgress, ElSlider, ElSwitch } from "element-plus";
 import { markMessages, t, translate } from "@toonflow/i18n/vue";
 import { IconTableExport, IconCut, IconX, IconSparkles, IconPackage, IconArrowUp, IconArrowBackUp, IconArrowForwardUp, IconPlayerPause, IconCopy, IconTrash, IconLoader2, IconFocusCentered, IconChevronUp, IconChevronDown, IconChevronLeft, IconChevronRight, IconRotate, IconTiltShift, IconArrowsDiagonal, IconArrowBarDown, IconFeather, IconEye, IconEyeOff } from "@tabler/icons-vue";
-import { IconMountain, IconRipple, IconSun, IconDiamond, IconSnowflake, IconBrush, IconCloud, IconCloudRain, IconMist, IconWind, IconWorld, IconClock, IconBolt, IconRainbow, IconMeteor } from "@tabler/icons-vue";
+import { IconMountain, IconRipple, IconSun, IconDiamond, IconSnowflake, IconBrush, IconCloud, IconCloudRain, IconMist, IconWind, IconWorld, IconClock, IconBolt, IconRainbow, IconMeteor, IconBulb } from "@tabler/icons-vue";
 import { IconPaperclip, IconPencil, IconCornerDownRight, IconListDetails, IconPlayerStopFilled } from "@tabler/icons-vue";
 import { IconMicrophone, IconPlayerStop, IconCheck, IconHeartbeat, IconRoute, IconMinimize, IconTarget, IconBuildingPavilion, IconBuildingSkyscraper, IconBuildingArch, IconWand, IconUserStar, IconReplace, IconMovie } from "@tabler/icons-vue";
 import type { DirectorMode } from "./directorIntent";
@@ -402,10 +404,12 @@ import { getPerformanceDefaultSpeed, getPerformanceEventDuration, getPerformance
 import { disableDependentPerformanceClips, findClipRoutePoint, getClipRoute, getClipRouteEventText, getClipRouteSpeed, getClipRouteTiming, getPerformanceClips, insertClipRouteSegmentPoint, materializePerformanceTrack, moveClipRoutePoint, removeClipRoutePoint, setClipRouteArrival, setClipRouteDwell, setClipRouteEventText, setClipRouteFollowLine, setClipRouteSpeed, splitPerformanceClip, type PerformanceClip } from "./performanceClips";
 import { performanceColor, type PerformanceLabel } from "./performanceOverlay";
 import worldTimePanel from "./worldTimePanel.vue";
+import stageLightPanel from "./stageLightPanel.vue";
+import type { LightPreview } from "./stageLights";
 import { getSceneLife, type LifeStatus, type SceneLife } from "./lifeDocument";
 import { treeBrushAssets, type SceneBrushSettings, type SceneBrushStatus } from "./sceneBrushAssets";
 import { createSceneViewport, type AssetPlacement, type ObjectAnchor, type ObjectTransform } from "./sceneViewport";
-import { createSceneDocument, createSceneObject, defaultAtmosphere, getObjectGravityEnabled, sharesSceneContent, type SceneAsset, type SceneAtmosphere, type SceneDocument, type SceneObject, type EditorTool, type SceneAnchor, type SceneTerrain, type SceneWeather, type SceneLighting, type SceneTime, type Vector3Value } from "./sceneDocument";
+import { createSceneDocument, createSceneObject, defaultAtmosphere, getObjectGravityEnabled, sharesSceneContent, type SceneAsset, type SceneAtmosphere, type SceneDocument, type SceneObject, type EditorTool, type SceneAnchor, type SceneTerrain, type SceneWeather, type SceneLighting, type SceneLight, type SceneTime, type Vector3Value } from "./sceneDocument";
 import { getWeatherLighting } from "./worldWeather";
 import { getSceneTime } from "./worldTime";
 import { getWeatherLayers, weatherLayerKeys, type WeatherLayerKey } from "./weatherModel";
@@ -470,7 +474,7 @@ const worldTimeLabel = computed(() => {
   const seconds = Math.floor(displayTime.value.hour * 3600) % 86400;
   return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(value => String(value).padStart(2, "0")).join(":");
 });
-const editorPanel = ref<"" | "scene" | "object" | "terrain" | "brush" | "view" | "life">("");
+const editorPanel = ref<"" | "scene" | "object" | "terrain" | "brush" | "view" | "lights" | "life">("");
 const worldTab = ref<"assets" | "space" | "time" | "weather" | "lighting">("assets");
 const worldTabs = markMessages([{ id: "assets", name: "资产", icon: IconPackage }, { id: "space", name: "空间", icon: IconWorld }, { id: "time", name: "时间", icon: IconClock }, { id: "weather", name: "天气", icon: IconCloud }, { id: "lighting", name: "光照", icon: IconSun }] as const);
 const worldSize = computed(() => props.modelValue.terrain?.size ?? worldSizeLimits.default);
@@ -1290,6 +1294,38 @@ function toggleView() {
   if (locked.value) return;
   if (editorPanel.value === "view") { closeInspector(); return; }
   openInspector("view");
+}
+function toggleLights() {
+  if (locked.value) return;
+  if (editorPanel.value === "lights") { closeInspector(); return; }
+  openInspector("lights");
+}
+function updateLights(lights: SceneLight[]) {
+  if (locked.value) return;
+  commit({ ...props.modelValue, lights });
+}
+const lightSelectedId = ref<string>();
+const lightComparison = ref<"all" | "solo" | "off">("all");
+const lightAuditionStart = ref<number>();
+function lightEditor(): LightPreview {
+  return { id: lightSelectedId.value ?? "", comparison: lightComparison.value, auditionStart: lightAuditionStart.value, showLevel: () => {} };
+}
+function syncLightEditing() {
+  viewport?.setLightEditing(editorPanel.value === "lights" && !locked.value ? lightEditor() : undefined);
+}
+function selectLight(id: string) {
+  lightSelectedId.value = id || undefined;
+  lightAuditionStart.value = undefined;
+  syncLightEditing();
+}
+function setLightComparison(mode: "all" | "solo" | "off") {
+  lightComparison.value = mode;
+  syncLightEditing();
+}
+function auditionLight() {
+  if (!lightSelectedId.value) return;
+  lightAuditionStart.value = performance.now();
+  syncLightEditing();
 }
 function selectWorldTab(value: typeof worldTab.value) {
   cancelAtmosphereDraft();
@@ -4658,8 +4694,9 @@ function syncEditing() {
   viewport.setCameraShotSelection(editorPanel.value === "life" ? monitorCamera.value?.id ?? null : null, editShotId.value);
   if (editorPanel.value !== "life" || cameraLocked.value || !monitorCamera.value) cameraPathDrawing.value = false;
   viewport.setCameraPathDrawing(cameraPathDrawing.value ? monitorCamera.value?.id ?? null : null);
+  syncLightEditing();
 }
-function openInspector(panel: "scene" | "object" | "terrain" | "brush" | "view" | "life") {
+function openInspector(panel: "scene" | "object" | "terrain" | "brush" | "view" | "lights" | "life") {
   if (locked.value || !viewport) return;
   cancelCameraGesture();
   if (panel !== "life" && filmPreview.value) setFilmPreview(false);

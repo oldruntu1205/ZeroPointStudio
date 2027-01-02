@@ -62,6 +62,7 @@
         "@toonflow/node-image": "workspace:*",
         "@toonflow/node-shared": "workspace:*",
         "@toonflow/node-video": "workspace:*",
+        "@toonflow/panel-scaffold": "workspace:*",
         "@toonflow/plugin-server": "workspace:*",
         "@toonflow/providers": "workspace:*",
         "@toonflow/teams-scaffold": "workspace:*",
@@ -130,12 +131,14 @@
         "@toonflow/model-icons": "workspace:*",
         "@toonflow/multi-tenant-admin-web": "workspace:*",
         "@toonflow/multi-tenant-user-web": "workspace:*",
+        "@toonflow/node-frame-analysis": "workspace:*",
         "@toonflow/node-image": "workspace:*",
         "@toonflow/node-shared": "workspace:*",
         "@toonflow/node-text": "workspace:*",
         "@toonflow/node-truman-map": "workspace:*",
         "@toonflow/node-video": "workspace:*",
         "@toonflow/nodes-scaffold": "workspace:*",
+        "@toonflow/panel-scaffold": "workspace:*",
         "@toonflow/plugin-server": "workspace:*",
         "@toonflow/provider-web": "workspace:*",
         "@toonflow/providers": "workspace:*",
@@ -744,6 +747,66 @@
       "peerDependencies": {
         "@vue-flow/core": "^1.48.2",
         "element-plus": "^2.14.5",
+        "vue": "^3.5.42",
+      },
+    },
+    "packages/panel/ecommerceStudio": {
+      "name": "@toonflow/panel-ecommercestudio",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@toonflow/panel-scaffold": "workspace:*",
+        "typescript": "~6.0.3",
+        "vite": "^8.2.2",
+        "vue-tsc": "^3.3.11",
+      },
+      "peerDependencies": {
+        "element-plus": "^2.14.5",
+        "vue": "^3.5.42",
+      },
+    },
+    "packages/panel/shortDramaStudio": {
+      "name": "@toonflow/panel-shortdramastudio",
+      "version": "0.1.0",
+      "devDependencies": {
+        "@toonflow/panel-scaffold": "workspace:*",
+        "typescript": "~6.0.3",
+        "vite": "^8.2.2",
+        "vue-tsc": "^3.3.11",
+      },
+      "peerDependencies": {
+        "element-plus": "^2.14.5",
+        "vue": "^3.5.42",
+      },
+    },
+    "packages/panel/videoRemake": {
+      "name": "@toonflow/panel-videoremake",
+      "version": "0.5.1",
+      "devDependencies": {
+        "@toonflow/panel-scaffold": "workspace:*",
+        "typescript": "~6.0.3",
+        "vite": "^8.2.2",
+        "vue-tsc": "^3.3.11",
+      },
+      "peerDependencies": {
+        "element-plus": "^2.14.5",
+        "vue": "^3.5.42",
+      },
+    },
+    "packages/panelScaffold": {
+      "name": "@toonflow/panel-scaffold",
+      "version": "0.0.0",
+      "dependencies": {
+        "@babel/parser": "^7.29.8",
+        "@earendil-works/pi-ai": "0.85.1",
+        "@toonflow/file": "workspace:*",
+        "@vitejs/plugin-vue": "^6.0.8",
+        "vite": "^8.2.2",
+        "zod": "^4.6.2",
+      },
+      "devDependencies": {
+        "@toonflow/nodes-scaffold": "workspace:*",
+      },
+      "peerDependencies": {
         "vue": "^3.5.42",
       },
     },
@@ -1714,6 +1777,14 @@
     "@toonflow/node-video-generation": ["@toonflow/node-video-generation@workspace:packages/nodes/videoGenerationNode"],
 
     "@toonflow/nodes-scaffold": ["@toonflow/nodes-scaffold@workspace:packages/nodeScaffold"],
+
+    "@toonflow/panel-ecommercestudio": ["@toonflow/panel-ecommercestudio@workspace:packages/panel/ecommerceStudio"],
+
+    "@toonflow/panel-scaffold": ["@toonflow/panel-scaffold@workspace:packages/panelScaffold"],
+
+    "@toonflow/panel-shortdramastudio": ["@toonflow/panel-shortdramastudio@workspace:packages/panel/shortDramaStudio"],
+
+    "@toonflow/panel-videoremake": ["@toonflow/panel-videoremake@workspace:packages/panel/videoRemake"],
 
     "@toonflow/plugin-server": ["@toonflow/plugin-server@workspace:packages/pluginServer"],
 
@@ -3268,6 +3339,12 @@
     "@toonflow/node-video-generation/typescript": ["typescript@6.0.3", "https://registry.npmmirror.com/typescript/-/typescript-6.0.3.tgz", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
     "@toonflow/nodes-scaffold/typescript": ["typescript@6.0.3", "https://registry.npmmirror.com/typescript/-/typescript-6.0.3.tgz", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
+
+    "@toonflow/panel-ecommercestudio/typescript": ["typescript@6.0.3", "https://registry.npmmirror.com/typescript/-/typescript-6.0.3.tgz", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
+
+    "@toonflow/panel-shortdramastudio/typescript": ["typescript@6.0.3", "https://registry.npmmirror.com/typescript/-/typescript-6.0.3.tgz", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
+
+    "@toonflow/panel-videoremake/typescript": ["typescript@6.0.3", "https://registry.npmmirror.com/typescript/-/typescript-6.0.3.tgz", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
     "@toonflow/provider-web/typescript": ["typescript@6.0.3", "https://registry.npmmirror.com/typescript/-/typescript-6.0.3.tgz", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 

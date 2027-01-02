@@ -1,6 +1,50 @@
 import type { Connection, GraphNode, useVueFlow } from "@vue-flow/core";
 import { isTypeCompatible, validateConnection, type NodeHandle } from "@toonflow/nodes-scaffold/connection";
 import { useNodeInputs } from "@toonflow/nodes-scaffold/nodeInputs";
+import { useNodeEvent } from "@toonflow/nodes-scaffold/nodeEvent";
+
+// 合并同伴连线或恢复历史时，同一个输入可能被再次占用。按实际端口检查，不受拖动、选中状态影响。
+export function conflictingInputs(
+  flow: ReturnType<typeof useVueFlow>,
+  incoming: Set<string>,
+  removed: Set<string>,
+  canReplace?: (id: string) => boolean,
+) {
+  if (!incoming.size) return;
+  const added = flow.edges.value.filter(edge => incoming.has(edge.id) && !removed.has(edge.id));
+  const targets = new Set(added.map(edge => edge.target));
+  const byTarget = Map.groupBy(flow.edges.value.filter(edge =>
+    targets.has(edge.target) && !incoming.has(edge.id) && !removed.has(edge.id)), edge => edge.target);
+  for (const edge of added) {
+    const siblings = byTarget.get(edge.target) ?? [];
+    byTarget.set(edge.target, siblings);
+    const others = siblings.filter(other => other.targetHandle === edge.targetHandle);
+    if (others.length) {
+      const events = useNodeEvent(edge.target, flow);
+      const allowed = (edges: typeof others) => {
+        if (edges.some(other => other.source === edge.source && other.sourceHandle === edge.sourceHandle)) return false;
+        try {
+          return events.emit("canConnect", edge, {
+            nodes: flow.nodes.value, edges, sourceNode: edge.sourceNode, targetNode: edge.targetNode,
+          });
+        } catch (error) {
+          console.error("节点连接校验失败", error);
+          return false;
+        }
+      };
+      if (!allowed(others)) {
+        const displaced = others.find(other => canReplace?.(other.id) && allowed(others.filter(candidate => candidate !== other)));
+        if (!displaced) {
+          removed.add(edge.id);
+          continue;
+        }
+        removed.add(displaced.id);
+        siblings.splice(siblings.indexOf(displaced), 1);
+      }
+    }
+    siblings.push(edge);
+  }
+}
 
 export function getSelectionConnections(
   sources: GraphNode[],

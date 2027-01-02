@@ -24,10 +24,12 @@
 import { computed, nextTick, onScopeDispose, provide, shallowReactive, shallowRef, ref, watch, type ComponentPublicInstance } from "vue";
 import type { CanvasContext } from "@toonflow/tool-canvas/runtime";
 import { waitForControlValue } from "@/lib/mcpControl";
+import { connectCollab } from "@/lib/collab";
 import canvasPanel from "./index.vue";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { useWorkspaceStore } from "@/stores/workspace";
 import { toonflowAccountToken } from "@/stores/settings";
+import { publicWeb } from "@/stores/multiTenant";
 import uploadPluginDialog from "@/components/settings/panels/pluginMarket/uploadPluginDialog.vue";
 import { providePluginUpload } from "@/components/settings/panels/pluginMarket/marketUpload";
 import { createCanvasMention, mentionNodeOutputs, queryMentionNodes, type MentionCanvasSource } from "@toonflow/server/agent/mentionSources";
@@ -53,6 +55,10 @@ const canvasReady = computed(() => activeInstance.value?.canvasReady ?? false);
 const canvasListReady = computed(() => activeInstance.value?.canvasListReady ?? false);
 const lifetime = new AbortController();
 const workspaceStore = useWorkspaceStore();
+// ACT: 本机工作区经宿主连接一个项目协作房间；多租户/服务端拒绝时客户端不重试，保存仍走本地文件路径。
+const collab = !publicWeb.value && workspaceStore.project?.directory ? connectCollab(workspaceStore.project.directory) : undefined;
+provide("collabRoom", collab);
+onScopeDispose(() => collab?.close());
 const pendingUpload = providePluginUpload();
 const canvases = shallowRef<{ id: string; name: string }[]>([]);
 let fileActionBusy = false;

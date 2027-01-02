@@ -8,6 +8,7 @@ import { getSceneLife } from "./lifeDocument";
 import { getCharacterAnimation } from "./characterAnimations";
 import type { PerformanceTrack } from "./performanceDocument";
 import type { PerformanceClip } from "./performanceClips";
+import { findMotionPreset, type MotionPreset } from "./motionPresets";
 
 // ACT: 一键分镜（镜头覆盖）：按影视常用的“全景交代环境→中景跟人→近景看表情→中景→…→全景收”给主体排三台机位，
 // 镜头段首尾相接、互不重叠，成片一播就是剪好的预演片。每台机位、每段都是普通机位和镜头段，可在时间轴上再拖、再切、再改。
@@ -730,4 +731,157 @@ export function withStageMoves(document: SceneDocument, cameras: readonly SceneC
     else folders.push({ id: `talk-${crypto.randomUUID().slice(0, 8)}`, name: "台词动作", collapsed: true, items: added.map(id => `track:${id}`) });
   }
   return { life: { ...life, enabled: true, tracks }, timeline: { ...document.timeline, folders: folders.slice(-32) } };
+}
+
+// —— 剧本导演（scriptDirector）依赖：人物表/场景标题/转场/手势识别。只增不改既有分镜函数。 ——
+const rosterPrefix = /^(?:出场人物|人物表|人物|角色)[：:]\s*/;
+const sceneOpener = /^(?:(?:日|夜|晨|昏|白天|夜晚|清晨|深夜|黎明|黄昏|傍晚)[\s·.．\-—\/／]*(?:内|外)景?[\s·.．\-—\/／]+[^△▲：:\n]+$|\d{1,4}[-－—]\d{1,4}(?=\s|[.、])|第[一二三四五六七八九十百零〇两\d]{1,6}[场幕集]|(?:场景|场次)(?:第?[一二三四五六七八九十百零〇两\d]|[：:\s]|$)|INT\.|EXT\.|内景|外景|\d{1,3}[.、][^：:]*$)|^[^：:，。！？,.!?△▲]{1,24}[\s·-]+(?:日|夜|晨|昏|黄昏|清晨|傍晚)(?:[／/]\S+)?[\s·-]*(?:内|外)?$/i;
+const profilePrefix = /^(?:人物小传|人物介绍|人物表|人物|角色)[：:\s]+/;
+
+function scriptLine(line: string) {
+  return line.trim().replace(/^#{1,6}\s*/, "").replace(/^\*\*([^*]+)\*\*$/, "$1").trim();
+}
+
+function rosterLine(raw: string) {
+  const line = scriptLine(raw);
+  if (!rosterPrefix.test(line)) return [];
+  const body = line.replace(rosterPrefix, "");
+  if (/[：:。！？／/]/.test(body)) return [];
+  return body.split(/[、,，;；]/).flatMap(item => {
+    const match = item.trim().match(/^([^\s（）()]{1,16})(?:[（(]([^）)]+)[）)])?$/);
+    return match ? [{ name: match[1]!, hint: match[2] }] : [];
+  });
+}
+
+function castRow(line: string) {
+  const text = line.trim().replace(/\*\*/g, "");
+  if (profilePrefix.test(text)) return text.replace(profilePrefix, "").match(/^([^：:，。！？／/\s]{1,16})[：:／/\s]+(.+)$/);
+  return text.match(/^(?:[-*•]\s*|\d+[、.]\s*)([^：:，。！？\s]{1,16})[：:]\s*(.+)$/);
+}
+
+export function sceneRoster(text: string) {
+  return text.split(/\r?\n/).flatMap(line => rosterLine(line).map(item => item.name));
+}
+
+// 人物表只用于选角，不把人物小传当成台词。群演数量包含已经有台词的同名成员。
+export function scriptCast(script: string) {
+  const cast = new Map<string, { team?: string; lead?: boolean; child?: boolean; description?: string; aliases?: string[]; look?: string }>();
+  const speakers = extractSpeakers(script);
+  const lines = script.split(/\r?\n/);
+  const roster = lines.flatMap(rosterLine);
+  const declared = new Set([...speakers, ...roster.map(r => r.name)]);
+  for (const { name, hint } of roster) {
+    const alias = hint && declared.has(hint) ? hint : name;
+    if (cast.has(alias)) continue;
+    const short = name.length === 3 && !declared.has(name.slice(1)) && script.includes("△" + name.slice(1)) ? name.slice(1) : "";
+    const aliases = [...new Set([alias, name, short].filter(Boolean))];
+    const family = /娘子|母亲|妈妈|阿娘/.test(name) ? "mother" : /秀才|父亲|爸爸|爹爹/.test(name) ? "scholar" : undefined;
+    cast.set(alias, { aliases, look: family, description: hint });
+  }
+  for (const scene of splitScenes(script)) {
+    const names = sceneRoster(scene);
+    const children = names.length >= 2 && /(?:三个|三[人个名]|两个|两名|几个|一群)(?:小萝卜头|娃|孩子|小孩|孩童|小朋友)/.test(scene);
+    const onlyChild = names.filter(name => !cast.get(name)?.look);
+    for (const name of names) {
+      const role = cast.get(name);
+      if (!role || role.look) continue;
+      const girl = scene.includes("女娃（" + name + "）") || scene.includes("女孩（" + name + "）") || scene.includes(name + "小姑娘")
+        || names.length >= 2 && onlyChild.length === 1 && /女儿|闺女/.test(scene);
+      if (children || girl) { role.child = true; role.look = girl ? "girl" : "boy"; }
+    }
+  }
+  const first = lines.findIndex(scriptHeading);
+  const counts = "零一二三四五六七八九十";
+  for (const [index, raw] of lines.entries()) {
+    if (rosterLine(raw).length || index >= first && !profilePrefix.test(raw.trim())) continue;
+    const row = castRow(raw);
+    if (!row || narrator.test(row[1]!) || /^(?:格式|剧名|时间|地点|场次|说明|题材|人物|角色|背景|场景|类型)$/.test(row[1]!)) continue;
+    const [, label, description] = row;
+    const group = label!.match(/^(.*(?:队员|队友|随从|同伴|群众|学生|路人|村民|群演))([一二三四五六七八九十两]|\d+)人$/);
+    const name = group?.[1] ?? label!;
+    const count = group ? Number(group[2]) || counts.indexOf(group[2]!.replace("两", "二")) : 1;
+    const team = (group ? name : description!).match(/^([^，。、；：\s]{1,8}?(?:小队|队伍|阵营|组|队))(?=队员|队长|成员|组长|的|[，。])/)?.[1];
+    for (let i = 0; i < Math.min(23, count); i++) {
+      cast.set(i ? name + (i + 1) : name, { team, lead: /队长|组长|领队/.test(description!), child: /孩童|小孩|儿童|男童|女童/.test(name), description });
+    }
+  }
+  for (const name of speakers) if (!cast.has(name) && ![...cast.values()].some(item => item.aliases?.includes(name))) cast.set(name, {});
+  // ACT: 无人物表的默剧只补动作前有明确称呼的角色，不把景物或代词自动生成成人物。
+  for (const raw of lines) {
+    if (/^[△▲]/.test(raw.trim()) && /(?:一名|一个|那名|这个|那位|角落里).{0,8}?(?:孩童|孩子|小孩|男童|女童)/.test(raw) && ![...cast.values()].some(role => role.child)) {
+      const child = raw.match(/孩童|孩子|小孩|男童|女童/)![0];
+      cast.set(child, { child: true });
+    }
+    const name = raw.trim().match(/^[△▲]\s*(?:一(?:名|位|个))?([\u4e00-\u9fa5]{1,5}?)(?=猛地睁眼|握手|转身|醒来|点头|摇头|挥手|走向|走到|跑向|推门|敲门|走进|鼓掌|向.{1,8}伸出)/)?.[1];
+    if (!name || /^(?:他|她|它|两|二|众|几|全|一|另|对方|突然|随后|大家|这|身后|镜头|画面|风|门)/.test(name) || /[的地得]|猛然|一起|同时|缓缓|立刻|突然/.test(name)) continue;
+    if (![...cast.keys()].some(actor => name.includes(actor) || actor.includes(name))) cast.set(name, { child: /孩童|小孩|儿童/.test(name) });
+  }
+  return cast;
+}
+
+export function scriptHeading(line: string): boolean {
+  return sceneOpener.test(scriptLine(line));
+}
+
+export function isSceneTransition(text: string) {
+  return /^[△▲]\s*(?:[^。！？]{0,10}未落[，,]\s*)?(?:画面一转|镜头一转|(?:画面|镜头)?切回(?:正常|客观|第三人称)视角|切至下场)[。！.]?$/.test(text);
+}
+
+export function isFadeOut(text: string) {
+  return /^[△▲]\s*(?:画面渐暗|渐隐至黑|淡出至黑)[。.]?$/.test(text);
+}
+
+export function endsInBlack(note?: string) {
+  return /^[△▲].*(?:没入黑暗|消失在黑暗|隐入黑暗|淡出至黑|画面渐暗|渐隐至黑)/.test(note ?? "");
+}
+
+type ScriptGesture = { name: string; preset: MotionPreset; target?: string };
+const gestureCues: [string, RegExp][] = [
+  ["环顾", /环顾|环视|左右张望|(?:观察|打量|扫视|看向|望向)(?:了?一下|了?一圈)?(?:周围|四周|四下)/],
+  ["一愣", /一愣|愣(?:了愣|住|了一下)|一惊|错愕|诧异|惊讶|大骇/],
+  ["打拍子", /打(?:着|起|了)?(?:拍子|节拍)|数拍子/],
+  ["松气", /松(?:了)?(?:一)?口气|如释重负|叹(?:了)?口气/],
+  ["伏案查看", /伏案(?:查看|工作)|低头检查|摆弄物件/],
+  ["低头", /低(?:下|着)?头|垂头|垂首|(?:看向|看着|看了(?:一眼|看)?)(?:自己(?:的)?)?(?:腕表|手表|脚下|地面)/],
+  ["抬头", /抬(?:起|着)?头|仰头|仰望/],
+  ["摊手", /摊(?:了摊|开)?(?:双|两)?手|耸(?:了耸)?肩/],
+  ["拍手", /(?:拍(?:了拍)?[手掌]|鼓掌)(?!声)/],
+  ["转头", /(?:回|转|扭|偏)(?:过|了)?头|侧目|对视|相视|看向|望向|看了(?:一眼|看)?|看着/],
+];
+
+export function scriptGestures(text: string, names: readonly string[]) {
+  const gestures = new Map<string, ScriptGesture>();
+  if (/^[△▲]?\s*[（(][^）)]*(?:视角|心声|画外|独白)/.test(text)) return [];
+  const sorted = names.filter(Boolean).sort((a, b) => b.length - a.length);
+  const named = (part: string) => sorted.find(name => part.trimStart().startsWith(name));
+  for (const sentence of text.replace(/^[△▲]\s*/, "").split(/[。！？；;!?]/)) {
+    let name: string | undefined;
+    for (const part of sentence.split(/[，,]/)) {
+      const clause = part.trim();
+      const subject = named(clause);
+      if (subject) name = subject;
+      else if (/^(?:他|她|它|众人|对方|两人|几人|大家)/.test(clause)) name = undefined;
+      if (!name || gestures.has(name)) continue;
+      const body = clause.slice(subject?.length ?? 0).trimStart();
+      const hand = /点(?:了点)?头|摇(?:了摇)?头|挥(?:了挥)?手|招(?:了招)?手|鞠躬|抱拳/.exec(body);
+      const cue = hand ? undefined : gestureCues.find(([, pattern]) => pattern.test(body));
+      const match = hand ?? cue?.[1].exec(body);
+      if (!match) continue;
+      const before = body.slice(0, match.index);
+      if (/(?:没有|没|不曾|并未|并不|不再|未|别|拒绝|示意|提醒|等待|等着|听见|看见|看到|对方|众人|身后|身旁)/.test(before)) continue;
+      const preset = findMotionPreset(cue?.[0] ?? match[0].replace(/了[点摇挥招]/, ""));
+      if (!preset) continue;
+      if (preset.id !== "glance") {
+        gestures.set(name, { name, preset });
+        continue;
+      }
+      const mutual = /对视|相视/.test(body);
+      const other = mutual ? body.match(/(?:与|和|跟|同|、)(.+?)(?:互相|相互)?(?:对视|相视)/)?.[1] : body.slice(match.index + match[0].length).replace(/^(?:看向|望向|看了|看着)/, "");
+      const target = other && named(other);
+      if ((!target && (mutual || /^[看望]/.test(match[0]))) || target === name) continue;
+      gestures.set(name, { name, preset, target });
+      if (mutual && target && !gestures.has(target)) gestures.set(target, { name: target, preset, target: name });
+    }
+  }
+  return [...gestures.values()];
 }

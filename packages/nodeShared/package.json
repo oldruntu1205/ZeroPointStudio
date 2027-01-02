@@ -23,6 +23,7 @@
     "./useMediaPrice": "./src/useMediaPrice.ts",
     "./modelForm": "./src/components/modelForm.vue",
     "./imageGenerationSettings": "./src/components/imageGenerationSettings.vue",
+    "./mediaSizePicker": "./src/components/mediaSizePicker.vue",
     "./modelLabel": "./src/components/modelLabel.vue",
     "./modelSelect": "./src/components/modelSelect.vue",
     "./showNodeError": "./src/showNodeError.ts",

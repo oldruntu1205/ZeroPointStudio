@@ -10,6 +10,23 @@
         <el-button size="small" aria-label="设置默认打开方式" @click="associationsVisible = true">设置</el-button>
       </div>
     </section>
+    <section v-if="!publicWeb" class="settingSection" aria-labelledby="collabNameTitle">
+      <div class="settingHeader">
+        <div class="settingInfo">
+          <h3 id="collabNameTitle">协作显示名称</h3>
+          <p class="description">显示在协作光标旁。留空时使用账号名称，未登录时使用电脑名称。</p>
+        </div>
+        <el-input
+          :modelValue="collabNameDraft ?? generalSettings.collabName"
+          class="collabNameInput"
+          :maxlength="32"
+          clearable
+          aria-label="协作显示名称"
+          @update:modelValue="collabNameDraft = $event"
+          @change="saveCollabName"
+          @blur="collabNameDraft = undefined" />
+      </div>
+    </section>
     <section class="settingSection" aria-labelledby="startupTitle">
       <div class="settingHeader">
         <div class="settingInfo">
@@ -126,9 +143,16 @@ import extensionAssociationsDialog from "./extensionAssociationsDialog.vue";
 const associationsVisible = ref(false);
 const notificationPermission = ref(getNotificationPermission());
 const requestingPermission = ref(false);
+// 仅在编辑中保留本地草稿，其他时间跟随窗口间同步的设置。
+const collabNameDraft = ref<string>();
 
 function refreshNotificationPermission() {
   notificationPermission.value = getNotificationPermission();
+}
+
+function saveCollabName(value: string) {
+  collabNameDraft.value = undefined;
+  updateGeneralSettings({ collabName: value.trim() });
 }
 
 async function authorizeNotifications() {
@@ -158,6 +182,8 @@ onBeforeUnmount(() => window.removeEventListener("focus", refreshNotificationPer
       gap: 24px;
 
       > .el-switch { flex-shrink: 0; }
+
+      .collabNameInput { width: 200px; flex-shrink: 0; }
 
       .edgeColorControls {
         display: flex;

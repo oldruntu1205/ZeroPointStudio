@@ -16,6 +16,7 @@ export type NodeAiModel = {
   protocol: "openai-completions" | "openai-responses" | "anthropic-messages";
   contextWindow?: number;
   maxOutputTokens?: number;
+  reasoningLevels?: ("off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max")[];
 };
 export type NodeMediaModel = Omit<MediaModel, "mode"> & {
   routeId?: string;

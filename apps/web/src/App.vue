@@ -2,9 +2,8 @@
   <el-config-provider :locale="elementLocale">
     <config-provider :globalConfig="tdesignLocale">
       <router-view v-slot="{ Component: currentComponent }">
-        <transition name="el-fade-in" mode="out-in">
-          <component :is="currentComponent" />
-        </transition>
+        <!-- ACT: 换页不做渐变：首页含多根节点（面板挂载区 + 首页主体），Transition 无法处理 fragment 根，out-in 切换时新路由不渲染并停在加载遮罩。 -->
+        <component :is="currentComponent" />
       </router-view>
       <generationCostDialog v-if="costPrompt" :key="costPrompt.key" :modelValue="true" v-bind="costPrompt.props"
         @update:modelValue="costPrompt.setVisible" @confirm="costPrompt.confirm" />
@@ -238,16 +237,16 @@ input[inputmode="decimal"],
   html[theme-mode="light"] & {
     .vue-flow__node {
       .contentCard,
-      .groupNode {
+      .groupNode:not(.selected) {
         border-color: color-mix(in srgb, var(--el-text-color-regular) 70%, var(--el-border-color));
-
-        &.selected {
-          border-color: color-mix(in srgb, var(--el-color-primary) 40%, var(--el-text-color-primary));
-          outline: 1px solid var(--el-color-primary);
-        }
       }
 
-      .groupLabel { color: var(--el-text-color-regular); }
+      .contentCard.selected {
+        border-color: color-mix(in srgb, var(--el-color-primary) 40%, var(--el-text-color-primary));
+        outline: 1px solid var(--el-color-primary);
+      }
+
+      .groupNode:not(.selected) .groupLabel { color: var(--el-text-color-regular); }
     }
   }
 

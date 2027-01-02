@@ -10,6 +10,7 @@
     "./localModels": "./src/localModels.ts",
     "./client": "./src/client.ts",
     "./localModelClient": "./src/localModelClient.ts",
+    "./pluginDB": "./src/pluginDB.ts",
     "./vue": "./src/vue.ts",
     "./readme.md": "./readme.md"
   },

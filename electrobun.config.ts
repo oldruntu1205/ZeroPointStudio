@@ -49,6 +49,7 @@ export default {
       // "build/agents": "agents",
       "build/nodes": "nodes",
       "build/ext": "ext",
+      "build/panel": "panel",
       "packages/skills": "skills",
       ...(startupTarget ? {
         "packages/startup/assets/startup.json": "startup/startup.json",

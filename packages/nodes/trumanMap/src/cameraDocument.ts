@@ -104,6 +104,10 @@ const shotFields = {
   note: z.string().trim().min(1).max(500).optional(),
   // 当前采用的 take 名称（可选）；备选 take 各自可带名称。
   takeName: z.string().trim().min(1).max(40).optional(),
+  // ACT: 脚本导演直出的场标、画外音与主体集合，仅供 scriptDirector 内部流转，不进常规镜头表语义。
+  sceneHeading: z.string().optional(),
+  voiceOver: z.object({ seconds: z.number().finite().positive() }).optional(),
+  subjectIds: z.array(identifier).optional(),
   // ACT: 备选 take（最多 16 条）：当前镜头段字段就是正在使用的 take；备选只存机位/轨迹/关键点/跟踪/手持/front。
   takes: z.array(z.strictObject({ id: identifier, name: z.string().trim().min(1).max(40).optional(), ...cameraTakeFields, front: z.number().int().min(0).max(1000000).optional() })).max(16)
     .refine(takes => new Set(takes.map(take => take.id)).size === takes.length, "take ID不能重复").optional(),

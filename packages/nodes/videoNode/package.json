@@ -15,6 +15,7 @@
     "./videoTracking": "./src/videoTracking.ts",
     "./soundTools": "./src/videoSound.ts",
     "./videoActions": "./src/components/videoActions.vue",
+    "./videoCompose": "./src/videoCompose.ts",
     "./videoPlayer": "./src/components/videoPlayer.vue",
     "./videoScaleOptions": "./src/components/videoScaleOptions.vue"
   },
