@@ -49,7 +49,7 @@
         </button>
       </nav>
       <div class="sidebarFooter">
-        <homeAccount :collapsed="sidebarCollapsed" @openSettings="settingsVisible = true" @openDeviceLink="mobileConnectVisible = true" />
+        <homeAccount :collapsed="sidebarCollapsed" @openSettings="settingsVisible = true" @openUpdate="updateVisible = true" @openDeviceLink="mobileConnectVisible = true" />
       </div>
     </aside>
     <el-scrollbar v-show="activeSection !== 'assets'" ref="pageScroll" class="pageScroll" @scroll="backgroundScrollTop = $event.scrollTop">
@@ -72,6 +72,7 @@
     <!-- 素材库自带内部滚动，需要确定高度，所以与滚动区占同一格，而不放进滚动区。 -->
     <assetsPage v-if="currentUser?.role !== 'user'" v-show="activeSection === 'assets'" :active="activeSection === 'assets'" />
     <settings ref="settingsDialog" v-model="settingsVisible" />
+    <updateDialog v-model="updateVisible" />
     <mobileConnect v-if="!publicWeb" v-model="mobileConnectVisible" />
     <workspacePicker ref="relocationPicker" hideTrigger />
   </div>
@@ -91,6 +92,7 @@ import { panelTabs, usePanelTabs } from "@/stores/panelWorkspaces";
 import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { waitForControlValue } from "@/lib/mcpControl";
 import settings from "@/components/settings/index.vue";
+import updateDialog from "@/components/updateDialog/index.vue";
 import bg from "./bg.vue";
 import workspacePicker from "./workspacePicker.vue";
 import homeAccount from "./homeAccount.vue";
@@ -102,6 +104,7 @@ import trumanMapPage from "./pages/trumanMap/index.vue";
 import { useHomePanels } from "./panels";
 
 const settingsVisible = ref(false);
+const updateVisible = ref(false);
 const settingsDialog = ref<InstanceType<typeof settings>>();
 provide("openSettingsPanel", (id: string) => settingsDialog.value?.openPanel(id));
 const mobileConnectVisible = ref(false);
