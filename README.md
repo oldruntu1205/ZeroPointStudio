@@ -4,7 +4,7 @@
 
 **面向 AI 影视创作的导演、摄影与后期制作工具**
 
-[下载 Windows RC1](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-1) · [查看稳定版](https://github.com/oldruntu1205/ZeroPointStudio/releases/latest) · [反馈问题](https://github.com/oldruntu1205/ZeroPointStudio/issues) · [Toonflow 原项目](https://github.com/HBAI-Ltd/Toonflow-app)
+[下载最新 Windows RC（rc-1.4.0-7）](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-7) · [查看稳定版](https://github.com/oldruntu1205/ZeroPointStudio/releases/latest) · [反馈问题](https://github.com/oldruntu1205/ZeroPointStudio/issues) · [Toonflow 原项目](https://github.com/HBAI-Ltd/Toonflow-app)
 
 ZeroPointStudio 是基于 [HBAI-Ltd/Toonflow-app](https://github.com/HBAI-Ltd/Toonflow-app) 开源项目独立维护的二次开发版本。我们沿用 Toonflow 的无限画布、AI Agent、资产管理和生成工作流，把开发重点放在导演如何设计镜头、摄影机如何运动，以及成片能否保留原本的构图和节奏上。
 
@@ -50,20 +50,34 @@ ZeroPointStudio 是基于 [HBAI-Ltd/Toonflow-app](https://github.com/HBAI-Ltd/To
 
 ## 试用 1.4.0 RC1
 
-本次预发布提供 **短剧工作室、视频复刻、电商工作室** 三个工作台，并改进了白模灯光、剧本调度、本机多窗口协作和视频合成。
+当前最新为 `rc-1.4.0-7`。本次预发布提供 **短剧工作室、视频复刻、电商工作室** 三个工作台，并改进了白模灯光、剧本调度、本机多窗口协作和视频合成。
 
-1. 从 [GitHub Releases](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-1) 下载 Windows x64 安装包。建议先备份已有项目，用项目副本试用。
+1. 从 [GitHub Releases](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-7) 下载 Windows x64 安装包。建议先备份已有项目，用项目副本试用。
 2. 新建项目并打开画布，选择 **白模预演**，放置角色与场景物体。仅做机位预演时，可以先不调用生成模型。
 3. 配置自己的图像或视频模型，先用一个短镜头验证构图，再决定是否批量生成。第三方模型服务可能收费。
 
 > [!WARNING]
 > RC1 是未签名的 Windows 测试版，系统可能提示未知发布者。请核对下载来源和文件摘要。需要稳定版的用户可前往[最新正式发布页](https://github.com/oldruntu1205/ZeroPointStudio/releases/latest)。
 
-**toonflow-1.4.0-Setup.exe · SHA256**
+**ZeroPointStudio-1.4.0-Setup.exe · SHA256**
 
 ```text
-F9E75579D7827B1FE4AC447DDBA51663DD3F36075F22C7E6613ECCC9A7D0827B
+A6BF4AC415CF5FC6E80C3B0E446CA5C428F10926C51D66A5DC1892D2E72EAEA3
 ```
+
+### 各 RC 版本下载（Windows x64）
+
+RC-1.4.0 系列均为预发布、未签名测试版；每个 Release 页面还提供源代码压缩包。下表「下载」列直接指向该版本的 Windows 安装包：
+
+| 版本 | 下载 | 主要更新 |
+| --- | --- | --- |
+| [rc-1.4.0-7](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-7) | [ZeroPointStudio-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-7/ZeroPointStudio-1.4.0-Setup.exe) | 视频复刻上传 404 与参考视频 200MB 上限修复（当前最新） |
+| [rc-1.4.0-6](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-6) | [ZeroPointStudio-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-6/ZeroPointStudio-1.4.0-Setup.exe) | 短剧新建支持选择风格；三个工作台返回首页 |
+| [rc-1.4.0-5](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-5) | [ZeroPointStudio-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-5/ZeroPointStudio-1.4.0-Setup.exe) | 首页版本更新入口修复 |
+| [rc-1.4.0-4](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-4) | [ZeroPointStudio-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-4/ZeroPointStudio-1.4.0-Setup.exe) | 电商工作台对话修复 |
+| [rc-1.4.0-3](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-3) | [ZeroPointStudio-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-3/ZeroPointStudio-1.4.0-Setup.exe) | 画布恢复修复 |
+| [rc-1.4.0-2](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-2) | [ZeroPointStudio-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-2/ZeroPointStudio-1.4.0-Setup.exe) | 1.4.0 RC1 早期预发布 |
+| [rc-1.4.0-1](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-1) | [toonflow-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-1/toonflow-1.4.0-Setup.exe) | 首个 1.4.0 RC1 预发布（安装包沿用历史名称 toonflow） |
 
 ## 当前能力与限制
 
@@ -80,4 +94,4 @@ F9E75579D7827B1FE4AC447DDBA51663DD3F36075F22C7E6613ECCC9A7D0827B
 
 感谢 **HBAI-Ltd** 和所有 [Toonflow 贡献者](https://github.com/HBAI-Ltd/Toonflow-app/graphs/contributors) 为开源 AI 视频创作提供的基础。
 
-ZeroPointStudio 由本项目独立维护，与 Toonflow 官方分别发布。项目采用 [MIT License](https://github.com/oldruntu1205/ZeroPointStudio/blob/rc-1.4.0-1/LICENSE)，保留上游版权声明。
+ZeroPointStudio 由本项目独立维护，与 Toonflow 官方分别发布。项目采用 [MIT License](https://github.com/oldruntu1205/ZeroPointStudio/blob/main/LICENSE)，保留上游版权声明。

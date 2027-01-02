@@ -4,7 +4,7 @@
 
 **Directing, cinematography, and post-production tools for AI filmmaking**
 
-[Download RC1 for Windows](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-1) · [Stable release](https://github.com/oldruntu1205/ZeroPointStudio/releases/latest) · [Report an issue](https://github.com/oldruntu1205/ZeroPointStudio/issues) · [Toonflow upstream](https://github.com/HBAI-Ltd/Toonflow-app)
+[Download the latest Windows RC (rc-1.4.0-7)](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-7) · [Stable release](https://github.com/oldruntu1205/ZeroPointStudio/releases/latest) · [Report an issue](https://github.com/oldruntu1205/ZeroPointStudio/issues) · [Toonflow upstream](https://github.com/HBAI-Ltd/Toonflow-app)
 
 ZeroPointStudio is an independently maintained fork of the open-source project [HBAI-Ltd/Toonflow-app](https://github.com/HBAI-Ltd/Toonflow-app). We build on Toonflow’s infinite canvas, AI agents, asset management, and generation workflows. Our focus is on how directors compose shots, how the camera moves, and how closely the finished footage follows the intended framing and rhythm.
 
@@ -50,20 +50,34 @@ First-frame checks help detect changes in scale and position. Draw a bounding bo
 
 ## Try 1.4.0 RC1
 
-This prerelease includes three workspaces — **Short Drama Studio, Video Remake, and E-commerce Studio** — and improves lighting in 3D previs, script-driven blocking, multi-window collaboration on one computer, and video assembly.
+The latest RC is `rc-1.4.0-7`. This prerelease includes three workspaces — **Short Drama Studio, Video Remake, and E-commerce Studio** — and improves lighting in 3D previs, script-driven blocking, multi-window collaboration on one computer, and video assembly.
 
-1. Download the Windows x64 installer from [GitHub Releases](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-1). Back up existing projects and test with a copy.
+1. Download the Windows x64 installer from [GitHub Releases](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-7). Back up existing projects and test with a copy.
 2. Create a project, open the canvas, and select **3D Previs (白模预演)**. Place your characters and scene objects. You can rehearse camera positions without calling a generative model.
 3. Configure your preferred image or video model. Generate one short shot to check the framing before starting a batch. Third-party model providers may charge for generation.
 
 > [!WARNING]
 > RC1 is an unsigned Windows test build. Windows may display an unknown publisher warning. Verify the download source and checksum. For the stable version, see the [latest stable release](https://github.com/oldruntu1205/ZeroPointStudio/releases/latest).
 
-**toonflow-1.4.0-Setup.exe · SHA256**
+**ZeroPointStudio-1.4.0-Setup.exe · SHA256**
 
 ```text
-F9E75579D7827B1FE4AC447DDBA51663DD3F36075F22C7E6613ECCC9A7D0827B
+A6BF4AC415CF5FC6E80C3B0E446CA5C428F10926C51D66A5DC1892D2E72EAEA3
 ```
+
+### All RC downloads (Windows x64)
+
+All 1.4.0 RC builds are unsigned test prereleases. Each release page also includes source archives; the download links below go directly to the Windows installer:
+
+| Release | Installer | Changes |
+| --- | --- | --- |
+| [rc-1.4.0-7](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-7) | [ZeroPointStudio-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-7/ZeroPointStudio-1.4.0-Setup.exe) | Video Remake upload 404 and 200MB reference-video limit fixes (latest RC) |
+| [rc-1.4.0-6](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-6) | [ZeroPointStudio-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-6/ZeroPointStudio-1.4.0-Setup.exe) | Short Drama style selection; return-home button in all three workspaces |
+| [rc-1.4.0-5](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-5) | [ZeroPointStudio-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-5/ZeroPointStudio-1.4.0-Setup.exe) | Home-page update entry fix |
+| [rc-1.4.0-4](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-4) | [ZeroPointStudio-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-4/ZeroPointStudio-1.4.0-Setup.exe) | E-commerce workbench conversation fix |
+| [rc-1.4.0-3](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-3) | [ZeroPointStudio-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-3/ZeroPointStudio-1.4.0-Setup.exe) | Canvas restore fix |
+| [rc-1.4.0-2](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-2) | [ZeroPointStudio-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-2/ZeroPointStudio-1.4.0-Setup.exe) | Early 1.4.0 RC1 prerelease |
+| [rc-1.4.0-1](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-1) | [toonflow-1.4.0-Setup.exe](https://github.com/oldruntu1205/ZeroPointStudio/releases/download/rc-1.4.0-1/toonflow-1.4.0-Setup.exe) | First 1.4.0 RC1 prerelease (installer kept the historical toonflow name) |
 
 ## Current capabilities and limitations
 
@@ -80,4 +94,4 @@ Please report problems through [Issues](https://github.com/oldruntu1205/ZeroPoin
 
 Thank you to **HBAI-Ltd** and all [Toonflow contributors](https://github.com/HBAI-Ltd/Toonflow-app/graphs/contributors) for laying the groundwork for open-source AI video creation.
 
-ZeroPointStudio is maintained independently and released separately from Toonflow. It uses the [MIT License](https://github.com/oldruntu1205/ZeroPointStudio/blob/rc-1.4.0-1/LICENSE) and retains the upstream copyright notice.
+ZeroPointStudio is maintained independently and released separately from Toonflow. It uses the [MIT License](https://github.com/oldruntu1205/ZeroPointStudio/blob/main/LICENSE) and retains the upstream copyright notice.
