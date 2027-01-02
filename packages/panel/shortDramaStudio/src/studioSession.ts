@@ -3,6 +3,7 @@ import { notify } from "./notify";
 import { usePanel } from "@toonflow/panel-scaffold/runtime";
 import { openDocuments, type Documents } from "./documents";
 import { promptNames, readStudio } from "./studioData";
+import { findDramaStyle } from "./styles";
 import { textModelHint, type Clip, type ClipJob, type Episode, type GenerationReview, type StudioContext } from "./studioTypes";
 
 type PendingReview = GenerationReview & { id: number; finish(confirmed: boolean): void };
@@ -80,7 +81,7 @@ export function useStudioSession() {
     }
     const ctx: StudioContext = shallowReactive<StudioContext>({
       directory, files: workspace, ai,
-      models: docs.manifest.models, instruction: docs.manifest.instruction,
+      models: docs.manifest.models, style: findDramaStyle(docs.manifest.styleId), instruction: docs.manifest.instruction,
       pool: reactive(docs.pool), episodes: reactive(docs.episodes),
       busy: false, signal: lifetime.signal,
       prompts: settings.prompts,
@@ -265,7 +266,8 @@ export function useStudioSession() {
         let systemPrompt = prompts[key].replace(/\{([a-zA-Z]+)\}/g, (original, name) =>
           Object.hasOwn(variables, name) ? variables[name] : original);
         if (key === "assetImage") {
-          if (models.imageStyle?.trim()) systemPrompt += "\n\n项目画风：\n" + models.imageStyle;
+          const imageStyle = models.imageStyle?.trim() || this.style?.imageStyle;
+          if (imageStyle) systemPrompt += "\n\n项目画风：\n" + imageStyle;
           if (ctx.instruction.trim()) systemPrompt += "\n\n项目附加要求：\n" + ctx.instruction;
         }
         if (key === "extractAssetIds" && variables.assetsBlock) systemPrompt += "\n\n## 本次可用资产库\n" + variables.assetsBlock;

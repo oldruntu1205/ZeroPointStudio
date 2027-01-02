@@ -1,5 +1,14 @@
 <template>
-  <div ref="workspaceTarget" v-show="activePanelTab"></div>
+  <div v-show="activePanelTab" class="panelWorkspaceHost">
+    <header class="panelWorkspaceBar">
+      <button type="button" class="panelHomeButton" title="返回首页" @click="returnHome">
+        <IconHome :size="16" aria-hidden="true" />
+        <span>返回首页</span>
+      </button>
+      <span class="panelWorkspaceTitle">{{ activePanelTab?.title }}</span>
+    </header>
+    <div ref="workspaceTarget" class="workspaceTarget"></div>
+  </div>
   <div v-show="!activePanelTab" class="home" :class="{ sidebarCollapsed }" :inert="creating || opening || workspaceStore.projectLoadingVisible">
     <bg class="pageBackground" :scrollTop="backgroundScrollTop" />
     <aside id="homeSidebar" class="homeSidebar" aria-label="首页侧栏">
@@ -157,6 +166,12 @@ function showSection(section: string) {
   pageScroll.value?.setScrollTop(0);
 }
 
+async function returnHome() {
+  if (!activePanelTab.value) return;
+  showSection("home");
+  await router.push("/home");
+}
+
 async function enterWorkspace() {
   await waitForControlValue(() => workspaceStore.projectLoadingDrawn || undefined, pageLifetime.signal).catch(error => {
     if (!pageLifetime.signal.aborted) throw error;
@@ -217,6 +232,59 @@ async function createProject(request?: NonNullable<typeof workspaceStore.pending
 </script>
 
 <style lang="scss" scoped>
+.panelWorkspaceHost {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  color: var(--el-text-color-primary);
+  background: var(--el-bg-color);
+
+  .panelWorkspaceBar {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 10px;
+    min-height: 40px;
+    padding: 4px 12px;
+    border-bottom: 1px solid var(--el-border-color-lighter);
+
+    .panelHomeButton {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid transparent;
+      border-radius: var(--ui-radius, 6px);
+      background: transparent;
+      color: var(--el-text-color-regular);
+      font: inherit;
+      font-size: 13px;
+      cursor: pointer;
+
+      &:hover { color: var(--el-color-primary); background: var(--el-fill-color-light); }
+      &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: -2px; }
+    }
+
+    .panelWorkspaceTitle {
+      min-width: 0;
+      overflow: hidden;
+      color: var(--el-text-color-secondary);
+      font-size: 13px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  .workspaceTarget {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+
 .home {
   --sidebarWidth: 240px;
   --sidebarMotion: 220ms;

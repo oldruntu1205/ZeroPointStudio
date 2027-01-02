@@ -2,6 +2,7 @@ import type { PanelAi, PanelFiles, PanelModelChoice } from "@toonflow/panel-scaf
 import type { Asset, AssetPool } from "./assets";
 import type { ClipMedia } from "./video";
 import type { PromptKey, StudioPrompts } from "./studioData";
+import type { DramaStyle } from "./styles";
 
 export type NodeAiTool = NonNullable<Parameters<PanelAi["generate"]>[0]["tools"]>[number];
 export function modelTool(name: string, description: string, properties: Record<string, unknown>,
@@ -82,6 +83,7 @@ export interface StudioContext {
   ai: PanelAi;
   signal: AbortSignal;
   models: StudioModels;
+  style?: DramaStyle;
   instruction: string;
   prompts: StudioPrompts;
   busy: boolean;

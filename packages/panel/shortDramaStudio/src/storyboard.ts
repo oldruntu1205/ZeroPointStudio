@@ -173,7 +173,8 @@ export async function writePrompt(ctx: StudioContext, episode: Episode, clip: Cl
       "全集剧本（仅供理解上下文，禁止从中提取情节或台词）：\n" + episode.content
       + "\n分段剧本内容（只演绎这部分）：\n" + clip.content + (ctx.instruction ? "\n附加指令：\n" + ctx.instruction : ""),
       undefined, {
-        assetsBlock: assetBlock(ctx, episode, limits), videoTime: String(clip.duration), videoStyle: ctx.models.videoStyle || "写实通用", ...limits,
+        assetsBlock: assetBlock(ctx, episode, limits), videoTime: String(clip.duration),
+        videoStyle: ctx.models.videoStyle || ctx.style?.videoStyle || "写实通用", ...limits,
       });
     let value: unknown;
     try {

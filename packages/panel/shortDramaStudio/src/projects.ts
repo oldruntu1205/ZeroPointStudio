@@ -1,5 +1,6 @@
 import type { PanelDirectory, PanelFiles } from "@toonflow/panel-scaffold/runtime";
 import type { Manifest } from "./studioTypes";
+import { findDramaStyle } from "./styles";
 
 export type DramaProject = {
   name: string;
@@ -33,9 +34,11 @@ function projectEntry(workspace: PanelDirectory, name: string): DramaProject {
   return { name, directory: workspace.directory, directoryLabel: workspace.directoryLabel };
 }
 
-export async function createProjectFiles(workspace: PanelDirectory, name: string) {
+export async function createProjectFiles(workspace: PanelDirectory, name: string, styleId: string | null = null) {
   const { files } = workspace;
   if (!name.trim()) throw new Error("请填写项目名称");
+  const style = findDramaStyle(styleId);
+  if (styleId !== null && !style) throw new Error("所选风格不可用，请重新选择");
   const { entries } = await files.list();
   if (entries.some(entry => entry.name.toLowerCase() === projectFile.toLowerCase())) {
     throw new Error("该目录已有 shortDrama.json，请重新选择该目录打开项目，或选择其他目录新建");
@@ -50,7 +53,7 @@ export async function createProjectFiles(workspace: PanelDirectory, name: string
   const id = crypto.randomUUID();
   const project: Manifest = {
     toonflowShortDrama: true, version: 1, id, name: name.trim(), createdAt: Date.now(),
-    styleId: null, instruction: "", models: {}, episodes: [],
+    styleId: style?.id ?? null, instruction: "", models: {}, episodes: [],
   };
   const pool = {
     toonflowShortDramaAssets: true, version: 1, projectId: id,

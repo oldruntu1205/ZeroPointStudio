@@ -20,11 +20,24 @@
     <section class="styleSection" aria-labelledby="dramaStyleTitle">
       <div class="styleHeader">
         <h3 id="dramaStyleTitle">选择风格</h3>
-        <el-select aria-label="风格分类" disabled modelValue="all">
+        <el-select v-model="category" aria-label="风格分类" :disabled="busy">
           <el-option label="全部分类" value="all" />
+          <el-option v-for="item in dramaStyleCategories" :key="item" :label="item" :value="item" />
         </el-select>
       </div>
-      <div class="styleOptions" />
+      <div class="styleOptions">
+        <button v-for="style in visibleStyles" :key="style.id" type="button" class="styleOption"
+          :class="{ selected: styleId === style.id }" :aria-pressed="styleId === style.id" :data-style-id="style.id"
+          :disabled="busy" @click="styleId = styleId === style.id ? null : style.id">
+          <span class="styleCover" :style="{ background: `linear-gradient(135deg, ${style.cover[0]}, ${style.cover[1]})` }"
+            aria-hidden="true" />
+          <span class="styleBody">
+            <span class="styleName">{{ style.name }}</span>
+            <span class="styleDescription">{{ style.description }}</span>
+          </span>
+        </button>
+        <p v-if="!visibleStyles.length" class="styleEmpty">该分类暂无风格</p>
+      </div>
     </section>
     <template #footer>
       <div class="dialogActions">
@@ -40,26 +53,30 @@
 import { computed, getCurrentScope, ref } from "vue";
 import { ElButton, ElDialog, ElInput, ElOption, ElSelect } from "element-plus";
 import { notify } from "./notify";
+import { dramaStyleCategories, dramaStyles, type DramaStyleCategory } from "./styles";
 
 const props = defineProps<{
   folder: { directory?: string; directoryLabel?: string };
   selecting: boolean;
-  createProject: (name: string) => Promise<void>;
+  createProject: (name: string, styleId: string | null) => Promise<void>;
 }>();
 const emit = defineEmits<{ chooseFolder: []; closed: [] }>();
 const scope = getCurrentScope()!;
 const visible = ref(true);
 const projectName = ref("");
+const category = ref<DramaStyleCategory | "all">("all");
+const styleId = ref<string | null>(null);
+const visibleStyles = computed(() => category.value === "all"
+  ? dramaStyles : dramaStyles.filter(style => style.category === category.value));
 const saving = ref(false);
 const busy = computed(() => props.selecting || saving.value);
-// ACT: 风格区保留现有框架，暂不参与创建校验和存档。
 const requirement = computed(() => projectName.value.trim() ? "" : "请填写项目名称");
 
 async function submit() {
   if (!visible.value || requirement.value || busy.value) return;
   saving.value = true;
   try {
-    await props.createProject(projectName.value.trim());
+    await props.createProject(projectName.value.trim(), styleId.value);
     visible.value = false;
   } catch (error) {
     if (scope.active) notify("error", error instanceof Error ? error.message : "无法保存短剧项目");
@@ -122,7 +139,61 @@ async function submit() {
         h3 { margin: 0; font-size: 16px; font-weight: 600; }
         .el-select { width: 128px; max-width: 100%; }
       }
-      .styleOptions { min-height: clamp(80px, calc(var(--appContentHeight, 100dvh) * 0.2), 200px); }
+      .styleOptions {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(min(100%, 168px), 1fr));
+        gap: 12px;
+        max-height: clamp(160px, calc(var(--appContentHeight, 100dvh) * 0.38), 340px);
+        margin-top: 12px;
+        padding: 4px;
+        overflow: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+
+        .styleOption {
+          display: flex;
+          flex-direction: column;
+          align-items: stretch;
+          gap: 6px;
+          min-width: 0;
+          padding: 10px;
+          font: inherit;
+          color: var(--el-text-color-primary);
+          text-align: start;
+          background: var(--el-fill-color-blank);
+          border: 1px solid var(--el-border-color);
+          border-radius: var(--ui-radius);
+          cursor: pointer;
+
+          .styleCover { display: block; height: 56px; border-radius: calc(var(--ui-radius) - 2px); }
+          .styleBody {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            min-width: 0;
+
+            .styleName { font-size: 14px; font-weight: 600; line-height: 1.5; }
+            .styleDescription { font-size: 12px; line-height: 1.6; color: var(--el-text-color-secondary); }
+          }
+          &:hover:not(:disabled) { border-color: var(--el-border-color-hover); }
+          &:focus-visible { outline: 2px solid var(--el-color-primary); outline-offset: 2px; }
+          &.selected,
+          &[aria-pressed="true"] {
+            background: var(--el-color-primary-light-9);
+            border-color: var(--el-color-primary);
+            box-shadow: 0 0 0 1px var(--el-color-primary) inset;
+          }
+          &:disabled { cursor: wait; opacity: 0.65; }
+        }
+        .styleEmpty {
+          grid-column: 1 / -1;
+          margin: 0;
+          padding: 24px 0;
+          font-size: 13px;
+          color: var(--el-text-color-secondary);
+          text-align: center;
+        }
+      }
     }
   }
 

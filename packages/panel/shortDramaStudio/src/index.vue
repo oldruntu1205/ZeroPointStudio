@@ -127,10 +127,10 @@ async function removeFromList(project: DramaProject) {
   } finally { pending.value = false; }
 }
 
-async function createProject(name: string) {
+async function createProject(name: string, styleId: string | null) {
   const trigger = draft.value?.trigger;
   const workspace = await bindDraft(name);
-  const created = await createProjectFiles(workspace, name);
+  const created = await createProjectFiles(workspace, name, styleId);
   try {
     projects.value = await registerProject(db, created);
     query.value = "";

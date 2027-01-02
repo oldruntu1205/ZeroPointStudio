@@ -454,7 +454,7 @@ vue.onUnmounted(() => {
 <style scoped lang="scss">
 .panelWorkspace {
   position: relative;
-  height: var(--appContentHeight);
+  height: 100%;
   overflow: auto;
   background: var(--el-bg-color);
   color: var(--el-text-color-primary);
