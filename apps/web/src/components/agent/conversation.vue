@@ -3,6 +3,9 @@
     <messageList
       ref="messageView"
       :messages="messages"
+      :hideWelcome="hideWelcome"
+      :panelTool="panelTool"
+      :panelToolActive="active && remoteRunning && !disabled && !stopping && !projectStops"
       :directory="directory"
       :active="active"
       :disabled="disabled"
@@ -86,9 +89,10 @@ import { writeClipboardText } from "@/lib/clipboard";
 import { showNotification } from "@/lib/notification";
 import anonymousData from "@/lib/anonymousData";
 import { modelChoices, refreshModelChoices } from "@/stores/settings";
-import { useWorkspaceStore } from "@/stores/workspace";
+import { useWorkspaceProject, useWorkspaceStore } from "@/stores/workspace";
 import type { AgentAttachment, AgentAutomationEntry, AgentConversation, AgentMessage } from "./types";
 import type { AgentAutomation, AgentCommand, AgentEvent, AgentGoal, AgentPlan, AgentQueue, AgentQueuedMessage } from "@toonflow/server/agent/types";
+import type { PanelConversationTool } from "@toonflow/panel-scaffold/runtime";
 import { createConversationStream, createReplyStream, readAgentEvents } from "./replyStream";
 import { mentionPlainText } from "./mentionText";
 import type { CanvasContext } from "@toonflow/tool-canvas/runtime";
@@ -98,10 +102,10 @@ import goalBar from "./conversation/goalBar.vue";
 import automationBar from "./conversation/automationBar.vue";
 import planReview from "./conversation/planReview.vue";
 
-const props = defineProps<{ active: boolean; initialSession: AgentConversation | null; initialModel?: string; sessionFile?: string; automations: AgentAutomation[]; cancellingAutomation: boolean; disabled: boolean; branchingId?: string }>();
+const props = defineProps<{ active: boolean; hideWelcome?: boolean; panelTool?: PanelConversationTool; initialSession: AgentConversation | null; initialModel?: string; sessionFile?: string; automations: AgentAutomation[]; cancellingAutomation: boolean; disabled: boolean; branchingId?: string }>();
 const emit = defineEmits<{ session: [file: string]; sent: [prompt: string]; event: [event: AgentEvent]; branch: [message: AgentMessage]; automations: [entry: AgentAutomationEntry]; automationsChanged: []; cancelAutomation: [task: AgentAutomation] }>();
 const workspaceStore = useWorkspaceStore();
-const directory = workspaceStore.project?.directory;
+const directory = useWorkspaceProject().value?.directory;
 const createCanvasContext = inject<(() => CanvasContext | undefined) | undefined>("canvas", undefined);
 const messages = ref<AgentMessage[]>((props.initialSession?.messages ?? []).map(message => ({ ...message })));
 const planActive = ref(props.initialSession?.plan?.active ?? false);
@@ -146,7 +150,8 @@ let lastSessionRunId = runId;
 const pendingRunIds = new Set<string>();
 let connected = false;
 let receivingForwardedStream = false;
-const pendingMessage = props.initialSession?.parentFile ? undefined : workspaceStore.pendingAgentMessage;
+// 首页带来的首条消息只用于它所属项目的对话。
+const pendingMessage = props.initialSession?.parentFile || workspaceStore.pendingAgentMessage?.directory !== directory ? undefined : workspaceStore.pendingAgentMessage;
 const selectedModel = ref(pendingMessage?.model ?? (props.initialSession?.providerId && props.initialSession.modelId
   ? JSON.stringify([props.initialSession.providerId, props.initialSession.modelId]) : props.initialModel ?? ""));
 const reasoningEffort = ref(pendingMessage?.reasoningEffort ?? props.initialSession?.thinkingLevel ?? "");
@@ -279,6 +284,7 @@ function refreshAutomation(session: AgentConversation) {
 }
 
 defineExpose({ receiveEvent, beginProjectStop, canRefreshAutomation, refreshAutomation, openAutomations, clearCommandText: (token?: string) => input.value?.clearCommandText(token),
+  appendPrompt: (prompt: string) => props.active && !locked.value && !editingId.value && !remoteRunning.value && input.value?.fillPrompt(prompt),
   getRunId: () => runId, getSelectedModel: () => selectedModel.value,
   revealAutomationResult: (id: string) => messageView.value?.revealAutomationResult(id) });
 
@@ -705,6 +711,7 @@ async function sendMessage(source?: AgentMessage, command?: { prompt: string; go
   const initialSessionRunId = lastSessionRunId;
   const isSuperseded = () => lastSessionRunId !== initialSessionRunId && lastSessionRunId !== requestRunId;
   const canvasContext = createCanvasContext?.();
+  const panelTool = props.initialSession?.parentFile ? undefined : props.panelTool;
   controller = requestController;
   if (!remoteRunning.value) runId = requestRunId;
   connected = false;
@@ -746,7 +753,8 @@ async function sendMessage(source?: AgentMessage, command?: { prompt: string; go
     const response = await fetch("/api/agent", {
       method: "POST",
       headers: { "Accept-Language": locale.value, "Content-Type": "application/json", "x-toonflow-workspace": "1" },
-      body: JSON.stringify({ prompt, mentions, attachments: attachments.map(({ name, path, mimeType }) => ({ name, path, mimeType })), directory, runId: requestRunId, providerId: currentModel.providerId, modelId: currentModel.modelId, thinkingLevel: reasoningEffort.value || undefined, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, sessionFile: props.sessionFile, resendFrom, goalStart: command?.goalStart, canvas: canvasContext ? { id: canvasContext.id, tools: canvasContext.tools } : undefined }),
+      body: JSON.stringify({ prompt, mentions, attachments: attachments.map(({ name, path, mimeType }) => ({ name, path, mimeType })), directory, runId: requestRunId, providerId: currentModel.providerId, modelId: currentModel.modelId, thinkingLevel: reasoningEffort.value || undefined, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, sessionFile: props.sessionFile, resendFrom, goalStart: command?.goalStart, canvas: canvasContext ? { id: canvasContext.id, tools: canvasContext.tools } : undefined,
+        panelTool: panelTool ? { name: panelTool.name, title: panelTool.title, description: panelTool.description } : undefined }),
       signal: requestController.signal,
     });
     connected = response.ok;

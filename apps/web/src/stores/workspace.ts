@@ -1,5 +1,5 @@
 import { defineStore } from "pinia";
-import { ref } from "vue";
+import { inject, provide, ref, toRef, type InjectionKey, type Ref } from "vue";
 import axios from "axios";
 import type { AgentAttachment } from "@/components/agent/types";
 
@@ -77,3 +77,15 @@ export const useWorkspaceStore = defineStore("workspace", () => {
     pick: ["project", "projectList", "sceneList"],
   },
 });
+
+const workspaceProjectKey: InjectionKey<Readonly<Ref<Project | null>>> = Symbol("workspaceProject");
+
+// 每个常驻的项目工作区注入自己的项目，后台项目的读写和保存不跟随当前选中的标签。
+export function provideWorkspaceProject(project: Readonly<Ref<Project | null>>) {
+  provide(workspaceProjectKey, project);
+}
+
+// 没有注入时（工作区之外）回落到当前项目。
+export function useWorkspaceProject() {
+  return inject(workspaceProjectKey, () => toRef(useWorkspaceStore(), "project"), true);
+}

@@ -37,7 +37,7 @@ import useWorkspaceFiles from "@/lib/workspaceFiles";
 import { createPluginDB } from "@/lib/pluginDB";
 import { currentUser, publicWeb } from "@/stores/multiTenant";
 import { usePanelWorkspaces, type PanelTab } from "@/stores/panelWorkspaces";
-import type { Project } from "@/stores/workspace";
+import { provideWorkspaceProject, type Project } from "@/stores/workspace";
 import workspacePicker from "./workspacePicker.vue";
 import panelModelPicker from "./panelModelPicker.vue";
 import panelPromptInput from "./panelPromptInput.vue";
@@ -235,6 +235,7 @@ function providePanel(fixed?: PanelDirectory) {
   const confirmCost = vue.inject<ConfirmMediaCost | undefined>("confirmMediaCost", undefined);
   const directory = vue.computed(() => workspace.value?.directory);
   const directoryLabel = vue.computed(() => workspace.value?.directoryLabel);
+  provideWorkspaceProject(vue.computed(() => workspace.value ? boundProject(workspace.value) : null));
   let selecting = false;
 
   async function chooseDirectory() {
