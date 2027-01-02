@@ -1,5 +1,7 @@
 # ZeroPointStudio
 
+**简体中文** · [English](./README.en.md)
+
 **面向 AI 影视创作的导演、摄影与后期制作工具**
 
 [下载 Windows RC1](https://github.com/oldruntu1205/ZeroPointStudio/releases/tag/rc-1.4.0-1) · [查看稳定版](https://github.com/oldruntu1205/ZeroPointStudio/releases/latest) · [反馈问题](https://github.com/oldruntu1205/ZeroPointStudio/issues) · [Toonflow 原项目](https://github.com/HBAI-Ltd/Toonflow-app)
